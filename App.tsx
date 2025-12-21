@@ -102,7 +102,7 @@ const App: React.FC = () => {
 
           <p className="mt-6 text-[10px] text-slate-500 text-center">
             Vos clés seront stockées localement dans votre navigateur.<br/>
-            Trouvez-les dans <span className="text-slate-300 font-bold">Supabase > Settings > API</span>.
+            Trouvez-les dans <span className="text-slate-300 font-bold">Supabase &gt; Settings &gt; API</span>.
           </p>
         </div>
       </div>
