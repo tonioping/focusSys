@@ -5,12 +5,11 @@ let instance: SupabaseClient | null = null;
 export const getSupabase = () => {
   if (instance) return instance;
 
-  // 1. Détection des variables d'environnement (plusieurs formats possibles)
-  const env = process.env as any;
-  const url = env.VITE_SUPABASE_URL || env.SUPABASE_URL || localStorage.getItem('supabase_url');
-  const key = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || localStorage.getItem('supabase_key');
+  // Accès sécurisé aux variables d'environnement
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || localStorage.getItem('supabase_url');
+  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || localStorage.getItem('supabase_key');
 
-  // 2. Validation stricte : ne pas créer de client si les valeurs sont suspectes
+  // Validation stricte
   if (!url || !key || url === 'undefined' || key === 'undefined' || url.length < 10) {
     return null;
   }

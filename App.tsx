@@ -30,12 +30,9 @@ const App: React.FC = () => {
         return;
       }
 
-      // Test de connexion réel avec gestion d'erreur explicite
-      const { error, data } = await supabase.from('projects').select('id').limit(1);
+      const { error } = await supabase.from('projects').select('id').limit(1);
       
       if (error) {
-        console.error("Connection check error:", error);
-        // Si 401, on force la reconfiguration
         if (error.code === '401' || error.message?.toLowerCase().includes('api key') || error.message?.includes('JWT')) {
           resetSupabaseConfig();
           setErrorMsg("Clé API Supabase invalide. Veuillez saisir les bonnes informations.");
@@ -43,13 +40,11 @@ const App: React.FC = () => {
           setIsInitializing(false);
           return;
         }
-        // Pour les autres erreurs (ex: table manquante), on laisse passer car l'auth est valide
       }
       
       setShowConfig(false);
       setErrorMsg(null);
     } catch (e: any) {
-      console.error("Verify Connection Exception:", e);
       setShowConfig(true);
       setErrorMsg(e.message || "Erreur de connexion inattendue");
     } finally {
@@ -66,7 +61,6 @@ const App: React.FC = () => {
     if (manualUrl && manualKey) {
       localStorage.setItem('supabase_url', manualUrl.trim());
       localStorage.setItem('supabase_key', manualKey.trim());
-      // On réinitialise l'instance pour qu'elle soit recréée avec les nouvelles clés
       window.location.reload();
     }
   };
@@ -89,8 +83,8 @@ const App: React.FC = () => {
   if (isInitializing) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
-        <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-        <p className="text-slate-500 font-mono text-xs tracking-widest uppercase">Vérification de la liaison Supabase...</p>
+        <div className="w-12 h-12 border-4 border-slate-800 border-t-violet-500 rounded-full animate-spin"></div>
+        <p className="text-slate-500 font-mono text-xs tracking-widest uppercase">Vérification de la liaison...</p>
       </div>
     );
   }
@@ -98,9 +92,11 @@ const App: React.FC = () => {
   if (showConfig) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-md w-full glass-panel p-8 rounded-3xl border border-primary/20 shadow-2xl animate-fade-in">
-          <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-6">
-            <svg className="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        <div className="max-w-md w-full glass-panel p-8 rounded-3xl border border-white/10 shadow-2xl animate-fade-in">
+          <div className="w-16 h-16 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-6">
+            <svg className="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+            </svg>
           </div>
           <h1 className="text-2xl font-bold text-white mb-2 text-center tracking-tight">Clés API Requises</h1>
           
@@ -111,14 +107,15 @@ const App: React.FC = () => {
           )}
 
           <p className="text-slate-400 text-sm mb-6 text-center leading-relaxed">
-                              </p> actuelles sont invalides. Veuillez récupérer vos identifiants dans <b>Project Settings &gt; API</b> sur votre dashboard Supabase.          </p>
+            Vos clés actuelles sont invalides. Veuillez récupérer vos identifiants dans <b>Project Settings &gt; API</b> sur votre dashboard Supabase.
+          </p>
           
           <form onSubmit={saveManualConfig} className="space-y-4">
-                            <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 ml-1">Project URL</label>
-                              <input 
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 ml-1">Project URL</label>
+              <input 
                 type="text" 
-                placeholder="https://xyz.supabase.co"
+                placeholder="https://votre-projet.supabase.co"
                 className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-colors"
                 value={manualUrl}
                 onChange={(e) => setManualUrl(e.target.value)}
@@ -126,10 +123,10 @@ const App: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 ml-1">Anon Public Key (anon/public)</label>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 ml-1">Anon Public Key</label>
               <input 
                 type="password" 
-                placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                placeholder="Votre clé anon publique..."
                 className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-colors"
                 value={manualKey}
                 onChange={(e) => setManualKey(e.target.value)}
@@ -138,7 +135,7 @@ const App: React.FC = () => {
             </div>
             <button 
               type="submit"
-              className="w-full py-3 bg-primary text-white rounded-xl font-bold text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-primary/20 mt-4"
+              className="w-full py-3 bg-primary text-white rounded-xl font-bold text-sm hover:opacity-90 active:scale-95 transition-all shadow-lg mt-4"
             >
               Mettre à jour les clés
             </button>
@@ -157,8 +154,11 @@ const App: React.FC = () => {
     );
   }
 
+  // Calcul du layout effectif
+  const layoutView = currentView === 'PROJECT_DETAIL' ? 'PROJECTS' : currentView;
+
   return (
-    <Layout currentView={currentView === 'PROJECT_DETAIL' ? 'PROJECTS' : (currentView as any)} onNavigate={handleNavigate}>
+    <Layout currentView={layoutView as any} onNavigate={handleNavigate}>
       {currentView === 'TODAY' && <TodayView onSelectProject={handleSelectProject} />}
       {currentView === 'PROJECTS' && <ProjectsView onSelectProject={handleSelectProject} />}
       {currentView === 'PROJECT_DETAIL' && selectedProjectId && (
