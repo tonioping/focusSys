@@ -1,6 +1,10 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+
+let instance: SupabaseClient | null = null;
 
 export const getSupabase = () => {
+  if (instance) return instance;
+
   // 1. Tente de récupérer depuis les variables d'environnement
   let supabaseUrl = process.env.SUPABASE_URL;
   let supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
@@ -15,5 +19,12 @@ export const getSupabase = () => {
     throw new Error("Configuration Supabase manquante.");
   }
 
-  return createClient(supabaseUrl, supabaseAnonKey);
+  instance = createClient(supabaseUrl, supabaseAnonKey);
+  return instance;
+};
+
+export const resetSupabaseConfig = () => {
+  instance = null;
+  localStorage.removeItem('supabase_url');
+  localStorage.removeItem('supabase_key');
 };
