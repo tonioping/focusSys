@@ -25,7 +25,7 @@ const App: React.FC = () => {
   const [manualUrl, setManualUrl] = useState('');
   const [manualKey, setManualKey] = useState('');
 
-  // Initialisation des champs manuels avec les valeurs stockées pour faciliter l'édition
+  // Initialisation des champs manuels
   useEffect(() => {
     if (showConfig) {
         const config = getSupabaseConfig();
@@ -35,6 +35,23 @@ const App: React.FC = () => {
         }
     }
   }, [showConfig]);
+
+  // SÉCURITÉ : Timeout pour ne jamais bloquer l'utilisateur
+  useEffect(() => {
+    let timer: any;
+    if (isInitializing) {
+        timer = setTimeout(() => {
+            if (isInitializing) {
+                console.warn("Timeout de sécurité déclenché");
+                setIsInitializing(false);
+                setShowConfig(true);
+                setErrorMsg("Le serveur ne répond pas (Timeout). Vérifiez votre URL.");
+                setIsTesting(false);
+            }
+        }, 7000); // 7 secondes max avant de rendre la main
+    }
+    return () => clearTimeout(timer);
+  }, [isInitializing]);
 
   const maskStr = (str: string) => {
     if (showSensitive) return str;
@@ -47,7 +64,6 @@ const App: React.FC = () => {
 
   const getProjectIdFromUrl = (url: string) => {
       try {
-          // Format attendu: https://[PROJECT_ID].supabase.co
           const urlObj = new URL(url);
           const parts = urlObj.hostname.split('.');
           if (parts.length >= 2) return parts[0];
@@ -89,7 +105,11 @@ const App: React.FC = () => {
         return;
       }
 
-      const { error } = await supabase.from('projects').select('id').limit(1);
+      // On limite le temps d'attente de la promesse Supabase elle-même
+      const checkPromise = supabase.from('projects').select('id').limit(1);
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout réseau')), 5000));
+
+      const { error } = await Promise.race([checkPromise, timeoutPromise]) as any;
       
       if (error) {
         console.error("Supabase Connection Check Error:", error);
@@ -101,12 +121,11 @@ const App: React.FC = () => {
 
         if (isAuthError) {
           setErrorMsg(`Supabase rejette la clé : "${error.message}" (Code: ${error.code})`);
-          setShowConfig(true);
-          setIsInitializing(false);
         } else {
              setErrorMsg(`Erreur technique : "${error.message}"`);
-             setShowConfig(true);
         }
+        setShowConfig(true);
+        setIsInitializing(false); // CRITIQUE: Toujours arrêter le chargement ici
         setIsTesting(false);
         return;
       }
@@ -123,8 +142,8 @@ const App: React.FC = () => {
       setErrorMsg(`Erreur inattendue : ${e.message}`);
       setFullError(e);
       setShowConfig(true);
-      setIsTesting(false);
       setIsInitializing(false);
+      setIsTesting(false);
     }
   };
 
@@ -227,7 +246,15 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
         <div className="w-12 h-12 border-4 border-slate-800 border-t-primary rounded-full animate-spin"></div>
-        <p className="text-slate-500 font-mono text-[10px] tracking-[0.3em] uppercase">Vérification de la connexion...</p>
+        <p className="text-slate-500 font-mono text-[10px] tracking-[0.3em] uppercase animate-pulse">
+            Vérification de la connexion...
+        </p>
+        <button 
+            onClick={() => { setIsInitializing(false); setShowConfig(true); }}
+            className="mt-4 text-[10px] text-red-400 hover:text-red-300 underline"
+        >
+            C'est trop long ? Annuler
+        </button>
       </div>
     );
   }
