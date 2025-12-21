@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import Layout from './components/Layout';
 import TodayView from './pages/TodayView';
@@ -13,24 +12,33 @@ type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP';
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [showConfig, setShowConfig] = useState<boolean>(false);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [showConfig, setShowConfig] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isTesting, setIsTesting] = useState(false);
   
-  // States pour la config manuelle
   const [manualUrl, setManualUrl] = useState('');
   const [manualKey, setManualKey] = useState('');
 
   const verifyConnection = async () => {
-    setIsTesting(true);
+    setIsInitializing(true);
     try {
       const supabase = getSupabase();
-      // Test réel : on essaie de lire une table (même si elle est vide ou n'existe pas encore, 
-      // l'auth sera vérifiée en premier)
+      
+      if (!supabase) {
+        setShowConfig(true);
+        setIsInitializing(false);
+        return;
+      }
+
+      // Test de connexion réel
       const { error } = await supabase.from('projects').select('id').limit(1);
       
-      if (error && (error.code === '401' || error.message.includes('JWT'))) {
-        throw new Error("Clés invalides (Erreur 401). Vérifiez vos copier-coller.");
+      if (error) {
+        if (error.code === '401' || error.message.includes('JWT')) {
+          throw new Error("Clés invalides (Erreur 401). Vérifiez vos identifiants Supabase.");
+        }
+        // Si c'est une autre erreur (ex: table manquante), on considère que l'auth est OK mais le schéma est vide
+        console.warn("Supabase auth OK, mais erreur de schéma:", error.message);
       }
       
       setShowConfig(false);
@@ -39,7 +47,7 @@ const App: React.FC = () => {
       setShowConfig(true);
       setErrorMsg(e.message);
     } finally {
-      setIsTesting(false);
+      setIsInitializing(false);
     }
   };
 
@@ -47,12 +55,12 @@ const App: React.FC = () => {
     verifyConnection();
   }, []);
 
-  const saveManualConfig = async (e: React.FormEvent) => {
+  const saveManualConfig = (e: React.FormEvent) => {
     e.preventDefault();
     if (manualUrl && manualKey) {
       localStorage.setItem('supabase_url', manualUrl.trim());
       localStorage.setItem('supabase_key', manualKey.trim());
-      window.location.reload(); // Recharge pour vider le Singleton et retester
+      window.location.reload();
     }
   };
 
@@ -61,7 +69,7 @@ const App: React.FC = () => {
     window.location.reload();
   };
 
-  const handleNavigate = (view: 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP') => {
+  const handleNavigate = (view: View) => {
     setCurrentView(view);
     setSelectedProjectId(null);
   };
@@ -71,10 +79,14 @@ const App: React.FC = () => {
     setCurrentView('PROJECT_DETAIL');
   };
 
-  const handleProjectBack = () => {
-      setSelectedProjectId(null);
-      setCurrentView('PROJECTS');
-  };
+  if (isInitializing) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
+        <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
+        <p className="text-slate-500 font-mono text-xs tracking-widest uppercase">Initialisation du système...</p>
+      </div>
+    );
+  }
 
   if (showConfig) {
     return (
@@ -86,13 +98,13 @@ const App: React.FC = () => {
           <h1 className="text-2xl font-bold text-white mb-2 text-center tracking-tight">Configuration Supabase</h1>
           
           {errorMsg && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-xl text-xs mb-6 text-center animate-pulse">
+            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-xl text-[10px] mb-6 text-center animate-pulse">
               {errorMsg}
             </div>
           )}
 
-          <p className="text-slate-400 text-sm mb-6 text-center leading-relaxed">
-            Entrez vos identifiants API pour activer la base de données :
+          <p className="text-slate-400 text-sm mb-6 text-center leading-relaxed px-4">
+            Connectez votre base de données pour synchroniser vos projets.
           </p>
           
           <form onSubmit={saveManualConfig} className="space-y-4">
@@ -120,10 +132,9 @@ const App: React.FC = () => {
             </div>
             <button 
               type="submit"
-              disabled={isTesting}
-              className="w-full py-3 bg-primary text-white rounded-xl font-bold text-sm hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-primary/20"
+              className="w-full py-3 bg-primary text-white rounded-xl font-bold text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-primary/20 mt-4"
             >
-              {isTesting ? 'Vérification...' : 'Enregistrer et Lancer'}
+              Lancer l'application
             </button>
           </form>
 
@@ -132,12 +143,8 @@ const App: React.FC = () => {
                 onClick={handleReset}
                 className="text-[10px] text-slate-500 hover:text-red-400 transition-colors uppercase font-bold tracking-widest"
              >
-               Effacer la configuration locale
+               Effacer les clés locales
              </button>
-             <p className="text-[10px] text-slate-600 text-center italic">
-                Avez-vous créé les tables (projects, items, links) ?<br/>
-                L'erreur 401 signifie généralement que la clé "Anon" est incorrecte.
-             </p>
           </div>
         </div>
       </div>
@@ -149,7 +156,7 @@ const App: React.FC = () => {
       {currentView === 'TODAY' && <TodayView onSelectProject={handleSelectProject} />}
       {currentView === 'PROJECTS' && <ProjectsView onSelectProject={handleSelectProject} />}
       {currentView === 'PROJECT_DETAIL' && selectedProjectId && (
-          <ProjectDetailView projectId={selectedProjectId} onBack={handleProjectBack} />
+          <ProjectDetailView projectId={selectedProjectId} onBack={() => handleNavigate('PROJECTS')} />
       )}
       {currentView === 'INBOX' && <InboxView />}
       {currentView === 'MINDMAP' && <MindMapView />}

@@ -1,14 +1,19 @@
 import { getSupabase } from './supabaseClient';
-import { Item, ItemState, Project, Link, CreateItemDTO } from '../types';
+import { Item, ItemState, Project, Link } from '../types';
 
 class StorageService {
   private get client() {
-    return getSupabase();
+    const c = getSupabase();
+    if (!c) throw new Error("Client Supabase non initialisé. Vérifiez votre configuration.");
+    return c;
   }
 
   async getProjects(): Promise<Project[]> {
     const { data, error } = await this.client.from('projects').select('*').order('createdAt', { ascending: false });
-    if (error) throw error;
+    if (error) {
+      console.error("Error fetching projects:", error);
+      throw error;
+    }
     return data || [];
   }
 
@@ -29,7 +34,10 @@ class StorageService {
 
   async getItems(): Promise<Item[]> {
     const { data, error } = await this.client.from('items').select('*').order('updatedAt', { ascending: false });
-    if (error) throw error;
+    if (error) {
+      console.error("Error fetching items:", error);
+      throw error;
+    }
     return data || [];
   }
 
@@ -62,12 +70,14 @@ class StorageService {
       createdAt: Date.now(),
       updatedAt: Date.now()
     }]).select().single();
-    if (error) throw error;
+    if (error) {
+      console.error("Error creating item:", error);
+      throw error;
+    }
     return data;
   }
 
   async updateItem(id: string, updates: Partial<Item>): Promise<Item> {
-    // Check for focus limit if state is changing to IN_PROGRESS
     if (updates.state === ItemState.IN_PROGRESS) {
         const currentCount = await this.getInProgressCount();
         if (currentCount >= 3) {

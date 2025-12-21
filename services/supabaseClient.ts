@@ -5,21 +5,27 @@ let instance: SupabaseClient | null = null;
 export const getSupabase = () => {
   if (instance) return instance;
 
-  // 1. Tente de récupérer depuis les variables d'environnement
-  let supabaseUrl = import.meta.env.VITE_SUPABASE_URL;  let supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-  // 2. Fallback sur le localStorage (pour la configuration manuelle via l'UI)
-  if (!supabaseUrl || !supabaseAnonKey) {
-    supabaseUrl = localStorage.getItem('supabase_url') || undefined;
-    supabaseAnonKey = localStorage.getItem('supabase_key') || undefined;
-  }
+  // 1. Récupération via process.env avec fallback localStorage
+  // Fixed: Property 'env' does not exist on type 'ImportMeta'. Using process.env instead of import.meta.env.
+  const supabaseUrl = (process.env as any).VITE_SUPABASE_URL || localStorage.getItem('supabase_url');
+  const supabaseAnonKey = (process.env as any).VITE_SUPABASE_ANON_KEY || localStorage.getItem('supabase_key');
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Configuration Supabase manquante.");
+    return null;
   }
 
-  instance = createClient(supabaseUrl, supabaseAnonKey);
-  return instance;
+  try {
+    instance = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      }
+    });
+    return instance;
+  } catch (e) {
+    console.error("Supabase Init Error:", e);
+    return null;
+  }
 };
 
 export const resetSupabaseConfig = () => {
