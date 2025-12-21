@@ -1,9 +1,10 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { db } from '../services/storage';
+import { generateProjectTasks } from '../services/geminiService';
 import { Item, ItemState, ItemType, Project, MAX_IN_PROGRESS } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconAlertTriangle, IconPlus } from '../components/ui/Icons';
+import { IconAlertTriangle, IconPlus, IconSparkles } from '../components/ui/Icons';
 
 interface ProjectDetailViewProps {
     projectId: string;
@@ -19,11 +20,11 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
   // Create Item State
   const [isCreating, setIsCreating] = useState(false);
   const [newItemTitle, setNewItemTitle] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
   
   // Ref for auto-scroll to input
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Fix: Await async data loading
   useEffect(() => {
     const fetchData = async () => {
         const p = await db.getProject(projectId);
@@ -34,7 +35,6 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
     fetchData();
   }, [projectId]);
 
-  // Focus input when creation mode starts
   useEffect(() => {
     if (isCreating && inputRef.current) {
         inputRef.current.focus();
@@ -42,13 +42,11 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
     }
   }, [isCreating]);
 
-  // Fix: Await async data loading
   const refreshItems = async () => {
     const i = await db.getItemsByProject(projectId);
     setItems(i);
   };
 
-  // Fix: Await async update
   const handleStateUpdate = async (id: string, newState: ItemState) => {
     try {
         setError(null);
@@ -60,13 +58,11 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
     }
   };
 
-  // Fix: Await async update
   const handleDetailUpdate = async (id: string, details: Partial<Item>) => {
       await db.updateItem(id, details);
       await refreshItems();
   };
 
-  // Fix: Await async item creation
   const handleCreateItem = async (e: React.FormEvent) => {
       e.preventDefault();
       if(!newItemTitle.trim()) return;
@@ -74,7 +70,7 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
       await db.createItem({
           title: newItemTitle,
           description: '',
-          type: ItemType.TASK, // Default
+          type: ItemType.TASK,
           projectId: projectId,
           priority: 'MEDIUM',
           dueDate: null
@@ -83,6 +79,37 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
       setNewItemTitle('');
       setIsCreating(false);
       await refreshItems();
+  };
+
+  const handleGeneratePlan = async () => {
+      if (!project) return;
+      setIsGenerating(true);
+      setError(null);
+      
+      try {
+          const suggestions = await generateProjectTasks(project.name, project.objective);
+          
+          if (suggestions.length === 0) {
+              setError("L'IA n'a pas pu générer de tâches. Vérifiez votre clé API.");
+          } else {
+              // Création séquentielle pour éviter les problèmes de race condition en DB locale simulée ou Supabase
+              for (const title of suggestions) {
+                  await db.createItem({
+                      title: title,
+                      description: 'Généré par Gemini',
+                      type: ItemType.TASK,
+                      projectId: projectId,
+                      priority: 'MEDIUM',
+                      dueDate: null
+                  });
+              }
+              await refreshItems();
+          }
+      } catch (err: any) {
+          setError("Erreur lors de la génération : " + err.message);
+      } finally {
+          setIsGenerating(false);
+      }
   };
 
   // --- Drag and Drop Handlers ---
@@ -187,9 +214,28 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
                             onUpdateDetails={handleDetailUpdate}
                         />
                     ))}
+                    
+                    {/* Empty State with AI Generator */}
                     {backlogItems.length === 0 && !isCreating && (
-                        <div className="text-xs text-slate-600 text-center py-10 border-2 border-dashed border-slate-800 rounded-xl opacity-50">
-                            Glissez des tâches ici
+                        <div className="flex flex-col items-center justify-center py-12 border-2 border-dashed border-slate-800 rounded-xl space-y-4">
+                            <p className="text-xs text-slate-500">Aucune tâche pour le moment.</p>
+                            <button 
+                                onClick={handleGeneratePlan}
+                                disabled={isGenerating}
+                                className="group relative flex items-center gap-2 bg-gradient-to-br from-fuchsia-600 to-purple-700 hover:from-fuchsia-500 hover:to-purple-600 text-white px-4 py-2 rounded-lg text-xs font-bold tracking-wide transition-all hover:scale-105 disabled:opacity-50 disabled:cursor-wait"
+                            >
+                                {isGenerating ? (
+                                    <>
+                                        <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                        <span>Génération...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <IconSparkles className="w-4 h-4 animate-pulse" />
+                                        <span>Générer un Plan avec IA</span>
+                                    </>
+                                )}
+                            </button>
                         </div>
                     )}
                 </div>

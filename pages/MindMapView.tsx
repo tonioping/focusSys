@@ -49,7 +49,7 @@ const MindMapView: React.FC = () => {
     const scrollX = containerRef.current.scrollLeft;
     const scrollY = containerRef.current.scrollTop;
     const x = e.clientX - containerRect.left + scrollX - offset.x;
-    const y = e.clientY - containerRect.top + containerRect.scrollTop - offset.y;
+    const y = e.clientY - containerRect.top + scrollY - offset.y;
     setItems(prev => prev.map(item => item.id === draggingId ? { ...item, position: { x, y } } : item));
   };
 

@@ -1,4 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
+
+import { GoogleGenAI, Type } from "@google/genai";
 import { Item, ItemType } from "../types";
 
 const GEMINI_MODEL = "gemini-3-flash-preview";
@@ -12,7 +13,6 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
   }
 
   try {
-    // Initialisation au moment de l'appel pour garantir l'accès aux variables d'env
     const ai = new GoogleGenAI({ apiKey });
     
     let prompt = "";
@@ -47,5 +47,50 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
   } catch (error) {
     console.error("Gemini Error:", error);
     return "Échec de la connexion au service IA.";
+  }
+};
+
+export const generateProjectTasks = async (projectName: string, objective: string): Promise<string[]> => {
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) return [];
+
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    
+    const prompt = `
+      Je lance un nouveau projet intitulé : "${projectName}".
+      L'objectif est : "${objective}".
+      
+      Génère une liste de 5 à 7 tâches concrètes, chronologiques et essentielles pour démarrer ce projet.
+      Les tâches doivent être courtes, actionnables et commencer par un verbe d'action.
+    `;
+
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+           type: Type.ARRAY,
+           items: {
+             type: Type.OBJECT,
+             properties: {
+               taskName: { type: Type.STRING }
+             }
+           }
+        }
+      }
+    });
+
+    if (response.text) {
+        const data = JSON.parse(response.text);
+        // Le format attendu est [{ taskName: "..." }, ...]
+        return data.map((item: any) => item.taskName);
+    }
+    return [];
+
+  } catch (error) {
+    console.error("Gemini Planning Error:", error);
+    return [];
   }
 };
