@@ -21,6 +21,10 @@ export const getSupabase = () => {
 
   let { url, key } = getSupabaseConfig();
 
+  // Nettoyage agressif des entrées
+  url = url?.trim();
+  key = key?.trim();
+
   if (!url || !key || url === 'undefined' || key === 'undefined') {
     return null;
   }

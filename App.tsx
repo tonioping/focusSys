@@ -320,43 +320,28 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
             </div>
           </div>
 
-          {projectId && !connectionSuccess && (
-              <div className="mb-6">
-                  <a 
-                    href={`https://supabase.com/dashboard/project/${projectId}/settings/api`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center w-full p-4 bg-emerald-900/30 border border-emerald-500/30 rounded-xl hover:bg-emerald-900/50 transition-all group"
-                  >
-                      <div className="text-center">
-                          <p className="text-emerald-400 font-bold text-sm mb-1 group-hover:underline flex items-center justify-center gap-2">
-                              Ouvrir les Paramètres API Supabase
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                          </p>
-                          <p className="text-emerald-500/60 text-[10px]">Copiez "Project URL" et "anon public" depuis cette page.</p>
-                      </div>
-                  </a>
-              </div>
-          )}
-          
           <div className="space-y-4 border-b border-white/5 pb-8 mb-6">
             <div className="pt-2">
                 <p className="text-slate-400 text-xs mb-4">
-                Corrigez vos identifiants ci-dessous :
+                Copiez les valeurs depuis votre dashboard Supabase :
                 </p>
                 <div className="grid grid-cols-1 gap-4 mb-4">
                 <div>
-                    <label className="block text-[10px] text-slate-500 uppercase font-bold mb-1">Project URL</label>
+                    <label className="block text-[10px] text-slate-500 uppercase font-bold mb-1">
+                        URL du Projet (Project URL)
+                    </label>
                     <input 
                         type="text" 
-                        placeholder="https://xyz.supabase.co"
+                        placeholder="https://yvlwep....supabase.co"
                         className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all font-mono"
                         value={manualUrl}
                         onChange={(e) => setManualUrl(e.target.value)}
                     />
                 </div>
                 <div>
-                    <label className="block text-[10px] text-slate-500 uppercase font-bold mb-1">Anon / Public Key</label>
+                    <label className="block text-[10px] text-slate-500 uppercase font-bold mb-1">
+                        Clé "anon" / "public" (commence par eyJh...)
+                    </label>
                     <input 
                         type="text" 
                         placeholder="eyJh..."
