@@ -5,17 +5,18 @@ let instance: SupabaseClient | null = null;
 export const getSupabase = () => {
   if (instance) return instance;
 
-  // 1. Récupération via process.env avec fallback localStorage
-  // Fixed: Property 'env' does not exist on type 'ImportMeta'. Using process.env instead of import.meta.env.
-  const supabaseUrl = (process.env as any).VITE_SUPABASE_URL || localStorage.getItem('supabase_url');
-  const supabaseAnonKey = (process.env as any).VITE_SUPABASE_ANON_KEY || localStorage.getItem('supabase_key');
+  // 1. Détection des variables d'environnement (plusieurs formats possibles)
+  const env = process.env as any;
+  const url = env.VITE_SUPABASE_URL || env.SUPABASE_URL || localStorage.getItem('supabase_url');
+  const key = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || localStorage.getItem('supabase_key');
 
-  if (!supabaseUrl || !supabaseAnonKey) {
+  // 2. Validation stricte : ne pas créer de client si les valeurs sont suspectes
+  if (!url || !key || url === 'undefined' || key === 'undefined' || url.length < 10) {
     return null;
   }
 
   try {
-    instance = createClient(supabaseUrl, supabaseAnonKey, {
+    instance = createClient(url, key, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -23,7 +24,7 @@ export const getSupabase = () => {
     });
     return instance;
   } catch (e) {
-    console.error("Supabase Init Error:", e);
+    console.error("Supabase Client Creation Failed:", e);
     return null;
   }
 };
