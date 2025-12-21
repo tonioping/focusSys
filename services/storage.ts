@@ -1,3 +1,4 @@
+
 import { getSupabase } from './supabaseClient';
 import { Item, ItemState, Project, Link } from '../types';
 
@@ -6,6 +7,12 @@ class StorageService {
     const c = getSupabase();
     if (!c) throw new Error("Client Supabase non initialisé. Vérifiez votre configuration.");
     return c;
+  }
+
+  private async getUserId(): Promise<string> {
+    const { data: { session } } = await this.client.auth.getSession();
+    if (!session) throw new Error("Utilisateur non connecté");
+    return session.user.id;
   }
 
   async getProjects(): Promise<Project[]> {
@@ -24,8 +31,10 @@ class StorageService {
   }
   
   async createProject(project: Omit<Project, 'id' | 'createdAt'>): Promise<Project> {
+    const userId = await this.getUserId();
     const { data, error } = await this.client.from('projects').insert([{
       ...project,
+      user_id: userId,
       createdAt: Date.now()
     }]).select().single();
     if (error) throw error;
@@ -64,8 +73,10 @@ class StorageService {
   }
 
   async createItem(item: Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'state'>): Promise<Item> {
+    const userId = await this.getUserId();
     const { data, error } = await this.client.from('items').insert([{
       ...item,
+      user_id: userId,
       state: ItemState.BACKLOG,
       createdAt: Date.now(),
       updatedAt: Date.now()
@@ -106,9 +117,11 @@ class StorageService {
   }
   
   async createLink(sourceId: string, targetId: string): Promise<Link> {
+    const userId = await this.getUserId();
     const { data, error } = await this.client.from('links').insert([{
       sourceId,
-      targetId
+      targetId,
+      user_id: userId
     }]).select().single();
     if (error) throw error;
     return data;

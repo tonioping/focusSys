@@ -1,12 +1,14 @@
 
 import React, { useState, useEffect } from 'react';
 import Layout from './components/Layout';
+import AuthView from './components/AuthView';
 import TodayView from './pages/TodayView';
 import ProjectsView from './pages/ProjectsView';
 import InboxView from './pages/InboxView';
 import ProjectDetailView from './pages/ProjectDetailView';
 import MindMapView from './pages/MindMapView';
 import { getSupabase, getSupabaseConfig, resetSupabaseConfig } from './services/supabaseClient';
+import { Session } from '@supabase/supabase-js';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP';
 
@@ -21,6 +23,8 @@ const App: React.FC = () => {
   const [showSql, setShowSql] = useState(false);
   const [connectionSuccess, setConnectionSuccess] = useState(false);
   const [showSensitive, setShowSensitive] = useState(false);
+  
+  const [session, setSession] = useState<Session | null>(null);
   
   const [manualUrl, setManualUrl] = useState('');
   const [manualKey, setManualKey] = useState('');
@@ -131,6 +135,16 @@ const App: React.FC = () => {
       }
       
       setConnectionSuccess(true);
+
+      // Récupération de la session
+      const { data: { session: currentSession } } = await supabase.auth.getSession();
+      setSession(currentSession);
+
+      // Écoute des changements de session (connexion/déconnexion)
+      supabase.auth.onAuthStateChange((_event, session) => {
+          setSession(session);
+      });
+
       setTimeout(() => {
           localStorage.removeItem('supabase_bypass');
           setShowConfig(false);
@@ -196,10 +210,19 @@ const App: React.FC = () => {
     setCurrentView('PROJECT_DETAIL');
   };
 
+  // SQL avec Row Level Security (RLS) pour les utilisateurs
+  // Version MIGRATION-SAFE : utilise ALTER TABLE ... ADD COLUMN IF NOT EXISTS
   const sqlSchema = `
--- 1. CRÉATION DES TABLES (SAFE MODE)
+-- 1. MISE À JOUR DES TABLES (Migration)
+-- Ajoute les colonnes user_id si elles manquent (pour ne pas perdre vos données existantes)
+alter table public.projects add column if not exists user_id uuid references auth.users(id) default auth.uid();
+alter table public.items add column if not exists user_id uuid references auth.users(id) default auth.uid();
+alter table public.links add column if not exists user_id uuid references auth.users(id) default auth.uid();
+
+-- 2. CRÉATION DES TABLES (Si c'est une nouvelle installation)
 create table if not exists public.projects (
   id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) default auth.uid(),
   name text not null,
   objective text,
   type text,
@@ -209,6 +232,7 @@ create table if not exists public.projects (
 
 create table if not exists public.items (
   id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) default auth.uid(),
   title text not null,
   description text,
   type text,
@@ -223,23 +247,29 @@ create table if not exists public.items (
 
 create table if not exists public.links (
   id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) default auth.uid(),
   "sourceId" uuid references public.items(id),
   "targetId" uuid references public.items(id)
 );
 
--- 2. SÉCURITÉ (RLS)
+-- 3. SÉCURITÉ (RLS)
 alter table public.projects enable row level security;
 alter table public.items enable row level security;
 alter table public.links enable row level security;
 
--- 3. POLITIQUES D'ACCÈS
+-- 4. POLITIQUES D'ACCÈS
+-- On nettoie les anciennes politiques pour éviter les doublons
+drop policy if exists "Users can all" on public.projects;
+drop policy if exists "Users can all" on public.items;
+drop policy if exists "Users can all" on public.links;
 drop policy if exists "Enable all for anon" on public.projects;
 drop policy if exists "Enable all for anon" on public.items;
 drop policy if exists "Enable all for anon" on public.links;
 
-create policy "Enable all for anon" on public.projects for all using (true) with check (true);
-create policy "Enable all for anon" on public.items for all using (true) with check (true);
-create policy "Enable all for anon" on public.links for all using (true) with check (true);
+-- On autorise les utilisateurs à gérer UNIQUEMENT leurs propres données
+create policy "Users can all" on public.projects for all using (auth.uid() = user_id);
+create policy "Users can all" on public.items for all using (auth.uid() = user_id);
+create policy "Users can all" on public.links for all using (auth.uid() = user_id);
   `.trim();
 
   if (isInitializing) {
@@ -375,12 +405,13 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
                 onClick={() => setShowSql(!showSql)}
                 className="w-full flex items-center justify-between text-left text-slate-400 hover:text-white text-xs font-bold uppercase tracking-widest py-2"
              >
-                 <span>Voir le Script SQL (Initialisation)</span>
+                 <span>Voir le Script SQL (Migration & Sécurité)</span>
                  <span>{showSql ? '−' : '+'}</span>
              </button>
              
              {showSql && (
                  <div className="mt-4 bg-slate-900 rounded-xl p-4 border border-white/10">
+                     <p className="text-[10px] text-emerald-400 mb-2 font-bold">👉 ACTION REQUISE : Copiez ce script et exécutez-le dans le "SQL Editor" de Supabase pour activer l'authentification.</p>
                      <div className="relative group">
                         <pre className="text-[10px] text-slate-300 font-mono bg-black/50 p-4 rounded-lg overflow-x-auto h-48 custom-scrollbar">
                             {sqlSchema}
@@ -404,6 +435,11 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
         </div>
       </div>
     );
+  }
+
+  // Si connecté à la DB mais pas de session utilisateur
+  if (!session) {
+      return <AuthView />;
   }
 
   const layoutView = currentView === 'PROJECT_DETAIL' ? 'PROJECTS' : currentView;

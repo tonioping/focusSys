@@ -1,5 +1,7 @@
+
 import React, { ReactNode } from 'react';
 import { IconLayout, IconTarget, IconLightbulb, IconMap } from './ui/Icons';
+import { getSupabase } from '../services/supabaseClient';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP';
 
@@ -10,6 +12,14 @@ interface LayoutProps {
 }
 
 const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) => {
+  const handleLogout = async () => {
+    const supabase = getSupabase();
+    if (supabase) {
+        await supabase.auth.signOut();
+        // Le changement d'état sera détecté dans App.tsx
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-transparent">
       
@@ -24,6 +34,12 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             </div>
             <span className="font-bold text-lg tracking-tight text-white">FocusSys</span>
          </div>
+         <button 
+            onClick={handleLogout}
+            className="absolute right-4 text-xs text-slate-500 hover:text-white"
+         >
+            Sortir
+         </button>
       </header>
 
       {/* --- DESKTOP SIDEBAR --- */}
@@ -65,8 +81,15 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
           />
         </nav>
         
-        <div className="hidden lg:block mt-auto pt-6 border-t border-white/5">
-            <p className="text-[10px] text-slate-500 text-center">v1.0 • Maker Edition</p>
+        <div className="hidden lg:block mt-auto pt-6 border-t border-white/5 space-y-4">
+             <button 
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center lg:justify-start space-x-3 text-slate-500 hover:text-red-400 transition-colors px-2"
+             >
+                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                 <span className="hidden lg:inline text-xs font-bold uppercase tracking-wider">Déconnexion</span>
+             </button>
+            <p className="text-[10px] text-slate-600 text-center lg:text-left pl-2">v1.1 • User Auth</p>
         </div>
       </aside>
 
