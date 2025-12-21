@@ -5,10 +5,13 @@ let instance: SupabaseClient | null = null;
 export const getSupabase = () => {
   if (instance) return instance;
 
-  // Accès sécurisé aux variables d'environnement
-  const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL || localStorage.getItem('supabase_url');
-    const key = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.SUPABASE_ANON_KEY || localStorage.getItem('supabase_key');
-  // Validation stricte
+  // Accès aux variables d'environnement compatible Vite et Node
+  const env = (import.meta as any).env || process.env || {};
+  
+  const url = env.VITE_SUPABASE_URL || env.SUPABASE_URL || localStorage.getItem('supabase_url');
+  const key = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || localStorage.getItem('supabase_key');
+
+  // Validation
   if (!url || !key || url === 'undefined' || key === 'undefined' || url.length < 10) {
     return null;
   }
