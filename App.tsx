@@ -115,8 +115,7 @@ const App: React.FC = () => {
           </p>
           
           <form onSubmit={saveManualConfig} className="space-y-4">
-            <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 ml-1">Project URL</label>
+                Vos clés actuelles sont invalides. Veuillez récupérer vos identifiants dans <b>Project Settings &gt; API</b> sur votre dashboard Supabase.              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 ml-1">Project URL</label>
               <input 
                 type="text" 
                 placeholder="https://xyz.supabase.co"
