@@ -44,7 +44,8 @@ const App: React.FC = () => {
       return;
     }
 
-    setIsInitializing(true);
+    // Ne pas remettre isInitializing à true si on est déjà chargé pour éviter le flash
+    if (!showConfig) setIsInitializing(true);
     setErrorMsg(null);
     setFullError(null);
     
@@ -64,7 +65,6 @@ const App: React.FC = () => {
         console.error("Supabase Connection Check Error:", error);
         setFullError(error);
         
-        // On détecte si c'est une erreur fatale de clé
         const isAuthError = ['401', 'PGRST301', '403'].includes(error.code) || 
                           error.message?.toLowerCase().includes('invalid api key') || 
                           error.message?.toLowerCase().includes('jwt');
@@ -77,8 +77,7 @@ const App: React.FC = () => {
         }
       }
       
-      // Si on arrive ici, soit c'est OK, soit c'est une erreur mineure (ex: table manquante)
-      // On reset le bypass au cas où c'était activé avant
+      // SUCCÈS : On nettoie et on ferme
       localStorage.removeItem('supabase_bypass');
       setShowConfig(false);
     } catch (e: any) {
@@ -92,6 +91,11 @@ const App: React.FC = () => {
 
   useEffect(() => {
     verifyConnection();
+
+    // Re-vérifier quand l'utilisateur revient sur l'onglet (Magic fix)
+    const onFocus = () => verifyConnection();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, []);
 
   const saveManualConfig = async (e: React.FormEvent) => {
@@ -105,8 +109,7 @@ const App: React.FC = () => {
     if (url && key) {
       localStorage.setItem('supabase_url', url);
       localStorage.setItem('supabase_key', key);
-      localStorage.removeItem('supabase_bypass'); // On veut retester vraiment
-      // On force le rechargement pour réinstancier le client
+      localStorage.removeItem('supabase_bypass'); 
       window.location.reload();
     }
   };
@@ -131,8 +134,6 @@ const App: React.FC = () => {
 
   const sqlSchema = `
 -- 1. CRÉATION DES TABLES (SAFE MODE)
--- Utilisation de IF NOT EXISTS pour ne pas planter si les tables sont déjà là
-
 create table if not exists public.projects (
   id uuid default gen_random_uuid() primary key,
   name text not null,
@@ -163,18 +164,15 @@ create table if not exists public.links (
 );
 
 -- 2. SÉCURITÉ (RLS)
--- On active la sécurité row-level
 alter table public.projects enable row level security;
 alter table public.items enable row level security;
 alter table public.links enable row level security;
 
--- 3. POLITIQUES D'ACCÈS (CLEAN & RECREATE)
--- On supprime les anciennes politiques pour éviter les erreurs de doublons
+-- 3. POLITIQUES D'ACCÈS
 drop policy if exists "Enable all for anon" on public.projects;
 drop policy if exists "Enable all for anon" on public.items;
 drop policy if exists "Enable all for anon" on public.links;
 
--- On recrée les politiques pour autoriser l'accès
 create policy "Enable all for anon" on public.projects for all using (true) with check (true);
 create policy "Enable all for anon" on public.items for all using (true) with check (true);
 create policy "Enable all for anon" on public.links for all using (true) with check (true);
@@ -206,97 +204,93 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
             </span>
           </div>
 
-          {/* Diagnostic Panel */}
           <div className="bg-slate-900/50 rounded-2xl p-4 border border-white/5 mb-6">
             <h2 className="text-[10px] font-bold text-slate-500 uppercase mb-3 tracking-widest flex items-center gap-2">
               <span className="w-1.5 h-1.5 bg-blue-500 rounded-full"></span>
-              Diagnostic des clés actuelles
+              État de la connexion
             </h2>
-            <div className="space-y-2 font-mono text-[11px]">
-              <div className="flex justify-between">
-                <span className="text-slate-500">URL détectée :</span>
-                <span className="text-blue-300">{config.url ? maskStr(config.url) : '---'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Clé détectée :</span>
-                <span className="text-blue-300">{config.key ? maskStr(config.key) : '---'}</span>
-              </div>
+            <div className="flex items-center justify-between">
+                <div className="space-y-1">
+                    <p className="text-xs text-slate-400">URL: <span className="text-white font-mono">{maskStr(config.url)}</span></p>
+                </div>
+                {fullError ? (
+                    <span className="text-xs text-red-400 font-bold px-2 py-1 bg-red-400/10 rounded">ERREUR DÉTECTÉE</span>
+                ) : (
+                    <span className="text-xs text-emerald-400 font-bold px-2 py-1 bg-emerald-400/10 rounded">VÉRIFICATION...</span>
+                )}
             </div>
-            {fullError && (
-                <div className="mt-4 pt-4 border-t border-white/5">
-                    <p className="text-[10px] text-red-400 font-bold mb-1">DÉTAIL TECHNIQUE :</p>
+             {fullError && (
+                <div className="mt-3 pt-3 border-t border-white/5">
                     <pre className="text-[10px] text-red-300/70 overflow-x-auto whitespace-pre-wrap font-mono">
-                        {JSON.stringify(fullError, null, 2)}
+                        {errorMsg || JSON.stringify(fullError?.message || fullError, null, 2)}
                     </pre>
                 </div>
             )}
           </div>
           
-          {errorMsg && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-xl text-[11px] mb-6 leading-relaxed flex gap-3">
-              <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              <div>
-                <p className="font-bold mb-1 uppercase tracking-wider">Erreur de Connexion</p>
-                {errorMsg}
-              </div>
-            </div>
-          )}
-          
-          <form onSubmit={saveManualConfig} className="space-y-4 border-b border-white/5 pb-8 mb-6">
-            <p className="text-slate-400 text-xs mb-4">
-              Si les clés ci-dessus sont incorrectes, saisissez-les manuellement ici.
-            </p>
-            <div className="grid grid-cols-1 gap-4">
-              <input 
-                type="text" 
-                placeholder="Nouvelle URL Supabase"
-                className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all"
-                value={manualUrl}
-                onChange={(e) => setManualUrl(e.target.value)}
-              />
-              <input 
-                type="password" 
-                placeholder="Nouvelle Clé Anon"
-                className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all"
-                value={manualKey}
-                onChange={(e) => setManualKey(e.target.value)}
-              />
-            </div>
-            
-            <div className="flex gap-3 pt-2">
-              <button 
-                type="submit"
-                disabled={isTesting}
-                className="flex-1 py-3 bg-primary text-white rounded-xl font-bold text-sm hover:brightness-110 active:scale-[0.98] transition-all shadow-lg"
-              >
-                {isTesting ? "Test en cours..." : "Enregistrer et Re-tester"}
-              </button>
-              
-              <button 
-                type="button"
-                onClick={() => verifyConnection(true)}
-                className="px-6 py-3 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-xl font-bold text-sm hover:bg-emerald-500/20 transition-all"
-              >
-                Forcer l'entrée
-              </button>
-            </div>
-          </form>
+          <div className="space-y-4 border-b border-white/5 pb-8 mb-6">
+             <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-xl text-center">
+                <p className="text-emerald-200 text-sm font-medium mb-3">
+                   Le SQL est passé ? Vous devriez être prêt !
+                </p>
+                <div className="flex gap-3 justify-center">
+                    <button 
+                        type="button"
+                        onClick={() => verifyConnection(false)}
+                        className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded-lg text-xs transition-colors"
+                    >
+                        RE-TESTER MAINTENANT
+                    </button>
+                    <button 
+                        type="button"
+                        onClick={() => verifyConnection(true)}
+                        className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white font-bold rounded-lg text-xs transition-colors"
+                    >
+                        FORCER L'ENTRÉE (BYPASS)
+                    </button>
+                </div>
+             </div>
 
-          {/* Section Base de données */}
+            <div className="pt-4">
+                <p className="text-slate-400 text-xs mb-4">
+                Modifier les clés manuellement (si nécessaire) :
+                </p>
+                <div className="grid grid-cols-1 gap-4 mb-4">
+                <input 
+                    type="text" 
+                    placeholder="Nouvelle URL Supabase"
+                    className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all"
+                    value={manualUrl}
+                    onChange={(e) => setManualUrl(e.target.value)}
+                />
+                <input 
+                    type="password" 
+                    placeholder="Nouvelle Clé Anon"
+                    className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all"
+                    value={manualKey}
+                    onChange={(e) => setManualKey(e.target.value)}
+                />
+                </div>
+                <button 
+                    onClick={saveManualConfig}
+                    className="w-full py-3 bg-primary/20 text-primary border border-primary/50 rounded-xl font-bold text-sm hover:bg-primary hover:text-white transition-all"
+                >
+                    Enregistrer les nouvelles clés
+                </button>
+            </div>
+          </div>
+
           <div className="mt-4">
              <button 
                 onClick={() => setShowSql(!showSql)}
                 className="w-full flex items-center justify-between text-left text-slate-400 hover:text-white text-xs font-bold uppercase tracking-widest py-2"
              >
-                 <span>Initialiser la Base de Données (SQL)</span>
+                 <span>Voir le Script SQL (Initialisation)</span>
                  <span>{showSql ? '−' : '+'}</span>
              </button>
              
              {showSql && (
                  <div className="mt-4 bg-slate-900 rounded-xl p-4 border border-white/10">
-                     <p className="text-slate-500 text-xs mb-3 leading-relaxed">
-                         Le script ci-dessous est <strong>sécurisé</strong>. Il ne plantera pas si les tables existent déjà et il s'assurera que les permissions (Policies) sont correctes.
-                     </p>
                      <div className="relative group">
                         <pre className="text-[10px] text-slate-300 font-mono bg-black/50 p-4 rounded-lg overflow-x-auto h-48 custom-scrollbar">
                             {sqlSchema}
@@ -312,12 +306,9 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
              )}
           </div>
 
-          <div className="mt-8 pt-6 border-t border-white/5 flex justify-between items-center">
-             <button onClick={() => window.location.reload()} className="text-[10px] text-primary hover:underline uppercase font-bold tracking-widest">
-                Re-détecter Auto
-             </button>
+          <div className="mt-8 pt-6 border-t border-white/5 flex justify-center">
              <button onClick={handleReset} className="text-[10px] text-slate-600 hover:text-red-400 uppercase font-bold tracking-widest transition-colors">
-               Réinitialiser tout
+               Réinitialiser la configuration locale
              </button>
           </div>
         </div>
