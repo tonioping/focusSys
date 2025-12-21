@@ -26,13 +26,21 @@ const AuthView: React.FC = () => {
 
     try {
       if (isSignUp) {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
         });
         if (error) throw error;
-        setMsg("Inscription réussie ! Vérifiez vos emails si nécessaire, ou connectez-vous.");
-        setIsSignUp(false);
+
+        if (data.session) {
+            // Si la confirmation email est désactivée dans Supabase, on est connecté direct
+            // Le composant App.tsx détectera le changement de session via onAuthStateChange
+            setMsg("Connexion en cours...");
+        } else {
+            // Si la confirmation est activée (par défaut)
+            setMsg("Inscription enregistrée ! Vérifiez vos emails.");
+            setIsSignUp(false);
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -71,8 +79,13 @@ const AuthView: React.FC = () => {
         )}
         
         {msg && (
-            <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-200 text-xs rounded-lg">
-                {msg}
+            <div className="mb-4 p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-200 text-xs rounded-lg">
+                <p className="font-bold mb-1">{msg}</p>
+                {msg.includes("Vérifiez") && (
+                    <p className="opacity-80 mt-2 border-t border-emerald-500/20 pt-2">
+                        💡 <strong>Astuce Dev :</strong> Si vous ne recevez rien, allez dans votre Dashboard Supabase &gt; Authentication &gt; Providers &gt; Email et désactivez <em>"Confirm email"</em>.
+                    </p>
+                )}
             </div>
         )}
 
