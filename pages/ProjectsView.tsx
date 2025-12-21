@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { db } from '../services/storage';
 import { Item, ItemState, Project, ProjectType } from '../types';
@@ -13,9 +14,15 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
   const [isCreating, setIsCreating] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
 
+  // Fix: Await async data loading
   useEffect(() => {
-    setProjects(db.getProjects());
-    setItems(db.getItems());
+    const fetchData = async () => {
+      const p = await db.getProjects();
+      const i = await db.getItems();
+      setProjects(p);
+      setItems(i);
+    };
+    fetchData();
   }, []);
 
   const getProjectProgress = (projectId: string) => {
@@ -25,11 +32,12 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
     return Math.round((doneItems.length / projectItems.length) * 100);
   };
 
-  const handleCreateProject = (e: React.FormEvent) => {
+  // Fix: Await async project creation
+  const handleCreateProject = async (e: React.FormEvent) => {
       e.preventDefault();
       if (!newProjectName.trim()) return;
       
-      const newP = db.createProject({
+      const newP = await db.createProject({
           name: newProjectName,
           objective: 'Nouvel objectif de projet',
           type: ProjectType.PROFESSIONAL,

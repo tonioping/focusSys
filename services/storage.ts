@@ -1,132 +1,112 @@
-import { Item, ItemState, ItemType, Project, ProjectStatus, ProjectType, Link } from '../types';
-
-const STORAGE_KEY_PROJECTS = 'focus_system_projects';
-const STORAGE_KEY_ITEMS = 'focus_system_items';
-const STORAGE_KEY_LINKS = 'focus_system_links';
-
-const seedProjects: Project[] = [
-  {
-    id: 'p-1',
-    name: 'Lancer le MVP',
-    objective: 'Sortir la première version du SaaS.',
-    type: ProjectType.PROFESSIONAL,
-    status: ProjectStatus.ACTIVE,
-    createdAt: Date.now(),
-  },
-];
-
-const seedItems: Item[] = [
-  {
-    id: 'i-1',
-    title: 'Concevoir le schéma BDD',
-    description: 'Brouillon des tables initiales pour Utilisateurs et Projets.',
-    type: ItemType.TASK,
-    state: ItemState.IN_PROGRESS,
-    projectId: 'p-1',
-    priority: 'HIGH',
-    dueDate: Date.now() + 86400000,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  },
-  {
-    id: 'i-4',
-    title: 'Feature: Mode Sombre ?',
-    description: 'Devrions-nous ajouter le mode sombre pour la v1 ?',
-    type: ItemType.IDEA,
-    state: ItemState.BACKLOG,
-    projectId: null,
-    priority: 'LOW',
-    dueDate: null,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    position: { x: 400, y: 300 }
-  },
-];
+import { getSupabase } from './supabaseClient';
+import { Item, ItemState, Project, Link, CreateItemDTO } from '../types';
 
 class StorageService {
-  private projects: Project[] = [];
-  private items: Item[] = [];
-  private links: Link[] = [];
-
-  constructor() {
-    this.load();
+  private get client() {
+    return getSupabase();
   }
 
-  private load() {
-    const p = localStorage.getItem(STORAGE_KEY_PROJECTS);
-    const i = localStorage.getItem(STORAGE_KEY_ITEMS);
-    const l = localStorage.getItem(STORAGE_KEY_LINKS);
-
-    if (p) this.projects = JSON.parse(p);
-    else { this.projects = seedProjects; this.saveProjects(); }
-
-    if (i) this.items = JSON.parse(i);
-    else { this.items = seedItems; this.saveItems(); }
-
-    if (l) this.links = JSON.parse(l);
-    else { this.links = []; this.saveLinks(); }
+  async getProjects(): Promise<Project[]> {
+    const { data, error } = await this.client.from('projects').select('*').order('createdAt', { ascending: false });
+    if (error) throw error;
+    return data || [];
   }
 
-  private saveProjects() { localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(this.projects)); }
-  private saveItems() { localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(this.items)); }
-  private saveLinks() { localStorage.setItem(STORAGE_KEY_LINKS, JSON.stringify(this.links)); }
-
-  getProjects(): Project[] { return [...this.projects]; }
-  getProject(id: string): Project | undefined { return this.projects.find((p) => p.id === id); }
+  async getProject(id: string): Promise<Project | undefined> {
+    const { data, error } = await this.client.from('projects').select('*').eq('id', id).single();
+    if (error) return undefined;
+    return data;
+  }
   
-  createProject(project: Omit<Project, 'id' | 'createdAt'>): Project {
-    const newProject: Project = { ...project, id: `p-${Date.now()}`, createdAt: Date.now() };
-    this.projects.push(newProject);
-    this.saveProjects();
-    return newProject;
+  async createProject(project: Omit<Project, 'id' | 'createdAt'>): Promise<Project> {
+    const { data, error } = await this.client.from('projects').insert([{
+      ...project,
+      createdAt: Date.now()
+    }]).select().single();
+    if (error) throw error;
+    return data;
   }
 
-  getItems(): Item[] { return [...this.items]; }
-  getItemsByProject(projectId: string): Item[] { return this.items.filter((i) => i.projectId === projectId); }
-  getInboxItems(): Item[] { return this.items.filter((i) => !i.projectId || (i.type === ItemType.IDEA && i.state === ItemState.BACKLOG)); }
-  getInProgressCount(): number { return this.items.filter((i) => i.state === ItemState.IN_PROGRESS).length; }
-
-  createItem(item: Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'state'>): Item {
-    const newItem: Item = { ...item, state: ItemState.BACKLOG, id: `i-${Date.now()}`, createdAt: Date.now(), updatedAt: Date.now() };
-    this.items.push(newItem);
-    this.saveItems();
-    return newItem;
+  async getItems(): Promise<Item[]> {
+    const { data, error } = await this.client.from('items').select('*').order('updatedAt', { ascending: false });
+    if (error) throw error;
+    return data || [];
   }
 
-  updateItem(id: string, updates: Partial<Item>): Item {
-    const index = this.items.findIndex((i) => i.id === id);
-    if (index === -1) throw new Error('Élément introuvable');
-    if (updates.state === ItemState.IN_PROGRESS && this.items[index].state !== ItemState.IN_PROGRESS) {
-      if (this.getInProgressCount() >= 3) throw new Error('LIMITE DE FOCUS ATTEINTE');
+  async getItemsByProject(projectId: string): Promise<Item[]> {
+    const { data, error } = await this.client.from('items').select('*').eq('projectId', projectId);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async getInboxItems(): Promise<Item[]> {
+    const { data, error } = await this.client.from('items')
+      .select('*')
+      .or(`projectId.is.null,and(type.eq.IDEA,state.eq.BACKLOG)`);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async getInProgressCount(): Promise<number> {
+    const { count, error } = await this.client.from('items')
+      .select('*', { count: 'exact', head: true })
+      .eq('state', ItemState.IN_PROGRESS);
+    if (error) throw error;
+    return count || 0;
+  }
+
+  async createItem(item: Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'state'>): Promise<Item> {
+    const { data, error } = await this.client.from('items').insert([{
+      ...item,
+      state: ItemState.BACKLOG,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    }]).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async updateItem(id: string, updates: Partial<Item>): Promise<Item> {
+    // Check for focus limit if state is changing to IN_PROGRESS
+    if (updates.state === ItemState.IN_PROGRESS) {
+        const currentCount = await this.getInProgressCount();
+        if (currentCount >= 3) {
+            throw new Error('LIMITE DE FOCUS ATTEINTE (MAX 3)');
+        }
     }
-    this.items[index] = { ...this.items[index], ...updates, updatedAt: Date.now() };
-    this.saveItems();
-    return this.items[index];
+
+    const { data, error } = await this.client.from('items')
+      .update({ ...updates, updatedAt: Date.now() })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
   }
 
-  deleteItem(id: string) {
-    this.items = this.items.filter((i) => i.id !== id);
-    this.links = this.links.filter(l => l.sourceId !== id && l.targetId !== id);
-    this.saveItems();
-    this.saveLinks();
+  async deleteItem(id: string): Promise<void> {
+    const { error } = await this.client.from('items').delete().eq('id', id);
+    if (error) throw error;
   }
 
-  getLinks(): Link[] { return [...this.links]; }
+  async getLinks(): Promise<Link[]> {
+    const { data, error } = await this.client.from('links').select('*');
+    if (error) throw error;
+    return data || [];
+  }
   
-  createLink(sourceId: string, targetId: string): Link {
-    if (sourceId === targetId) throw new Error("Impossible de lier un élément à lui-même");
-    const existing = this.links.find(l => (l.sourceId === sourceId && l.targetId === targetId) || (l.sourceId === targetId && l.targetId === sourceId));
-    if (existing) return existing;
-
-    const newLink: Link = { id: `l-${Date.now()}`, sourceId, targetId };
-    this.links.push(newLink);
-    this.saveLinks();
-    return newLink;
+  async createLink(sourceId: string, targetId: string): Promise<Link> {
+    const { data, error } = await this.client.from('links').insert([{
+      sourceId,
+      targetId
+    }]).select().single();
+    if (error) throw error;
+    return data;
   }
 
-  deleteLink(id: string) {
-    this.links = this.links.filter(l => l.id !== id);
-    this.saveLinks();
+  async deleteLink(id: string): Promise<void> {
+    const { error } = await this.client.from('links').delete().eq('id', id);
+    if (error) throw error;
   }
 }
 

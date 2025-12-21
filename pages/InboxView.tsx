@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { db } from '../services/storage';
 import { Item, ItemState, ItemType } from '../types';
@@ -15,31 +16,36 @@ const InboxView: React.FC = () => {
     refreshItems();
   }, []);
 
-  const refreshItems = () => {
-    setItems(db.getInboxItems());
+  // Fix: Await async data loading
+  const refreshItems = async () => {
+    const i = await db.getInboxItems();
+    setItems(i);
   };
 
-  const handleStateUpdate = (id: string, newState: ItemState) => {
+  // Fix: Await async update
+  const handleStateUpdate = async (id: string, newState: ItemState) => {
     try {
         setError(null);
-        db.updateItem(id, { state: newState });
-        refreshItems(); 
+        await db.updateItem(id, { state: newState });
+        await refreshItems(); 
     } catch (err: any) {
         setError(err.message);
         setTimeout(() => setError(null), 4000);
     }
   };
 
-  const handleDetailUpdate = (id: string, details: Partial<Item>) => {
-      db.updateItem(id, details);
-      refreshItems();
+  // Fix: Await async update
+  const handleDetailUpdate = async (id: string, details: Partial<Item>) => {
+      await db.updateItem(id, details);
+      await refreshItems();
   };
 
-  const handleAddIdea = (e: React.FormEvent) => {
+  // Fix: Await async item creation
+  const handleAddIdea = async (e: React.FormEvent) => {
       e.preventDefault();
       if(!ideaText.trim()) return;
 
-      db.createItem({
+      await db.createItem({
           title: ideaText,
           description: '',
           type: ItemType.IDEA,
@@ -49,7 +55,7 @@ const InboxView: React.FC = () => {
       });
 
       setIdeaText('');
-      refreshItems();
+      await refreshItems();
   };
 
   return (

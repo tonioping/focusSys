@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { db } from '../services/storage';
 import { Item, ItemType, Link } from '../types';
@@ -20,9 +21,15 @@ const MindMapView: React.FC = () => {
     return map;
   }, [items]);
 
+  // Fix: Await async db calls in useEffect
   useEffect(() => {
-    setItems(db.getItems().filter(i => i.type === ItemType.IDEA || i.position));
-    setLinks(db.getLinks());
+    const loadData = async () => {
+      const allItems = await db.getItems();
+      setItems(allItems.filter(i => i.type === ItemType.IDEA || i.position));
+      const allLinks = await db.getLinks();
+      setLinks(allLinks);
+    };
+    loadData();
   }, []);
 
   const handlePointerDown = (e: React.PointerEvent, id: string) => {
@@ -55,12 +62,13 @@ const MindMapView: React.FC = () => {
     ));
   };
 
-  const handlePointerUp = (e: React.PointerEvent) => {
+  // Fix: Await async db update
+  const handlePointerUp = async (e: React.PointerEvent) => {
     if (!draggingId) return;
     
     const item = items.find(i => i.id === draggingId);
     if (item && item.position) {
-      db.updateItem(item.id, { position: item.position });
+      await db.updateItem(item.id, { position: item.position });
     }
     setDraggingId(null);
   };
@@ -69,13 +77,14 @@ const MindMapView: React.FC = () => {
     setLinkingFromId(id);
   };
 
-  const handleCompleteLink = (targetId: string) => {
+  // Fix: Await async link creation
+  const handleCompleteLink = async (targetId: string) => {
     if (!linkingFromId || linkingFromId === targetId) {
       setLinkingFromId(null);
       return;
     }
     try {
-      const newLink = db.createLink(linkingFromId, targetId);
+      const newLink = await db.createLink(linkingFromId, targetId);
       setLinks(prev => [...prev.filter(l => l.id !== newLink.id), newLink]);
     } catch (err) {
       console.error(err);
@@ -83,7 +92,8 @@ const MindMapView: React.FC = () => {
     setLinkingFromId(null);
   };
 
-  const createIdeaAt = (e: React.MouseEvent) => {
+  // Fix: Await async item creation
+  const createIdeaAt = async (e: React.MouseEvent) => {
     if (e.target !== containerRef.current && !(e.target as HTMLElement).classList.contains('canvas-overlay')) return;
     
     const containerRect = containerRef.current!.getBoundingClientRect();
@@ -93,7 +103,7 @@ const MindMapView: React.FC = () => {
     const x = e.clientX - containerRect.left + scrollX - 50;
     const y = e.clientY - containerRect.top + scrollY - 20;
 
-    const newItem = db.createItem({
+    const newItem = await db.createItem({
       title: 'Nouvelle idée',
       description: '',
       type: ItemType.IDEA,
@@ -270,7 +280,8 @@ const MindMapView: React.FC = () => {
                         const newTitle = e.target.value;
                         setItems(prev => prev.map(i => i.id === item.id ? {...i, title: newTitle} : i));
                     }}
-                    onBlur={() => db.updateItem(item.id, { title: item.title })}
+                    // Fix: Await async update
+                    onBlur={async () => await db.updateItem(item.id, { title: item.title })}
                     onPointerDown={(e) => e.stopPropagation()} 
                   />
                   
@@ -287,13 +298,13 @@ const MindMapView: React.FC = () => {
       {/* Action Button */}
       <div className={`fixed bottom-24 right-6 md:bottom-8 md:right-8 z-40 transition-all duration-500 ${linkingFromId ? 'scale-0 translate-y-10 opacity-0' : 'scale-100'}`}>
         <button 
-          onClick={() => {
+          onClick={async () => {
               const scrollX = containerRef.current?.scrollLeft || 0;
               const scrollY = containerRef.current?.scrollTop || 0;
               const x = scrollX + window.innerWidth / 2 - 100;
               const y = scrollY + window.innerHeight / 2 - 50;
               
-              const newItem = db.createItem({
+              const newItem = await db.createItem({
                 title: 'Nouvelle idée',
                 description: '',
                 type: ItemType.IDEA,

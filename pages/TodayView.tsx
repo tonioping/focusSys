@@ -12,30 +12,46 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
   const [items, setItems] = useState<Item[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const fetchData = () => {
-    setItems(db.getItems());
-    setProjects(db.getProjects());
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [fetchedItems, fetchedProjects] = await Promise.all([
+        db.getItems(),
+        db.getProjects()
+      ]);
+      setItems(fetchedItems);
+      setProjects(fetchedProjects);
+    } catch (err: any) {
+      setError("Erreur de connexion à Supabase");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  const handleStateUpdate = (id: string, newState: ItemState) => {
+  const handleStateUpdate = async (id: string, newState: ItemState) => {
     try {
       setError(null);
-      db.updateItem(id, { state: newState });
-      fetchData();
+      await db.updateItem(id, { state: newState });
+      await fetchData();
     } catch (err: any) {
       setError(err.message);
       setTimeout(() => setError(null), 4000);
     }
   };
   
-  const handleDetailUpdate = (id: string, details: Partial<Item>) => {
-      db.updateItem(id, details);
-      fetchData();
+  const handleDetailUpdate = async (id: string, details: Partial<Item>) => {
+      try {
+        await db.updateItem(id, details);
+        await fetchData();
+      } catch (err: any) {
+        setError("Erreur lors de la mise à jour");
+      }
   };
 
   const getProjectProgress = (projectId: string) => {
@@ -54,13 +70,16 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
       if (!id) return "Idées de génie";
       return projects.find(p => p.id === id)?.name;
   }
-  
-  // Progress Calculation for Visual Bar
-  const focusPercentage = (inProgressItems.length / MAX_IN_PROGRESS) * 100;
+
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center h-96 text-slate-500 animate-pulse">
+        <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
+        Chargement de votre Focus...
+    </div>
+  );
 
   return (
     <div className="space-y-10 animate-fade-in pb-12">
-        {/* Hero Header */}
         <header className="relative py-6">
             <h2 className="text-4xl md:text-5xl font-bold text-white mb-2 tracking-tight">
                 Mode <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary animate-pulse-slow">Focus</span>
@@ -77,9 +96,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
             </div>
         )}
 
-        {/* HUD - Active Tasks */}
         <section className="relative">
-             {/* Decorative Background for Section */}
             <div className="absolute -inset-4 bg-slate-800/20 rounded-2xl blur-xl -z-10"></div>
             
             <div className="flex items-end justify-between mb-6">
@@ -95,7 +112,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
                 </div>
             </div>
 
-            {/* Segmented Progress Bar */}
             <div className="h-3 flex gap-1 mb-8">
                 {[...Array(MAX_IN_PROGRESS)].map((_, i) => (
                     <div 
@@ -132,8 +148,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
             )}
         </section>
 
-        {/* --- Active Projects Section --- */}
-        <section className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
+        <section className="animate-slide-up">
             <div className="flex items-center gap-2 mb-6 border-b border-white/5 pb-2">
                 <IconLayout className="w-4 h-4 text-slate-400" />
                 <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest">
@@ -142,7 +157,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {projects.map((project, idx) => {
+                {projects.map((project) => {
                     const progress = getProjectProgress(project.id);
                     return (
                         <div 
@@ -168,25 +183,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
                 })}
             </div>
         </section>
-
-        {dueItems.length > 0 && (
-            <section className="animate-slide-up" style={{ animationDelay: '0.2s' }}>
-                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6 border-b border-white/5 pb-2">
-                    Date limite : Aujourd'hui
-                </h3>
-                 <div className="grid gap-4">
-                    {dueItems.map(item => (
-                        <ItemCard 
-                            key={item.id} 
-                            item={item} 
-                            projectName={getProjectName(item.projectId)} 
-                            onUpdateState={handleStateUpdate}
-                            onUpdateDetails={handleDetailUpdate}
-                        />
-                    ))}
-                </div>
-            </section>
-        )}
     </div>
   );
 };

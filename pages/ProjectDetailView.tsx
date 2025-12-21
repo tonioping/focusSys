@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState, useRef } from 'react';
 import { db } from '../services/storage';
 import { Item, ItemState, ItemType, Project, MAX_IN_PROGRESS } from '../types';
@@ -22,9 +23,15 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
   // Ref for auto-scroll to input
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Fix: Await async data loading
   useEffect(() => {
-    setProject(db.getProject(projectId));
-    setItems(db.getItemsByProject(projectId));
+    const fetchData = async () => {
+        const p = await db.getProject(projectId);
+        const i = await db.getItemsByProject(projectId);
+        setProject(p);
+        setItems(i);
+    };
+    fetchData();
   }, [projectId]);
 
   // Focus input when creation mode starts
@@ -35,31 +42,36 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
     }
   }, [isCreating]);
 
-  const refreshItems = () => {
-    setItems(db.getItemsByProject(projectId));
+  // Fix: Await async data loading
+  const refreshItems = async () => {
+    const i = await db.getItemsByProject(projectId);
+    setItems(i);
   };
 
-  const handleStateUpdate = (id: string, newState: ItemState) => {
+  // Fix: Await async update
+  const handleStateUpdate = async (id: string, newState: ItemState) => {
     try {
         setError(null);
-        db.updateItem(id, { state: newState });
-        refreshItems();
+        await db.updateItem(id, { state: newState });
+        await refreshItems();
     } catch (err: any) {
         setError(err.message);
         setTimeout(() => setError(null), 4000);
     }
   };
 
-  const handleDetailUpdate = (id: string, details: Partial<Item>) => {
-      db.updateItem(id, details);
-      refreshItems();
+  // Fix: Await async update
+  const handleDetailUpdate = async (id: string, details: Partial<Item>) => {
+      await db.updateItem(id, details);
+      await refreshItems();
   };
 
-  const handleCreateItem = (e: React.FormEvent) => {
+  // Fix: Await async item creation
+  const handleCreateItem = async (e: React.FormEvent) => {
       e.preventDefault();
       if(!newItemTitle.trim()) return;
 
-      db.createItem({
+      await db.createItem({
           title: newItemTitle,
           description: '',
           type: ItemType.TASK, // Default
@@ -70,7 +82,7 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
 
       setNewItemTitle('');
       setIsCreating(false);
-      refreshItems();
+      await refreshItems();
   };
 
   // --- Drag and Drop Handlers ---
