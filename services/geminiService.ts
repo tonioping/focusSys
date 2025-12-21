@@ -4,12 +4,28 @@ import { Item, ItemType } from "../types";
 
 const GEMINI_MODEL = "gemini-3-flash-preview";
 
+const getApiKey = () => {
+    // 1. Env Var
+    let apiKey = process.env.API_KEY;
+    
+    // 2. LocalStorage Fallback
+    if (!apiKey) {
+        try {
+            const localConfig = localStorage.getItem('focus_config');
+            if (localConfig) {
+                apiKey = JSON.parse(localConfig).geminiKey;
+            }
+        } catch (e) {}
+    }
+    return apiKey;
+};
+
 export const refineItemWithGemini = async (item: Item): Promise<string> => {
-  const apiKey = process.env.API_KEY;
+  const apiKey = getApiKey();
   
   if (!apiKey) {
     console.warn("Gemini API Key missing");
-    return "Clé API manquante dans les variables d'environnement. Impossible de générer une suggestion.";
+    return "Clé API manquante. Veuillez la configurer dans les paramètres.";
   }
 
   try {
@@ -51,7 +67,7 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
 };
 
 export const generateProjectTasks = async (projectName: string, objective: string): Promise<string[]> => {
-  const apiKey = process.env.API_KEY;
+  const apiKey = getApiKey();
   if (!apiKey) return [];
 
   try {
@@ -84,7 +100,6 @@ export const generateProjectTasks = async (projectName: string, objective: strin
 
     if (response.text) {
         const data = JSON.parse(response.text);
-        // Le format attendu est [{ taskName: "..." }, ...]
         return data.map((item: any) => item.taskName);
     }
     return [];
