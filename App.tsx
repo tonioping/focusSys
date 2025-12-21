@@ -20,20 +20,45 @@ const App: React.FC = () => {
   const [isTesting, setIsTesting] = useState(false);
   const [showSql, setShowSql] = useState(false);
   const [connectionSuccess, setConnectionSuccess] = useState(false);
+  const [showSensitive, setShowSensitive] = useState(false);
   
   const [manualUrl, setManualUrl] = useState('');
   const [manualKey, setManualKey] = useState('');
 
-  const maskStr = (str: string) => {
-    if (!str || str.length < 10) return str;
-    // Si c'est une URL, on essaye de montrer le début significatif
-    if (str.startsWith('https://')) {
-        return `https://...${str.substring(str.length - 10)}`;
+  // Initialisation des champs manuels avec les valeurs stockées pour faciliter l'édition
+  useEffect(() => {
+    if (showConfig) {
+        const config = getSupabaseConfig();
+        if (config.source.includes('Manuel')) {
+            setManualUrl(config.url);
+            setManualKey(config.key);
+        }
     }
-    return `${str.substring(0, 6)}...${str.substring(str.length - 4)}`;
+  }, [showConfig]);
+
+  const maskStr = (str: string) => {
+    if (showSensitive) return str;
+    if (!str || str.length < 10) return str;
+    if (str.startsWith('https://')) {
+        return `https://...${str.substring(str.length - 15)}`;
+    }
+    return `${str.substring(0, 6)}...${str.substring(str.length - 6)}`;
+  };
+
+  const getProjectIdFromUrl = (url: string) => {
+      try {
+          // Format attendu: https://[PROJECT_ID].supabase.co
+          const urlObj = new URL(url);
+          const parts = urlObj.hostname.split('.');
+          if (parts.length >= 2) return parts[0];
+          return null;
+      } catch (e) {
+          return null;
+      }
   };
 
   const config = getSupabaseConfig();
+  const projectId = getProjectIdFromUrl(config.url);
 
   const verifyConnection = async (forceEntry = false) => {
     if (localStorage.getItem('supabase_bypass') === 'true' && !forceEntry) {
@@ -64,7 +89,6 @@ const App: React.FC = () => {
         return;
       }
 
-      // Test de lecture simple
       const { error } = await supabase.from('projects').select('id').limit(1);
       
       if (error) {
@@ -75,14 +99,11 @@ const App: React.FC = () => {
                           error.message?.toLowerCase().includes('invalid api key') || 
                           error.message?.toLowerCase().includes('jwt');
 
-        // Si c'est une erreur 42P01 (relation does not exist), c'est que la connexion marche mais pas la table
-        // Le SQL a du corriger ça, mais si ça persiste, c'est une erreur config
         if (isAuthError) {
           setErrorMsg(`Supabase rejette la clé : "${error.message}" (Code: ${error.code})`);
           setShowConfig(true);
           setIsInitializing(false);
         } else {
-             // Erreur technique (ex: network), on affiche mais on laisse peut-être passer si c'est bizarre
              setErrorMsg(`Erreur technique : "${error.message}"`);
              setShowConfig(true);
         }
@@ -90,14 +111,13 @@ const App: React.FC = () => {
         return;
       }
       
-      // SUCCÈS
       setConnectionSuccess(true);
       setTimeout(() => {
           localStorage.removeItem('supabase_bypass');
           setShowConfig(false);
           setIsInitializing(false);
           setIsTesting(false);
-      }, 1000); // Petit délai pour voir le message de succès
+      }, 1000);
       
     } catch (e: any) {
       setErrorMsg(`Erreur inattendue : ${e.message}`);
@@ -124,12 +144,10 @@ const App: React.FC = () => {
     let url = manualUrl.trim();
     const key = manualKey.trim();
 
-    // Auto-correction de l'URL
     if (url && !url.startsWith('http')) {
         url = `https://${url}`;
     }
     if (url && !url.includes('.') && !url.includes('localhost')) {
-         // Suppose it's just the ID
          url = `${url}.supabase.co`;
     }
 
@@ -230,26 +248,40 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
                </div>
                <h1 className="text-xl font-bold text-white tracking-tight">Configuration Supabase</h1>
             </div>
-            <span className="text-[9px] px-2 py-1 bg-white/5 text-slate-500 rounded-full font-mono uppercase tracking-widest">
-              Source: {config.source}
-            </span>
+            <button 
+                onClick={() => setShowSensitive(!showSensitive)}
+                className="text-[10px] px-3 py-1.5 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white rounded-lg font-mono uppercase tracking-widest transition-colors flex items-center gap-2"
+            >
+              {showSensitive ? 'Masquer' : 'Voir'} les clés
+            </button>
           </div>
 
           <div className={`rounded-2xl p-4 border mb-6 transition-all duration-500 ${connectionSuccess ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-slate-900/50 border-white/5'}`}>
             <h2 className={`text-[10px] font-bold uppercase mb-3 tracking-widest flex items-center gap-2 ${connectionSuccess ? 'text-emerald-400' : 'text-slate-500'}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${connectionSuccess ? 'bg-emerald-500' : 'bg-blue-500'}`}></span>
-              État de la connexion
+              État actuel (LocalStorage)
             </h2>
-            <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                    <p className="text-xs text-slate-400">URL: <span className="text-white font-mono">{maskStr(config.url)}</span></p>
+            <div className="space-y-2 mb-3">
+                <div className="flex justify-between items-center bg-black/20 p-2 rounded">
+                    <span className="text-xs text-slate-500">URL :</span>
+                    <span className={`text-xs font-mono select-all ${errorMsg ? 'text-red-300' : 'text-slate-300'}`}>{maskStr(config.url)}</span>
                 </div>
-                {connectionSuccess ? (
+                <div className="flex justify-between items-center bg-black/20 p-2 rounded">
+                    <span className="text-xs text-slate-500">Clé API :</span>
+                    <span className={`text-xs font-mono select-all break-all text-right pl-4 ${errorMsg ? 'text-red-300' : 'text-slate-300'}`}>{maskStr(config.key)}</span>
+                </div>
+            </div>
+            
+            <div className="flex items-center justify-between border-t border-white/5 pt-3">
+                 {connectionSuccess ? (
                     <span className="text-xs text-black font-bold px-3 py-1 bg-emerald-400 rounded-full animate-pulse">CONNECTÉ !</span>
                 ) : (
                     <>
                         {fullError ? (
-                             <span className="text-xs text-red-400 font-bold px-2 py-1 bg-red-400/10 rounded">ERREUR</span>
+                             <div className="flex flex-col">
+                                <span className="text-xs text-red-400 font-bold px-2 py-1 bg-red-400/10 rounded self-start mb-1">ERREUR DÉTECTÉE</span>
+                                <span className="text-[10px] text-red-400 opacity-80">{errorMsg}</span>
+                             </div>
                         ) : (
                             <span className="text-xs text-blue-400 font-bold px-2 py-1 bg-blue-400/10 rounded flex items-center gap-2">
                                 {isTesting && <span className="w-2 h-2 border-2 border-blue-400 border-t-transparent rounded-full animate-spin"></span>}
@@ -259,66 +291,69 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
                     </>
                 )}
             </div>
-             {fullError && (
-                <div className="mt-3 pt-3 border-t border-white/5">
-                    <pre className="text-[10px] text-red-300/70 overflow-x-auto whitespace-pre-wrap font-mono">
-                        {errorMsg || JSON.stringify(fullError?.message || fullError, null, 2)}
-                    </pre>
-                </div>
-            )}
           </div>
+
+          {projectId && !connectionSuccess && (
+              <div className="mb-6">
+                  <a 
+                    href={`https://supabase.com/dashboard/project/${projectId}/settings/api`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center w-full p-4 bg-emerald-900/30 border border-emerald-500/30 rounded-xl hover:bg-emerald-900/50 transition-all group"
+                  >
+                      <div className="text-center">
+                          <p className="text-emerald-400 font-bold text-sm mb-1 group-hover:underline flex items-center justify-center gap-2">
+                              Ouvrir les Paramètres API Supabase
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                          </p>
+                          <p className="text-emerald-500/60 text-[10px]">Copiez "Project URL" et "anon public" depuis cette page.</p>
+                      </div>
+                  </a>
+              </div>
+          )}
           
           <div className="space-y-4 border-b border-white/5 pb-8 mb-6">
-             {!connectionSuccess && (
-                 <div className="bg-slate-800/50 border border-white/5 p-4 rounded-xl text-center mb-6">
-                    <p className="text-slate-300 text-sm font-medium mb-3">
-                       Actions Rapides
-                    </p>
-                    <div className="flex gap-3 justify-center">
-                        <button 
-                            type="button"
-                            onClick={() => verifyConnection(false)}
-                            disabled={isTesting}
-                            className="px-4 py-2 bg-primary hover:bg-primary/80 text-white font-bold rounded-lg text-xs transition-colors disabled:opacity-50"
-                        >
-                            {isTesting ? 'TEST EN COURS...' : 'RE-TESTER LA CONNEXION'}
-                        </button>
-                        <button 
-                            type="button"
-                            onClick={() => verifyConnection(true)}
-                            className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white font-bold rounded-lg text-xs transition-colors"
-                        >
-                            ACCÉDER À L'APP (BYPASS)
-                        </button>
-                    </div>
-                 </div>
-             )}
-
             <div className="pt-2">
                 <p className="text-slate-400 text-xs mb-4">
-                Si l'URL est incorrecte (ex: il manque https://), corrigez-la ici :
+                Corrigez vos identifiants ci-dessous :
                 </p>
                 <div className="grid grid-cols-1 gap-4 mb-4">
-                <input 
-                    type="text" 
-                    placeholder="URL Supabase (ex: https://xyz.supabase.co)"
-                    className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all"
-                    value={manualUrl}
-                    onChange={(e) => setManualUrl(e.target.value)}
-                />
-                <input 
-                    type="password" 
-                    placeholder="Clé Anon / Public"
-                    className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all"
-                    value={manualKey}
-                    onChange={(e) => setManualKey(e.target.value)}
-                />
+                <div>
+                    <label className="block text-[10px] text-slate-500 uppercase font-bold mb-1">Project URL</label>
+                    <input 
+                        type="text" 
+                        placeholder="https://xyz.supabase.co"
+                        className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all font-mono"
+                        value={manualUrl}
+                        onChange={(e) => setManualUrl(e.target.value)}
+                    />
+                </div>
+                <div>
+                    <label className="block text-[10px] text-slate-500 uppercase font-bold mb-1">Anon / Public Key</label>
+                    <input 
+                        type="text" 
+                        placeholder="eyJh..."
+                        className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all font-mono text-xs"
+                        value={manualKey}
+                        onChange={(e) => setManualKey(e.target.value)}
+                    />
+                </div>
                 </div>
                 <button 
                     onClick={saveManualConfig}
-                    className="w-full py-3 bg-white/5 text-white border border-white/10 rounded-xl font-bold text-sm hover:bg-white/10 transition-all"
+                    className="w-full py-3 bg-white text-black border border-white rounded-xl font-bold text-sm hover:bg-slate-200 transition-all shadow-lg shadow-white/10"
                 >
-                    Enregistrer et Re-tester
+                    Enregistrer et Connecter
+                </button>
+            </div>
+            
+            <div className="flex justify-center pt-2">
+                 <button 
+                    type="button"
+                    onClick={() => verifyConnection(true)}
+                    className="text-xs text-slate-500 hover:text-white underline decoration-slate-700 hover:decoration-white underline-offset-4"
+                >
+                    Ignorer et accéder à l'app (Mode dégradé)
                 </button>
             </div>
           </div>
