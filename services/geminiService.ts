@@ -4,13 +4,16 @@ import { Item, ItemType } from "../types";
 const GEMINI_MODEL = "gemini-3-flash-preview";
 
 export const refineItemWithGemini = async (item: Item): Promise<string> => {
-  if (!process.env.API_KEY) {
+  const apiKey = process.env.API_KEY;
+  
+  if (!apiKey) {
     console.warn("Gemini API Key missing");
-    return "Clé API manquante. Impossible de générer une suggestion.";
+    return "Clé API manquante dans les variables d'environnement. Impossible de générer une suggestion.";
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+    // Initialisation au moment de l'appel pour garantir l'accès aux variables d'env
+    const ai = new GoogleGenAI({ apiKey });
     
     let prompt = "";
     if (item.type === ItemType.IDEA) {
