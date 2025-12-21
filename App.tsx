@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import Layout from './components/Layout';
 import TodayView from './pages/TodayView';
@@ -15,7 +16,9 @@ const App: React.FC = () => {
   const [isInitializing, setIsInitializing] = useState(true);
   const [showConfig, setShowConfig] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fullError, setFullError] = useState<any>(null);
   const [isTesting, setIsTesting] = useState(false);
+  const [showSql, setShowSql] = useState(false);
   
   const [manualUrl, setManualUrl] = useState('');
   const [manualKey, setManualKey] = useState('');
@@ -28,13 +31,22 @@ const App: React.FC = () => {
   const config = getSupabaseConfig();
 
   const verifyConnection = async (forceEntry = false) => {
+    // Si on a déjà décidé de bypasser ou qu'on force maintenant
+    if (localStorage.getItem('supabase_bypass') === 'true' && !forceEntry) {
+        setShowConfig(false);
+        setIsInitializing(false);
+        return;
+    }
+
     if (forceEntry) {
+      localStorage.setItem('supabase_bypass', 'true');
       setShowConfig(false);
       return;
     }
 
     setIsInitializing(true);
     setErrorMsg(null);
+    setFullError(null);
     
     try {
       const supabase = getSupabase();
@@ -50,6 +62,7 @@ const App: React.FC = () => {
       
       if (error) {
         console.error("Supabase Connection Check Error:", error);
+        setFullError(error);
         
         // On détecte si c'est une erreur fatale de clé
         const isAuthError = ['401', 'PGRST301', '403'].includes(error.code) || 
@@ -65,9 +78,12 @@ const App: React.FC = () => {
       }
       
       // Si on arrive ici, soit c'est OK, soit c'est une erreur mineure (ex: table manquante)
+      // On reset le bypass au cas où c'était activé avant
+      localStorage.removeItem('supabase_bypass');
       setShowConfig(false);
     } catch (e: any) {
       setErrorMsg(`Erreur inattendue : ${e.message}`);
+      setFullError(e);
       setShowConfig(true);
     } finally {
       setIsInitializing(false);
@@ -89,6 +105,7 @@ const App: React.FC = () => {
     if (url && key) {
       localStorage.setItem('supabase_url', url);
       localStorage.setItem('supabase_key', key);
+      localStorage.removeItem('supabase_bypass'); // On veut retester vraiment
       // On force le rechargement pour réinstancier le client
       window.location.reload();
     }
@@ -97,6 +114,7 @@ const App: React.FC = () => {
   const handleReset = () => {
     if (confirm("Voulez-vous vraiment effacer les clés configurées ?")) {
       resetSupabaseConfig();
+      localStorage.removeItem('supabase_bypass');
       window.location.reload();
     }
   };
@@ -111,6 +129,49 @@ const App: React.FC = () => {
     setCurrentView('PROJECT_DETAIL');
   };
 
+  const sqlSchema = `
+-- Table: projects
+create table public.projects (
+  id uuid default gen_random_uuid() primary key,
+  name text not null,
+  objective text,
+  type text,
+  status text,
+  "createdAt" bigint
+);
+
+-- Table: items
+create table public.items (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  description text,
+  type text,
+  state text,
+  "projectId" uuid references public.projects(id),
+  priority text,
+  "dueDate" bigint,
+  "createdAt" bigint,
+  "updatedAt" bigint,
+  position jsonb
+);
+
+-- Table: links
+create table public.links (
+  id uuid default gen_random_uuid() primary key,
+  "sourceId" uuid references public.items(id),
+  "targetId" uuid references public.items(id)
+);
+
+-- Sécurité (Autoriser l'accès public pour le prototype)
+alter table public.projects enable row level security;
+alter table public.items enable row level security;
+alter table public.links enable row level security;
+
+create policy "Enable all for anon" on public.projects for all using (true) with check (true);
+create policy "Enable all for anon" on public.items for all using (true) with check (true);
+create policy "Enable all for anon" on public.links for all using (true) with check (true);
+  `.trim();
+
   if (isInitializing) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
@@ -123,7 +184,7 @@ const App: React.FC = () => {
   if (showConfig) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-xl w-full glass-panel p-8 rounded-3xl border border-white/10 shadow-2xl animate-fade-in relative">
+        <div className="max-w-2xl w-full glass-panel p-8 rounded-3xl border border-white/10 shadow-2xl animate-fade-in relative max-h-[90vh] overflow-y-auto custom-scrollbar">
           
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center gap-3">
@@ -153,6 +214,14 @@ const App: React.FC = () => {
                 <span className="text-blue-300">{config.key ? maskStr(config.key) : '---'}</span>
               </div>
             </div>
+            {fullError && (
+                <div className="mt-4 pt-4 border-t border-white/5">
+                    <p className="text-[10px] text-red-400 font-bold mb-1">DÉTAIL TECHNIQUE :</p>
+                    <pre className="text-[10px] text-red-300/70 overflow-x-auto whitespace-pre-wrap font-mono">
+                        {JSON.stringify(fullError, null, 2)}
+                    </pre>
+                </div>
+            )}
           </div>
           
           {errorMsg && (
@@ -165,9 +234,9 @@ const App: React.FC = () => {
             </div>
           )}
           
-          <form onSubmit={saveManualConfig} className="space-y-4">
+          <form onSubmit={saveManualConfig} className="space-y-4 border-b border-white/5 pb-8 mb-6">
             <p className="text-slate-400 text-xs mb-4">
-              Si les clés ci-dessus sont incorrectes, saisissez-les manuellement ici pour écraser les paramètres par défaut.
+              Si les clés ci-dessus sont incorrectes, saisissez-les manuellement ici.
             </p>
             <div className="grid grid-cols-1 gap-4">
               <input 
@@ -198,12 +267,42 @@ const App: React.FC = () => {
               <button 
                 type="button"
                 onClick={() => verifyConnection(true)}
-                className="px-6 py-3 bg-white/5 text-slate-300 rounded-xl font-bold text-sm hover:bg-white/10 transition-all border border-white/10"
+                className="px-6 py-3 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-xl font-bold text-sm hover:bg-emerald-500/20 transition-all"
               >
                 Forcer l'entrée
               </button>
             </div>
           </form>
+
+          {/* Section Base de données */}
+          <div className="mt-4">
+             <button 
+                onClick={() => setShowSql(!showSql)}
+                className="w-full flex items-center justify-between text-left text-slate-400 hover:text-white text-xs font-bold uppercase tracking-widest py-2"
+             >
+                 <span>Initialiser la Base de Données</span>
+                 <span>{showSql ? '−' : '+'}</span>
+             </button>
+             
+             {showSql && (
+                 <div className="mt-4 bg-slate-900 rounded-xl p-4 border border-white/10">
+                     <p className="text-slate-500 text-xs mb-3 leading-relaxed">
+                         Si votre projet est nouveau, copiez ce SQL dans l'éditeur SQL de Supabase pour créer les tables nécessaires.
+                     </p>
+                     <div className="relative group">
+                        <pre className="text-[10px] text-slate-300 font-mono bg-black/50 p-4 rounded-lg overflow-x-auto h-48 custom-scrollbar">
+                            {sqlSchema}
+                        </pre>
+                        <button 
+                            onClick={() => navigator.clipboard.writeText(sqlSchema)}
+                            className="absolute top-2 right-2 bg-white/10 hover:bg-white/20 text-white text-[10px] px-2 py-1 rounded transition-colors"
+                        >
+                            COPIER
+                        </button>
+                     </div>
+                 </div>
+             )}
+          </div>
 
           <div className="mt-8 pt-6 border-t border-white/5 flex justify-between items-center">
              <button onClick={() => window.location.reload()} className="text-[10px] text-primary hover:underline uppercase font-bold tracking-widest">
