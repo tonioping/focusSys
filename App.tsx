@@ -130,8 +130,10 @@ const App: React.FC = () => {
   };
 
   const sqlSchema = `
--- Table: projects
-create table public.projects (
+-- 1. CRÉATION DES TABLES (SAFE MODE)
+-- Utilisation de IF NOT EXISTS pour ne pas planter si les tables sont déjà là
+
+create table if not exists public.projects (
   id uuid default gen_random_uuid() primary key,
   name text not null,
   objective text,
@@ -140,8 +142,7 @@ create table public.projects (
   "createdAt" bigint
 );
 
--- Table: items
-create table public.items (
+create table if not exists public.items (
   id uuid default gen_random_uuid() primary key,
   title text not null,
   description text,
@@ -155,18 +156,25 @@ create table public.items (
   position jsonb
 );
 
--- Table: links
-create table public.links (
+create table if not exists public.links (
   id uuid default gen_random_uuid() primary key,
   "sourceId" uuid references public.items(id),
   "targetId" uuid references public.items(id)
 );
 
--- Sécurité (Autoriser l'accès public pour le prototype)
+-- 2. SÉCURITÉ (RLS)
+-- On active la sécurité row-level
 alter table public.projects enable row level security;
 alter table public.items enable row level security;
 alter table public.links enable row level security;
 
+-- 3. POLITIQUES D'ACCÈS (CLEAN & RECREATE)
+-- On supprime les anciennes politiques pour éviter les erreurs de doublons
+drop policy if exists "Enable all for anon" on public.projects;
+drop policy if exists "Enable all for anon" on public.items;
+drop policy if exists "Enable all for anon" on public.links;
+
+-- On recrée les politiques pour autoriser l'accès
 create policy "Enable all for anon" on public.projects for all using (true) with check (true);
 create policy "Enable all for anon" on public.items for all using (true) with check (true);
 create policy "Enable all for anon" on public.links for all using (true) with check (true);
@@ -280,14 +288,14 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
                 onClick={() => setShowSql(!showSql)}
                 className="w-full flex items-center justify-between text-left text-slate-400 hover:text-white text-xs font-bold uppercase tracking-widest py-2"
              >
-                 <span>Initialiser la Base de Données</span>
+                 <span>Initialiser la Base de Données (SQL)</span>
                  <span>{showSql ? '−' : '+'}</span>
              </button>
              
              {showSql && (
                  <div className="mt-4 bg-slate-900 rounded-xl p-4 border border-white/10">
                      <p className="text-slate-500 text-xs mb-3 leading-relaxed">
-                         Si votre projet est nouveau, copiez ce SQL dans l'éditeur SQL de Supabase pour créer les tables nécessaires.
+                         Le script ci-dessous est <strong>sécurisé</strong>. Il ne plantera pas si les tables existent déjà et il s'assurera que les permissions (Policies) sont correctes.
                      </p>
                      <div className="relative group">
                         <pre className="text-[10px] text-slate-300 font-mono bg-black/50 p-4 rounded-lg overflow-x-auto h-48 custom-scrollbar">
