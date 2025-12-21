@@ -111,10 +111,12 @@ const App: React.FC = () => {
           )}
 
           <p className="text-slate-400 text-sm mb-6 text-center leading-relaxed">
-                Vos clés actuelles sont invalides. Veuillez récupérer vos identifiants dans <b>Project Settings &gt; API</b> sur votre dashboard Supabase.          </p>
+                              </p> actuelles sont invalides. Veuillez récupérer vos identifiants dans <b>Project Settings &gt; API</b> sur votre dashboard Supabase.          </p>
           
           <form onSubmit={saveManualConfig} className="space-y-4">
-              <input 
+                            <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1 ml-1">Project URL</label>
+                              <input 
                 type="text" 
                 placeholder="https://xyz.supabase.co"
                 className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-colors"
