@@ -5,20 +5,24 @@ let instance: SupabaseClient | null = null;
 export const getSupabase = () => {
   if (instance) return instance;
 
-  // Récupération des clés avec priorité : LocalStorage > import.meta.env > process.env
-  // On privilégie LocalStorage car c'est là que sont stockées les clés saisies manuellement si l'env fail
+  // Récupération des clés : LocalStorage (manuel) > import.meta.env (Vite/Vercel)
   const localUrl = localStorage.getItem('supabase_url');
   const localKey = localStorage.getItem('supabase_key');
 
-  // Accès sécurisé aux env Vite
+  // Accès aux variables Vite avec fallback sécurisé
   const viteUrl = (import.meta as any).env?.VITE_SUPABASE_URL;
   const viteKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY;
 
-  const url = localUrl || viteUrl || (process.env as any)?.SUPABASE_URL;
-  const key = localKey || viteKey || (process.env as any)?.SUPABASE_ANON_KEY;
+  const url = localUrl || viteUrl;
+  const key = localKey || viteKey;
 
-  // Validation minimale
-  if (!url || !key || url === 'undefined' || key === 'undefined' || url.length < 10) {
+  // Diagnostic rapide en console pour le développeur
+  if (!url || !key) {
+    console.group("🔍 FocusSys Connection Diagnostic");
+    console.log("LocalStorage URL:", !!localUrl);
+    console.log("Vite Env URL:", !!viteUrl);
+    console.log("Status: Missing Credentials");
+    console.groupEnd();
     return null;
   }
 
@@ -31,7 +35,7 @@ export const getSupabase = () => {
     });
     return instance;
   } catch (e) {
-    console.error("Supabase Client Init Error:", e);
+    console.error("❌ Supabase Client Critical Failure:", e);
     return null;
   }
 };
