@@ -1,3 +1,4 @@
+
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 let instance: SupabaseClient | null = null;
@@ -18,10 +19,20 @@ export const getSupabaseConfig = () => {
 export const getSupabase = () => {
   if (instance) return instance;
 
-  const { url, key } = getSupabaseConfig();
+  let { url, key } = getSupabaseConfig();
 
   if (!url || !key || url === 'undefined' || key === 'undefined') {
     return null;
+  }
+
+  // Auto-correction de l'URL si l'utilisateur a oublié https://
+  if (url && !url.startsWith('http://') && !url.startsWith('https://')) {
+    url = `https://${url}`;
+  }
+  
+  // Auto-correction si l'utilisateur a mis juste l'ID du projet (ex: yvlwep...) sans .supabase.co
+  if (url && !url.includes('.')) {
+      url = `${url}.supabase.co`;
   }
 
   try {

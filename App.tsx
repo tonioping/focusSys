@@ -19,19 +19,23 @@ const App: React.FC = () => {
   const [fullError, setFullError] = useState<any>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [showSql, setShowSql] = useState(false);
+  const [connectionSuccess, setConnectionSuccess] = useState(false);
   
   const [manualUrl, setManualUrl] = useState('');
   const [manualKey, setManualKey] = useState('');
 
   const maskStr = (str: string) => {
     if (!str || str.length < 10) return str;
+    // Si c'est une URL, on essaye de montrer le début significatif
+    if (str.startsWith('https://')) {
+        return `https://...${str.substring(str.length - 10)}`;
+    }
     return `${str.substring(0, 6)}...${str.substring(str.length - 4)}`;
   };
 
   const config = getSupabaseConfig();
 
   const verifyConnection = async (forceEntry = false) => {
-    // Si on a déjà décidé de bypasser ou qu'on force maintenant
     if (localStorage.getItem('supabase_bypass') === 'true' && !forceEntry) {
         setShowConfig(false);
         setIsInitializing(false);
@@ -44,17 +48,19 @@ const App: React.FC = () => {
       return;
     }
 
-    // Ne pas remettre isInitializing à true si on est déjà chargé pour éviter le flash
     if (!showConfig) setIsInitializing(true);
     setErrorMsg(null);
     setFullError(null);
+    setIsTesting(true);
     
     try {
       const supabase = getSupabase();
       
       if (!supabase) {
+        setErrorMsg("Impossible d'initialiser le client Supabase. Vérifiez le format de l'URL.");
         setShowConfig(true);
         setIsInitializing(false);
+        setIsTesting(false);
         return;
       }
 
@@ -69,30 +75,41 @@ const App: React.FC = () => {
                           error.message?.toLowerCase().includes('invalid api key') || 
                           error.message?.toLowerCase().includes('jwt');
 
+        // Si c'est une erreur 42P01 (relation does not exist), c'est que la connexion marche mais pas la table
+        // Le SQL a du corriger ça, mais si ça persiste, c'est une erreur config
         if (isAuthError) {
           setErrorMsg(`Supabase rejette la clé : "${error.message}" (Code: ${error.code})`);
           setShowConfig(true);
           setIsInitializing(false);
-          return;
+        } else {
+             // Erreur technique (ex: network), on affiche mais on laisse peut-être passer si c'est bizarre
+             setErrorMsg(`Erreur technique : "${error.message}"`);
+             setShowConfig(true);
         }
+        setIsTesting(false);
+        return;
       }
       
-      // SUCCÈS : On nettoie et on ferme
-      localStorage.removeItem('supabase_bypass');
-      setShowConfig(false);
+      // SUCCÈS
+      setConnectionSuccess(true);
+      setTimeout(() => {
+          localStorage.removeItem('supabase_bypass');
+          setShowConfig(false);
+          setIsInitializing(false);
+          setIsTesting(false);
+      }, 1000); // Petit délai pour voir le message de succès
+      
     } catch (e: any) {
       setErrorMsg(`Erreur inattendue : ${e.message}`);
       setFullError(e);
       setShowConfig(true);
-    } finally {
+      setIsTesting(false);
       setIsInitializing(false);
     }
   };
 
   useEffect(() => {
     verifyConnection();
-
-    // Re-vérifier quand l'utilisateur revient sur l'onglet (Magic fix)
     const onFocus = () => verifyConnection();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
@@ -102,9 +119,19 @@ const App: React.FC = () => {
     e.preventDefault();
     setIsTesting(true);
     setErrorMsg(null);
+    setConnectionSuccess(false);
 
-    const url = manualUrl.trim();
+    let url = manualUrl.trim();
     const key = manualKey.trim();
+
+    // Auto-correction de l'URL
+    if (url && !url.startsWith('http')) {
+        url = `https://${url}`;
+    }
+    if (url && !url.includes('.') && !url.includes('localhost')) {
+         // Suppose it's just the ID
+         url = `${url}.supabase.co`;
+    }
 
     if (url && key) {
       localStorage.setItem('supabase_url', url);
@@ -194,8 +221,12 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
           
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center gap-3">
-               <div className="w-10 h-10 bg-primary/20 rounded-xl flex items-center justify-center">
-                 <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+               <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${connectionSuccess ? 'bg-emerald-500/20' : 'bg-primary/20'}`}>
+                 {connectionSuccess ? (
+                    <svg className="w-6 h-6 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
+                 ) : (
+                    <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                 )}
                </div>
                <h1 className="text-xl font-bold text-white tracking-tight">Configuration Supabase</h1>
             </div>
@@ -204,19 +235,28 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
             </span>
           </div>
 
-          <div className="bg-slate-900/50 rounded-2xl p-4 border border-white/5 mb-6">
-            <h2 className="text-[10px] font-bold text-slate-500 uppercase mb-3 tracking-widest flex items-center gap-2">
-              <span className="w-1.5 h-1.5 bg-blue-500 rounded-full"></span>
+          <div className={`rounded-2xl p-4 border mb-6 transition-all duration-500 ${connectionSuccess ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-slate-900/50 border-white/5'}`}>
+            <h2 className={`text-[10px] font-bold uppercase mb-3 tracking-widest flex items-center gap-2 ${connectionSuccess ? 'text-emerald-400' : 'text-slate-500'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${connectionSuccess ? 'bg-emerald-500' : 'bg-blue-500'}`}></span>
               État de la connexion
             </h2>
             <div className="flex items-center justify-between">
                 <div className="space-y-1">
                     <p className="text-xs text-slate-400">URL: <span className="text-white font-mono">{maskStr(config.url)}</span></p>
                 </div>
-                {fullError ? (
-                    <span className="text-xs text-red-400 font-bold px-2 py-1 bg-red-400/10 rounded">ERREUR DÉTECTÉE</span>
+                {connectionSuccess ? (
+                    <span className="text-xs text-black font-bold px-3 py-1 bg-emerald-400 rounded-full animate-pulse">CONNECTÉ !</span>
                 ) : (
-                    <span className="text-xs text-emerald-400 font-bold px-2 py-1 bg-emerald-400/10 rounded">VÉRIFICATION...</span>
+                    <>
+                        {fullError ? (
+                             <span className="text-xs text-red-400 font-bold px-2 py-1 bg-red-400/10 rounded">ERREUR</span>
+                        ) : (
+                            <span className="text-xs text-blue-400 font-bold px-2 py-1 bg-blue-400/10 rounded flex items-center gap-2">
+                                {isTesting && <span className="w-2 h-2 border-2 border-blue-400 border-t-transparent rounded-full animate-spin"></span>}
+                                VÉRIFICATION...
+                            </span>
+                        )}
+                    </>
                 )}
             </div>
              {fullError && (
@@ -229,43 +269,46 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
           </div>
           
           <div className="space-y-4 border-b border-white/5 pb-8 mb-6">
-             <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-xl text-center">
-                <p className="text-emerald-200 text-sm font-medium mb-3">
-                   Le SQL est passé ? Vous devriez être prêt !
-                </p>
-                <div className="flex gap-3 justify-center">
-                    <button 
-                        type="button"
-                        onClick={() => verifyConnection(false)}
-                        className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded-lg text-xs transition-colors"
-                    >
-                        RE-TESTER MAINTENANT
-                    </button>
-                    <button 
-                        type="button"
-                        onClick={() => verifyConnection(true)}
-                        className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white font-bold rounded-lg text-xs transition-colors"
-                    >
-                        FORCER L'ENTRÉE (BYPASS)
-                    </button>
-                </div>
-             </div>
+             {!connectionSuccess && (
+                 <div className="bg-slate-800/50 border border-white/5 p-4 rounded-xl text-center mb-6">
+                    <p className="text-slate-300 text-sm font-medium mb-3">
+                       Actions Rapides
+                    </p>
+                    <div className="flex gap-3 justify-center">
+                        <button 
+                            type="button"
+                            onClick={() => verifyConnection(false)}
+                            disabled={isTesting}
+                            className="px-4 py-2 bg-primary hover:bg-primary/80 text-white font-bold rounded-lg text-xs transition-colors disabled:opacity-50"
+                        >
+                            {isTesting ? 'TEST EN COURS...' : 'RE-TESTER LA CONNEXION'}
+                        </button>
+                        <button 
+                            type="button"
+                            onClick={() => verifyConnection(true)}
+                            className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white font-bold rounded-lg text-xs transition-colors"
+                        >
+                            ACCÉDER À L'APP (BYPASS)
+                        </button>
+                    </div>
+                 </div>
+             )}
 
-            <div className="pt-4">
+            <div className="pt-2">
                 <p className="text-slate-400 text-xs mb-4">
-                Modifier les clés manuellement (si nécessaire) :
+                Si l'URL est incorrecte (ex: il manque https://), corrigez-la ici :
                 </p>
                 <div className="grid grid-cols-1 gap-4 mb-4">
                 <input 
                     type="text" 
-                    placeholder="Nouvelle URL Supabase"
+                    placeholder="URL Supabase (ex: https://xyz.supabase.co)"
                     className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all"
                     value={manualUrl}
                     onChange={(e) => setManualUrl(e.target.value)}
                 />
                 <input 
                     type="password" 
-                    placeholder="Nouvelle Clé Anon"
+                    placeholder="Clé Anon / Public"
                     className="w-full bg-slate-900/80 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-primary transition-all"
                     value={manualKey}
                     onChange={(e) => setManualKey(e.target.value)}
@@ -273,9 +316,9 @@ create policy "Enable all for anon" on public.links for all using (true) with ch
                 </div>
                 <button 
                     onClick={saveManualConfig}
-                    className="w-full py-3 bg-primary/20 text-primary border border-primary/50 rounded-xl font-bold text-sm hover:bg-primary hover:text-white transition-all"
+                    className="w-full py-3 bg-white/5 text-white border border-white/10 rounded-xl font-bold text-sm hover:bg-white/10 transition-all"
                 >
-                    Enregistrer les nouvelles clés
+                    Enregistrer et Re-tester
                 </button>
             </div>
           </div>
