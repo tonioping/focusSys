@@ -24,8 +24,8 @@ const App: React.FC = () => {
     try {
       const config = getSupabaseConfig();
       
-      // SaaS: Si les variables d'environnement sont absentes, c'est une erreur critique de déploiement
-      if (!config.url || !config.key) {
+      // Vérification : Est-ce que les clés sont vides OU contiennent encore le texte par défaut ?
+      if (!config.url || !config.key || config.url.includes("REMPLACER")) {
         setSystemError(true);
         setIsInitializing(false);
         return;
@@ -47,7 +47,6 @@ const App: React.FC = () => {
       
     } catch (e) {
       console.error("Auth check failed", e);
-      // On ne bloque pas tout sur une erreur réseau temporaire, mais on log
     } finally {
         setIsInitializing(false);
     }
@@ -75,23 +74,32 @@ const App: React.FC = () => {
     );
   }
 
-  // ÉCRAN D'ERREUR SYSTÈME (Client Facing)
-  // S'affiche si l'application est mal configurée (manque les env vars)
+  // ÉCRAN D'ERREUR SYSTÈME (Aide à la configuration)
   if (systemError) {
       return (
         <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-center">
              <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-6 border border-red-500/20">
                 <IconAlertTriangle className="w-8 h-8 text-red-500" />
             </div>
-            <h1 className="text-2xl font-bold text-white mb-2">Service Momentanément Indisponible</h1>
+            <h1 className="text-2xl font-bold text-white mb-2">Configuration Manquante</h1>
             <p className="text-slate-400 max-w-md mx-auto mb-8">
-                Le système Focus rencontre un problème de configuration serveur. Nos équipes ont été notifiées.
+                Pour faire fonctionner l'application, vous devez ajouter vos clés Supabase.
             </p>
-            <div className="p-4 bg-slate-900 rounded-lg border border-white/5 text-left max-w-sm w-full">
-                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-2">Message pour l'administrateur</p>
-                <code className="text-xs text-red-300 block font-mono">
-                    Erreur: Variables d'environnement Supabase manquantes (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).
-                </code>
+            <div className="p-6 bg-slate-900 rounded-xl border border-white/10 text-left max-w-lg w-full space-y-4">
+                <p className="text-sm text-slate-300">
+                    1. Ouvrez le fichier <code className="text-primary bg-primary/10 px-1 rounded">services/supabaseClient.ts</code>
+                </p>
+                <p className="text-sm text-slate-300">
+                    2. Cherchez <code className="text-orange-400">MANUAL_URL</code> et <code className="text-orange-400">MANUAL_KEY</code>
+                </p>
+                <p className="text-sm text-slate-300">
+                    3. Remplacez le texte "REMPLACER_PAR..." par vos vraies clés (Project URL et Anon Key).
+                </p>
+                <div className="mt-4 pt-4 border-t border-white/5 text-center">
+                    <button onClick={() => window.location.reload()} className="bg-white text-black font-bold px-6 py-2 rounded-lg hover:bg-slate-200 transition-colors">
+                        J'ai mis les clés, recharger !
+                    </button>
+                </div>
             </div>
         </div>
       );
