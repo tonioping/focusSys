@@ -4,15 +4,17 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 let instance: SupabaseClient | null = null;
 
 export const getSupabaseConfig = () => {
-  const localUrl = localStorage.getItem('supabase_url');
-  const localKey = localStorage.getItem('supabase_key');
-  const viteUrl = (import.meta as any).env?.VITE_SUPABASE_URL;
-  const viteKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY;
+  // Dans un SaaS pro, la configuration vient EXCLUSIVEMENT de l'environnement de build/serveur.
+  // On supporte process.env (Node/Webpack) et import.meta.env (Vite)
+  
+  // Note: Si vous êtes en local sans système de build, vous devrez peut-être coder en dur ces valeurs TEMPORAIREMENT ici
+  // ou configurer votre .env correctement.
+  const url = process.env.VITE_SUPABASE_URL || (import.meta as any).env?.VITE_SUPABASE_URL;
+  const key = process.env.VITE_SUPABASE_ANON_KEY || (import.meta as any).env?.VITE_SUPABASE_ANON_KEY;
 
   return {
-    url: localUrl || viteUrl || '',
-    key: localKey || viteKey || '',
-    source: localUrl ? 'LocalStorage (Manuel)' : (viteUrl ? 'Variables d\'Environnement' : 'Aucune')
+    url: url || '',
+    key: key || ''
   };
 };
 
@@ -21,22 +23,9 @@ export const getSupabase = () => {
 
   let { url, key } = getSupabaseConfig();
 
-  // Nettoyage agressif des entrées
-  url = url?.trim();
-  key = key?.trim();
-
-  if (!url || !key || url === 'undefined' || key === 'undefined') {
+  // Si pas de config, on retourne null. L'UI (App.tsx) gérera l'affichage de l'erreur "Maintenance".
+  if (!url || !key) {
     return null;
-  }
-
-  // Auto-correction de l'URL si l'utilisateur a oublié https://
-  if (url && !url.startsWith('http://') && !url.startsWith('https://')) {
-    url = `https://${url}`;
-  }
-  
-  // Auto-correction si l'utilisateur a mis juste l'ID du projet (ex: yvlwep...) sans .supabase.co
-  if (url && !url.includes('.')) {
-      url = `${url}.supabase.co`;
   }
 
   try {
@@ -51,12 +40,4 @@ export const getSupabase = () => {
     console.error("❌ Supabase Init Error:", e);
     return null;
   }
-};
-
-export const resetSupabaseConfig = () => {
-  instance = null;
-  localStorage.removeItem('supabase_url');
-  localStorage.removeItem('supabase_key');
-  // On vide aussi le session storage au cas où
-  sessionStorage.clear();
 };
