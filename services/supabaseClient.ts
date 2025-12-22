@@ -18,7 +18,7 @@ const getEnv = (key: string) => {
     if (process.env[`NEXT_PUBLIC_${key}`]) return process.env[`NEXT_PUBLIC_${key}`];
   }
   
-  // 3. Fallback fenêtre globale (Cloud IDEs)
+  // 3. Fallback fenêtre globale (Cloud IDEs comme Stackblitz/IDX)
   // @ts-ignore
   if (typeof window !== 'undefined' && window.process && window.process.env && window.process.env[key]) {
       // @ts-ignore
@@ -37,7 +37,7 @@ const getSupabaseConfig = () => {
       return { url: envUrl, key: envKey };
   }
 
-  // Priorité 2 : Stockage Local (Pour le mode démo/dev sans fichier .env)
+  // Priorité 2 : Stockage Local (Pour le mode démo/setup sans fichier .env)
   const localUrl = typeof window !== 'undefined' ? localStorage.getItem('sb_url') : null;
   const localKey = typeof window !== 'undefined' ? localStorage.getItem('sb_key') : null;
   
@@ -56,9 +56,7 @@ const initClient = () => {
     if (config) {
         try {
             internalClient = createClient(config.url, config.key);
-            console.log("✅ Supabase connecté via", 
-                getEnv('SUPABASE_URL') ? "Variables d'environnement (.env)" : "LocalStorage"
-            );
+            console.log("✅ Supabase connecté.");
         } catch (e) {
             console.error("Erreur init Supabase:", e);
         }
@@ -75,6 +73,7 @@ export const configureSupabase = (url: string, key: string) => {
     
     try {
         internalClient = createClient(url, key);
+        // Force le rechargement pour prendre en compte la nouvelle config
         return true;
     } catch (e) {
         console.error("Configuration failed:", e);
@@ -96,7 +95,8 @@ const proxyHandler: ProxyHandler<any> = {
         if (!internalClient) {
              initClient(); // Dernière tentative
              if (!internalClient) {
-                 return () => { throw new Error("Supabase non configuré. Créez un fichier .env ou connectez-vous."); };
+                 // On ne lance pas d'erreur fatale ici pour permettre à l'UI de rediriger vers SetupView
+                 return undefined;
              }
         }
         // @ts-ignore
