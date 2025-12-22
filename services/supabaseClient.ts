@@ -3,42 +3,40 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 let instance: SupabaseClient | null = null;
 
-const getEnvVar = (name: string): string => {
-  const viteName = `VITE_${name}`;
-  
-  try {
-    // 1. Tente via import.meta.env (Vite)
-    const metaEnv = (import.meta as any).env;
-    if (metaEnv && metaEnv[viteName]) return metaEnv[viteName].trim();
-    if (metaEnv && metaEnv[name]) return metaEnv[name].trim();
-
-    // 2. Tente via process.env (Node)
-    if (typeof process !== 'undefined' && process.env) {
-      if (process.env[viteName]) return process.env[viteName].trim();
-      if (process.env[name]) return process.env[name].trim();
-    }
-    
-    // 3. Fallback sur localStorage (Config manuelle en UI)
-    const localValue = localStorage.getItem(`__focus_${name}`);
-    if (localValue) return localValue.trim();
-
-  } catch (e) {
-    console.warn(`Erreur lors de la lecture de ${name}:`, e);
-  }
-  return '';
+const getSafeEnv = (key: string): string => {
+    try {
+        // Tentative via process.env
+        if (typeof process !== 'undefined' && process.env && process.env[key]) {
+            return process.env[key] as string;
+        }
+        // Tentative via import.meta.env
+        if (typeof (import.meta as any).env !== 'undefined' && (import.meta as any).env[key]) {
+            return (import.meta as any).env[key];
+        }
+    } catch (e) {}
+    return '';
 };
 
 export const getSupabaseConfig = () => {
+  const localUrl = localStorage.getItem('__focus_SUPABASE_URL');
+  const localKey = localStorage.getItem('__focus_SUPABASE_ANON_KEY');
+  
+  const envUrl = getSafeEnv('VITE_SUPABASE_URL') || getSafeEnv('SUPABASE_URL');
+  const envKey = getSafeEnv('VITE_SUPABASE_ANON_KEY') || getSafeEnv('SUPABASE_ANON_KEY');
+  const geminiKey = getSafeEnv('API_KEY') || getSafeEnv('VITE_API_KEY');
+
   return {
-    url: getEnvVar('SUPABASE_URL'),
-    key: getEnvVar('SUPABASE_ANON_KEY'),
-    geminiKey: getEnvVar('API_KEY')
+    url: (localUrl || envUrl || '').trim(),
+    key: (localKey || envKey || '').trim(),
+    geminiKey: (geminiKey || '').trim()
   };
 };
 
 export const saveManualConfig = (url: string, key: string) => {
-    if (url) localStorage.setItem('__focus_SUPABASE_URL', url.trim());
-    if (key) localStorage.setItem('__focus_SUPABASE_ANON_KEY', key.trim());
+    if (!url || !url.startsWith('https://')) return false;
+    localStorage.setItem('__focus_SUPABASE_URL', url.trim());
+    localStorage.setItem('__focus_SUPABASE_ANON_KEY', key.trim());
+    return true;
 };
 
 export const clearConfig = () => {
@@ -50,24 +48,17 @@ export const clearConfig = () => {
 export const getSupabase = () => {
   if (instance) return instance;
 
-  const { url, key } = getSupabaseConfig();
+  const config = getSupabaseConfig();
 
-  // Validation minimale pour éviter le plantage au "fetch"
-  if (!url || !key || !url.startsWith('https://') || url.length < 15) {
+  if (!config.url || !config.url.startsWith('https://') || config.url.includes('votre_') || config.key.length < 20) {
     return null;
   }
 
   try {
-    instance = createClient(url, key, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true
-      }
-    });
+    instance = createClient(config.url, config.key);
     return instance;
   } catch (e) {
-    console.error("❌ Supabase Init Error:", e);
+    console.error("Supabase fail", e);
     return null;
   }
 };
