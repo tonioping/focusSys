@@ -1,7 +1,5 @@
 import React, { ReactNode } from 'react';
 import { IconLayout, IconTarget, IconLightbulb, IconMap } from './ui/Icons.tsx';
-import { auth, clearFirebaseConfig } from '../services/firebaseClient.ts';
-import { signOut } from 'firebase/auth';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP';
 
@@ -12,9 +10,10 @@ interface LayoutProps {
 }
 
 const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) => {
-  const handleLogout = async () => {
-    if (auth) {
-        await signOut(auth);
+  const clearLocalData = () => {
+    if (confirm("Voulez-vous vraiment effacer TOUTES vos données locales ? Cette action est irréversible.")) {
+      localStorage.clear();
+      window.location.reload();
     }
   };
 
@@ -25,19 +24,13 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-center z-50">
          <div 
             onClick={() => onNavigate('TODAY')}
-            className="flex items-center space-x-2 cursor-pointer active:scale-95 transition-transform"
+            className="flex items-center space-x-2 cursor-pointer"
          >
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg shadow-[0_0_15px_rgba(139,92,246,0.3)] flex items-center justify-center text-white font-bold text-xs">
               FS
             </div>
             <span className="font-bold text-lg tracking-tight text-white">FocusSys</span>
          </div>
-         <button 
-            onClick={handleLogout}
-            className="absolute right-4 text-xs text-slate-500 hover:text-white"
-         >
-            Sortir
-         </button>
       </header>
 
       {/* --- DESKTOP SIDEBAR --- */}
@@ -49,7 +42,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg shadow-[0_0_15px_rgba(139,92,246,0.5)] flex items-center justify-center text-white font-bold text-xs group-hover:scale-110 transition-transform duration-300">
               FS
             </div>
-            <h1 className="hidden lg:block text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400 tracking-tight group-hover:text-white transition-colors">FocusSys</h1>
+            <h1 className="hidden lg:block text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400 tracking-tight">FocusSys</h1>
         </div>
 
         <nav className="flex-1 space-y-2 w-full">
@@ -81,19 +74,12 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         
         <div className="hidden lg:block mt-auto pt-6 border-t border-white/5 space-y-4">
              <button 
-                onClick={handleLogout}
-                className="w-full flex items-center justify-center lg:justify-start space-x-3 text-slate-500 hover:text-red-400 transition-colors px-2"
+                onClick={clearLocalData}
+                className="w-full text-[9px] text-slate-700 hover:text-red-400 transition-colors uppercase tracking-tighter text-left pl-2"
              >
-                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                 <span className="hidden lg:inline text-xs font-bold uppercase tracking-wider">Déconnexion</span>
+                 Réinitialiser Données Locales
              </button>
-             <button 
-                onClick={clearFirebaseConfig}
-                className="w-full text-[9px] text-slate-700 hover:text-slate-400 transition-colors uppercase tracking-tighter text-left pl-2"
-             >
-                 Réinitialiser Firebase Config
-             </button>
-            <p className="text-[10px] text-slate-600 text-center lg:text-left pl-2">v1.5 • Firebase FS</p>
+            <p className="text-[10px] text-slate-600 text-center lg:text-left pl-2">v2.0 • Local MVP</p>
         </div>
       </aside>
 

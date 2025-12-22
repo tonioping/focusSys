@@ -7,7 +7,8 @@ export const getFirebaseConfig = () => {
   if (!storedConfig) return null;
   try {
     const parsed = JSON.parse(storedConfig);
-    if (!parsed.apiKey) return null;
+    // On vérifie que les champs essentiels sont là
+    if (!parsed.apiKey || !parsed.projectId) return null;
     return parsed;
   } catch (e) {
     localStorage.removeItem('firebase_config');
@@ -32,18 +33,15 @@ let db_fs: Firestore | null = null;
 
 if (config) {
   try {
-    // 1. Initialiser l'App
+    // Initialisation séquentielle stricte
     app = getApps().length === 0 ? initializeApp(config) : getApp();
-    
-    // 2. Initialiser les services seulement si l'app est prête
     if (app) {
       auth = getAuth(app);
       db_fs = getFirestore(app);
-      console.log("✅ Firebase : Services initialisés avec succès.");
+      console.log("✅ Firebase connecté");
     }
   } catch (err) {
-    console.error("❌ Erreur critique d'initialisation Firebase :", err);
-    // On laisse auth à null, ce qui déclenchera l'écran de config dans App.tsx
+    console.error("❌ Échec initialisation Firebase:", err);
   }
 }
 
