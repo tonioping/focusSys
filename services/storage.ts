@@ -10,7 +10,8 @@ class StorageService {
   }
 
   private async getUserId(): Promise<string> {
-    const { data: { session } } = await this.client.auth.getSession();
+    // Use any casting to handle version-specific auth methods and missing type definitions in the environment
+    const { data: { session } } = await (this.client.auth as any).getSession();
     if (!session) throw new Error("Utilisateur non connecté");
     return session.user.id;
   }

@@ -15,7 +15,8 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
   const handleLogout = async () => {
     const supabase = getSupabase();
     if (supabase) {
-        await supabase.auth.signOut();
+        // Use any casting to handle missing property error on SupabaseAuthClient
+        await (supabase.auth as any).signOut();
         // Le changement d'état sera détecté dans App.tsx
     }
   };

@@ -3,48 +3,26 @@ import React, { useEffect, useState } from 'react';
 import { db } from '../services/storage';
 import { Item, ItemState, ItemType } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconAlertTriangle, IconLightbulb } from '../components/ui/Icons';
+import { IconAlertTriangle, IconLightbulb, IconSparkles } from '../components/ui/Icons';
+import { researchIdeaWithSearch, ResearchResult } from '../services/geminiService';
 
 const InboxView: React.FC = () => {
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState<string | null>(null);
-  
-  // Create Idea
   const [ideaText, setIdeaText] = useState('');
+  const [isResearching, setIsResearching] = useState(false);
+  const [researchData, setResearchData] = useState<ResearchResult | null>(null);
 
-  useEffect(() => {
-    refreshItems();
-  }, []);
+  useEffect(() => { refreshItems(); }, []);
 
-  // Fix: Await async data loading
   const refreshItems = async () => {
     const i = await db.getInboxItems();
     setItems(i);
   };
 
-  // Fix: Await async update
-  const handleStateUpdate = async (id: string, newState: ItemState) => {
-    try {
-        setError(null);
-        await db.updateItem(id, { state: newState });
-        await refreshItems(); 
-    } catch (err: any) {
-        setError(err.message);
-        setTimeout(() => setError(null), 4000);
-    }
-  };
-
-  // Fix: Await async update
-  const handleDetailUpdate = async (id: string, details: Partial<Item>) => {
-      await db.updateItem(id, details);
-      await refreshItems();
-  };
-
-  // Fix: Await async item creation
   const handleAddIdea = async (e: React.FormEvent) => {
       e.preventDefault();
       if(!ideaText.trim()) return;
-
       await db.createItem({
           title: ideaText,
           description: '',
@@ -53,9 +31,21 @@ const InboxView: React.FC = () => {
           priority: 'LOW',
           dueDate: null
       });
-
       setIdeaText('');
-      await refreshItems();
+      refreshItems();
+  };
+
+  const handleResearch = async (query: string) => {
+    setIsResearching(true);
+    setError(null);
+    try {
+      const res = await researchIdeaWithSearch(query);
+      setResearchData(res);
+    } catch (e) {
+      setError("La recherche a échoué.");
+    } finally {
+      setIsResearching(false);
+    }
   };
 
   return (
@@ -65,53 +55,71 @@ const InboxView: React.FC = () => {
                 <IconLightbulb className="w-8 h-8 text-secondary" />
             </div>
             <h2 className="text-3xl font-bold text-white mb-2">Idées de génie</h2>
-            <p className="text-slate-500">Capturez vos éclairs de lucidité. Notez tout ici.</p>
+            <p className="text-slate-500 text-sm">Capturez et explorez vos meilleures inspirations.</p>
         </header>
 
         {error && (
-             <div className="bg-red-500/10 border border-red-500/20 text-red-200 p-4 rounded-xl flex items-center space-x-3 mb-6 backdrop-blur-md">
+             <div className="bg-red-500/10 border border-red-500/20 text-red-200 p-4 rounded-xl flex items-center space-x-3 mb-6">
                 <IconAlertTriangle className="w-5 h-5 text-red-500" />
                 <span>{error}</span>
             </div>
         )}
 
         <div className="relative mb-12 group">
-             {/* Glow effect on focus */}
             <div className="absolute -inset-1 bg-gradient-to-r from-secondary to-primary rounded-2xl opacity-20 group-focus-within:opacity-50 blur transition duration-500"></div>
-            
             <form onSubmit={handleAddIdea} className="relative">
                 <input 
                     type="text" 
-                    className="w-full bg-slate-900/90 border border-white/10 rounded-xl py-5 px-6 text-xl text-white placeholder-slate-600 focus:outline-none focus:bg-slate-900 shadow-2xl transition-all"
-                    placeholder="Quelle est votre prochaine idée brillante ?"
+                    className="w-full bg-slate-900/90 border border-white/10 rounded-xl py-5 px-6 text-xl text-white placeholder-slate-600 focus:outline-none"
+                    placeholder="Quoi de neuf ?"
                     value={ideaText}
                     onChange={(e) => setIdeaText(e.target.value)}
-                    autoFocus
                 />
-                <div className="absolute right-4 top-4">
-                     <button type="submit" className="text-xs font-bold text-slate-500 border border-slate-700 bg-slate-800 px-3 py-1.5 rounded-lg hover:text-white hover:border-slate-500 transition-all">
-                        ENTRÉE
+                <div className="absolute right-4 top-4 flex gap-2">
+                     <button 
+                        type="button"
+                        onClick={() => handleResearch(ideaText)}
+                        disabled={!ideaText || isResearching}
+                        className="text-xs font-bold text-cyan-400 border border-cyan-900 bg-cyan-950/30 px-3 py-1.5 rounded-lg hover:bg-cyan-900/50 transition-all disabled:opacity-30"
+                     >
+                        {isResearching ? 'RECHERCHE...' : 'RECHERCHE GOOGLE'}
+                     </button>
+                     <button type="submit" className="text-xs font-bold text-slate-500 border border-slate-700 bg-slate-800 px-3 py-1.5 rounded-lg hover:text-white transition-all">
+                        AJOUTER
                      </button>
                 </div>
             </form>
         </div>
 
+        {researchData && (
+          <div className="mb-12 p-6 bg-slate-900/80 border border-cyan-500/30 rounded-2xl animate-slide-up">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-cyan-400 font-bold text-sm uppercase flex items-center gap-2">
+                <IconSparkles className="w-4 h-4" /> Résultats de recherche
+              </h3>
+              <button onClick={() => setResearchData(null)} className="text-slate-500 hover:text-white">✕</button>
+            </div>
+            <p className="text-slate-300 text-sm leading-relaxed mb-6 whitespace-pre-wrap">{researchData.text}</p>
+            <div className="flex flex-wrap gap-2">
+              {researchData.sources.map((s, idx) => (
+                <a key={idx} href={s.uri} target="_blank" rel="noopener noreferrer" className="text-[10px] bg-slate-800 text-cyan-300 px-2 py-1 rounded hover:bg-slate-700 border border-white/5 truncate max-w-[200px]">
+                  🔗 {s.title}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="space-y-4">
-            {items.length === 0 ? (
-                <div className="text-center py-16 opacity-50">
-                    <p className="text-slate-600 text-sm">Votre espace créatif est vide. C'est le moment d'imaginer !</p>
+            {items.map((item, idx) => (
+                <div key={item.id} className="animate-slide-up" style={{ animationDelay: `${idx * 0.05}s` }}>
+                    <ItemCard 
+                        item={item} 
+                        onUpdateState={async (id, s) => { await db.updateItem(id, { state: s }); refreshItems(); }}
+                        onUpdateDetails={async (id, d) => { await db.updateItem(id, d); refreshItems(); }}
+                    />
                 </div>
-            ) : (
-                items.map((item, idx) => (
-                    <div key={item.id} className="animate-slide-up" style={{ animationDelay: `${idx * 0.05}s` }}>
-                        <ItemCard 
-                            item={item} 
-                            onUpdateState={handleStateUpdate}
-                            onUpdateDetails={handleDetailUpdate}
-                        />
-                    </div>
-                ))
-            )}
+            ))}
         </div>
     </div>
   );

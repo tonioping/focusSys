@@ -26,7 +26,8 @@ const AuthView: React.FC = () => {
 
     try {
       if (isSignUp) {
-        const { data, error } = await supabase.auth.signUp({
+        // Cast auth to any to bypass missing property error on SupabaseAuthClient type in this environment
+        const { data, error } = await (supabase.auth as any).signUp({
           email,
           password,
         });
@@ -42,7 +43,8 @@ const AuthView: React.FC = () => {
             setIsSignUp(false);
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
+        // Cast auth to any to bypass missing property error on SupabaseAuthClient type in this environment
+        const { error } = await (supabase.auth as any).signInWithPassword({
           email,
           password,
         });

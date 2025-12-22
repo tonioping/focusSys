@@ -3,37 +3,27 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 let instance: SupabaseClient | null = null;
 
+const getEnvVar = (name: string): string => {
+  // Tente de récupérer la variable depuis process.env ou import.meta.env
+  const value = (process.env && process.env[name]) || (import.meta as any).env?.[name] || '';
+  return value.trim();
+};
+
 export const getSupabaseConfig = () => {
-  // 1. Essai via variables d'environnement (Vercel, Netlify, .env)
-  let url = process.env.VITE_SUPABASE_URL || (import.meta as any).env?.VITE_SUPABASE_URL;
-  let key = process.env.VITE_SUPABASE_ANON_KEY || (import.meta as any).env?.VITE_SUPABASE_ANON_KEY;
-
-  // 2. Fallback via LocalStorage (Configuration manuelle via UI)
-  if (!url || !key) {
-      try {
-          const localConfig = localStorage.getItem('focus_config');
-          if (localConfig) {
-              const parsed = JSON.parse(localConfig);
-              url = parsed.supabaseUrl;
-              key = parsed.supabaseKey;
-          }
-      } catch (e) {
-          // Ignore error
-      }
-  }
-
   return {
-    url: url || '',
-    key: key || ''
+    url: getEnvVar('VITE_SUPABASE_URL'),
+    key: getEnvVar('VITE_SUPABASE_ANON_KEY')
   };
 };
 
 export const getSupabase = () => {
   if (instance) return instance;
 
-  let { url, key } = getSupabaseConfig();
+  const { url, key } = getSupabaseConfig();
 
   if (!url || !key) {
+    // Si les clés sont absentes, on ne crée pas le client pour éviter les crashs
+    // L'application affichera un message d'erreur via TodayView.tsx
     return null;
   }
 
