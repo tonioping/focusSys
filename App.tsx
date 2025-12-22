@@ -13,11 +13,13 @@ type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP';
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [isSetup, setIsSetup] = useState(false);
+  const [isSetup, setIsSetup] = useState<boolean | null>(null); // Null = loading
 
   // Vérification initiale
   useEffect(() => {
-      setIsSetup(isConfigured());
+      // On vérifie la configuration. Si elle existe (env, hardcoded, ou storage), on passe direct.
+      const configured = isConfigured();
+      setIsSetup(configured);
   }, []);
 
   const handleNavigate = useCallback((view: View) => {
@@ -30,8 +32,13 @@ const App: React.FC = () => {
     setCurrentView('PROJECT_DETAIL');
   }, []);
 
+  // État de chargement initial (évite le flash de l'écran Setup)
+  if (isSetup === null) {
+      return null; 
+  }
+
   // Si pas configuré, afficher l'écran de configuration
-  if (!isSetup) {
+  if (isSetup === false) {
       return <SetupView onConfigured={() => setIsSetup(true)} />;
   }
 

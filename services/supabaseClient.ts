@@ -1,7 +1,8 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-// Helper pour récupérer les variables d'environnement
+// Helper robuste pour récupérer les variables d'environnement (Vite, Next.js, Standard)
 const getEnv = (key: string) => {
+  // 1. Vérification Vite (Standard React actuel)
   // @ts-ignore
   if (typeof import.meta !== 'undefined' && import.meta.env) {
     // @ts-ignore
@@ -9,27 +10,45 @@ const getEnv = (key: string) => {
     // @ts-ignore
     if (import.meta.env[`VITE_${key}`]) return import.meta.env[`VITE_${key}`];
   }
+
+  // 2. Vérification Process (Node/Legacy)
   if (typeof process !== 'undefined' && process.env) {
     if (process.env[key]) return process.env[key];
     if (process.env[`VITE_${key}`]) return process.env[`VITE_${key}`];
     if (process.env[`NEXT_PUBLIC_${key}`]) return process.env[`NEXT_PUBLIC_${key}`];
   }
+  
+  // 3. Fallback fenêtre globale (Cloud IDEs)
+  // @ts-ignore
+  if (typeof window !== 'undefined' && window.process && window.process.env && window.process.env[key]) {
+      // @ts-ignore
+      return window.process.env[key];
+  }
+
   return '';
 };
 
 const getSupabaseConfig = () => {
+  // Priorité 1 : Variables d'environnement (Méthode Sécurisée Standard)
   const envUrl = getEnv('SUPABASE_URL');
   const envKey = getEnv('SUPABASE_ANON_KEY');
-  if (envUrl && envKey) return { url: envUrl, key: envKey };
+  
+  if (envUrl && envKey) {
+      return { url: envUrl, key: envKey };
+  }
 
+  // Priorité 2 : Stockage Local (Pour le mode démo/dev sans fichier .env)
   const localUrl = typeof window !== 'undefined' ? localStorage.getItem('sb_url') : null;
   const localKey = typeof window !== 'undefined' ? localStorage.getItem('sb_key') : null;
-  if (localUrl && localKey) return { url: localUrl, key: localKey };
+  
+  if (localUrl && localKey) {
+      return { url: localUrl, key: localKey };
+  }
 
   return null;
 };
 
-// Variable interne pour stocker l'instance réelle
+// Variable interne
 let internalClient: SupabaseClient | null = null;
 
 const initClient = () => {
@@ -37,24 +56,23 @@ const initClient = () => {
     if (config) {
         try {
             internalClient = createClient(config.url, config.key);
-            console.log("✅ Supabase Client Initialized");
+            console.log("✅ Supabase connecté via", 
+                getEnv('SUPABASE_URL') ? "Variables d'environnement (.env)" : "LocalStorage"
+            );
         } catch (e) {
-            console.error("Failed to init supabase:", e);
+            console.error("Erreur init Supabase:", e);
         }
     }
 };
 
-// Initialisation au démarrage
 initClient();
 
 export const isConfigured = () => !!internalClient || !!getSupabaseConfig();
 
 export const configureSupabase = (url: string, key: string) => {
-    // Sauvegarde persistante
     localStorage.setItem('sb_url', url);
     localStorage.setItem('sb_key', key);
     
-    // Mise à jour immédiate en mémoire (Hot-Swap)
     try {
         internalClient = createClient(url, key);
         return true;
@@ -71,17 +89,15 @@ export const resetConfig = () => {
     window.location.reload();
 };
 
-// Proxy pour rediriger les appels vers l'instance interne dynamique
 const proxyHandler: ProxyHandler<any> = {
     get: (_target, prop) => {
-        // Pour les promesses (then/catch), on retourne undefined si pas de client
         if (prop === 'then') return undefined;
 
         if (!internalClient) {
-             // Si on appelle une méthode alors que ce n'est pas configuré
-             return () => {
-                throw new Error("Supabase n'est pas configuré. Veuillez recharger ou entrer vos identifiants.");
-             };
+             initClient(); // Dernière tentative
+             if (!internalClient) {
+                 return () => { throw new Error("Supabase non configuré. Créez un fichier .env ou connectez-vous."); };
+             }
         }
         // @ts-ignore
         const value = internalClient[prop];
