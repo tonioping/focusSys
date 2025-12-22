@@ -7,8 +7,10 @@
     <title>Focus System</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-      // Polyfill critique pour éviter les erreurs de référence
-      window.process = { env: { API_KEY: "" } };
+      // Polyfill intelligent : on ne crée l'objet que s'il n'existe pas
+      // On évite d'écraser process.env.API_KEY s'il est déjà injecté par le serveur/bundler
+      window.process = window.process || { env: {} };
+      window.process.env = window.process.env || {};
       
       tailwind.config = {
         darkMode: 'class',

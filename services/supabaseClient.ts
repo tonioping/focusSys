@@ -5,11 +5,11 @@ let instance: SupabaseClient | null = null;
 
 const getSafeEnv = (key: string): string => {
     try {
-        // Tentative via process.env
+        // Tentative via process.env (Vercel / Node)
         if (typeof process !== 'undefined' && process.env && process.env[key]) {
             return process.env[key] as string;
         }
-        // Tentative via import.meta.env
+        // Tentative via import.meta.env (Vite)
         if (typeof (import.meta as any).env !== 'undefined' && (import.meta as any).env[key]) {
             return (import.meta as any).env[key];
         }
@@ -18,16 +18,19 @@ const getSafeEnv = (key: string): string => {
 };
 
 export const getSupabaseConfig = () => {
+  // On donne la priorité aux variables d'environnement réelles (Vercel)
+  const envUrl = getSafeEnv('VITE_SUPABASE_URL') || getSafeEnv('SUPABASE_URL');
+  const envKey = getSafeEnv('VITE_SUPABASE_ANON_KEY') || getSafeEnv('SUPABASE_ANON_KEY');
+  
+  // Puis on regarde le localStorage (Config manuelle via l'UI Focus)
   const localUrl = localStorage.getItem('__focus_SUPABASE_URL');
   const localKey = localStorage.getItem('__focus_SUPABASE_ANON_KEY');
   
-  const envUrl = getSafeEnv('VITE_SUPABASE_URL') || getSafeEnv('SUPABASE_URL');
-  const envKey = getSafeEnv('VITE_SUPABASE_ANON_KEY') || getSafeEnv('SUPABASE_ANON_KEY');
   const geminiKey = getSafeEnv('API_KEY') || getSafeEnv('VITE_API_KEY');
 
   return {
-    url: (localUrl || envUrl || '').trim(),
-    key: (localKey || envKey || '').trim(),
+    url: (envUrl || localUrl || '').trim(),
+    key: (envKey || localKey || '').trim(),
     geminiKey: (geminiKey || '').trim()
   };
 };
@@ -50,7 +53,8 @@ export const getSupabase = () => {
 
   const config = getSupabaseConfig();
 
-  if (!config.url || !config.url.startsWith('https://') || config.url.includes('votre_') || config.key.length < 20) {
+  // Validation minimale
+  if (!config.url || !config.url.startsWith('https://') || config.key.length < 20) {
     return null;
   }
 

@@ -30,11 +30,14 @@ const App: React.FC = () => {
         const config = getSupabaseConfig();
         const supabase = getSupabase();
         
-        // Si pas de config Supabase, on s'arrête là et on demande les clés
+        // Si pas de config Supabase ou si elle est manifestement incomplète
         if (!supabase) {
           if (mounted) {
             setNeedsConfig(true);
             setIsInitializing(false);
+            if (config.url || config.key) {
+               setErrorMsg("Les clés Supabase fournies semblent invalides ou mal formatées.");
+            }
           }
           return;
         }
@@ -58,7 +61,7 @@ const App: React.FC = () => {
       } catch (e: any) {
         console.error("Init Error:", e);
         if (mounted) {
-          setErrorMsg(e.message || "Erreur de connexion");
+          setErrorMsg(e.message || "Erreur de connexion à Supabase. Vérifiez vos clés.");
           setNeedsConfig(true);
           setIsInitializing(false);
         }
