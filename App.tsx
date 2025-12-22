@@ -6,7 +6,7 @@ import ProjectsView from './pages/ProjectsView.tsx';
 import InboxView from './pages/InboxView.tsx';
 import ProjectDetailView from './pages/ProjectDetailView.tsx';
 import MindMapView from './pages/MindMapView.tsx';
-import { auth, getFirebaseConfig, saveFirebaseConfig } from './services/firebaseClient.ts';
+import { auth, getFirebaseConfig, saveFirebaseConfig, clearFirebaseConfig } from './services/firebaseClient.ts';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { IconSparkles } from './components/ui/Icons.tsx';
 
@@ -21,19 +21,16 @@ const App: React.FC = () => {
   const [jsonConfig, setJsonConfig] = useState('');
 
   useEffect(() => {
-    // Si pas de config, on affiche l'écran de config et on arrête le chargement
-    if (needsConfig) {
+    // Si pas de config ou si Auth est nul alors qu'on pense avoir une config
+    if (needsConfig || !auth) {
+      if (!needsConfig && !auth) {
+          console.error("La configuration semble invalide (auth est null). Retour au setup.");
+          setNeedsConfig(true);
+      }
       setIsInitializing(false);
       return;
     }
 
-    // Si on a une config mais que l'objet auth n'a pas pu être créé (config invalide)
-    if (!auth) {
-      setIsInitializing(false);
-      return;
-    }
-
-    // Écouteur d'état d'authentification standard
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       setIsInitializing(false);
@@ -42,7 +39,6 @@ const App: React.FC = () => {
     return () => unsubscribe();
   }, [needsConfig]);
 
-  // Écran de chargement
   if (isInitializing) {
     return (
       <div className="min-h-screen bg-[#020617] flex flex-col items-center justify-center">
@@ -52,7 +48,6 @@ const App: React.FC = () => {
     );
   }
 
-  // Écran de configuration Firebase (si nécessaire)
   if (needsConfig) {
     return (
       <div className="min-h-screen bg-[#020617] text-white flex items-center justify-center p-6">
@@ -63,7 +58,7 @@ const App: React.FC = () => {
             </div>
             <h1 className="text-3xl font-bold mb-3 tracking-tight">Focus System</h1>
             <p className="text-slate-400 text-sm leading-relaxed">
-              Collez votre objet <code className="text-primary">firebaseConfig</code> pour démarrer.
+              Configuration requise. Collez votre objet <code className="text-primary">firebaseConfig</code> de la console Firebase.
             </p>
           </div>
 
@@ -79,21 +74,28 @@ const App: React.FC = () => {
               onClick={() => {
                 try {
                   let cleanJson = jsonConfig.trim();
-                  // Petite tolérance pour les copier-coller qui incluent "const firebaseConfig ="
                   if (cleanJson.includes('{')) {
                       cleanJson = cleanJson.substring(cleanJson.indexOf('{'), cleanJson.lastIndexOf('}') + 1);
                   }
                   const config = JSON.parse(cleanJson);
-                  if (!config.apiKey) throw new Error("Clé manquante");
+                  if (!config.apiKey) throw new Error("La clé API (apiKey) est manquante dans le JSON.");
+                  
                   saveFirebaseConfig(config);
                   window.location.reload();
-                } catch (e) {
-                  alert("Format invalide. Assurez-vous de coller l'objet JSON entre les accolades { }.");
+                } catch (e: any) {
+                  alert("Erreur : " + e.message + "\nAssurez-vous de copier TOUT l'objet entre les accolades { }.");
                 }
               }}
               className="w-full py-5 bg-white text-black font-black uppercase tracking-widest rounded-2xl hover:bg-slate-200 active:scale-[0.98] transition-all"
             >
               Démarrer le Système
+            </button>
+            
+            <button 
+                onClick={clearFirebaseConfig}
+                className="w-full text-slate-600 text-[10px] uppercase tracking-widest hover:text-slate-400 transition-colors"
+            >
+                Vider le cache local
             </button>
           </div>
         </div>
@@ -101,10 +103,8 @@ const App: React.FC = () => {
     );
   }
 
-  // Si on a la config mais pas d'utilisateur connecté
   if (!user) return <AuthView />;
 
-  // Navigation
   const handleNavigate = (view: View) => {
     setCurrentView(view);
     setSelectedProjectId(null);

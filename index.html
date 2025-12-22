@@ -1,40 +1,37 @@
 <!DOCTYPE html>
 <html lang="fr" class="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Focus System | Firebase Edition</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      // Polyfill minimal pour l'environnement
-      window.process = { env: { API_KEY: "" } };
-      
-      tailwind.config = {
-        darkMode: 'class',
-        theme: {
-          extend: {
-            colors: {
-              background: '#020617',
-              surface: '#0f172a',
-              primary: '#8b5cf6',
-              secondary: '#06b6d4',
-            }
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus System | Firebase Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    window.process = { env: { API_KEY: "" } };
+    
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            background: '#020617',
+            surface: '#0f172a',
+            primary: '#8b5cf6',
+            secondary: '#06b6d4',
           }
         }
-      };
-
-      window.onerror = function(msg, url, line) {
-        console.error("ERREUR FATALE:", msg, "\nURL:", url, "\nLigne:", line);
-        return false;
-      };
-    </script>
-    <style>
-      body { background-color: #020617; color: #e2e8f0; margin: 0; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
-      #root { height: 100vh; }
-      @keyframes spin { to { transform: rotate(360deg); } }
-      .loader { width: 40px; height: 40px; border: 3px solid rgba(139,92,246,0.2); border-top-color: #8b5cf6; border-radius: 50%; animation: spin 1s linear infinite; }
-    </style>
-    <script type="importmap">
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #020617; color: #e2e8f0; margin: 0; font-family: system-ui, -apple-system, sans-serif; }
+    #root { height: 100vh; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader { width: 48px; height: 48px; border: 3px solid rgba(139,92,246,0.2); border-top-color: #8b5cf6; border-radius: 50%; animation: spin 1s linear infinite; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+  </style>
+  <script type="importmap">
 {
   "imports": {
     "react": "https://esm.sh/react@19.0.0",
@@ -50,26 +47,14 @@
   }
 }
 </script>
-  </head>
-  <body>
-    <div id="root">
-      <div style="background:#020617;color:white;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px">
-        <div class="loader"></div>
-        <p id="loading-status" style="color:#64748b;font-size:10px;letter-spacing:2px;text-transform:uppercase;font-family:monospace">Initialisation du Noyau...</p>
-      </div>
+</head>
+<body>
+  <div id="root">
+    <div style="background:#020617;color:white;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
+      <div class="loader"></div>
+      <p id="loading-status" style="color:#64748b;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-top:24px;font-family:monospace">Initialisation du Noyau...</p>
     </div>
-    <script type="module" src="./index.tsx"></script>
-    <script>
-      // Si après 5 secondes on est toujours sur cet écran, c'est qu'un module est bloqué
-      setTimeout(() => {
-        if (!window.appStarted) {
-          const status = document.getElementById('loading-status');
-          if (status) {
-            status.innerText = "Erreur de chargement. Veuillez rafraîchir ou vérifier la console.";
-            status.style.color = "#ef4444";
-          }
-        }
-      }, 5000);
-    </script>
-  </body>
+  </div>
+  <script type="module" src="index.tsx"></script>
+</body>
 </html>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { auth } from '../services/firebaseClient.ts';
+import { auth, clearFirebaseConfig } from '../services/firebaseClient.ts';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { IconSparkles } from './ui/Icons.tsx';
+import { IconSparkles, IconAlertTriangle } from './ui/Icons.tsx';
 
 const AuthView: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -12,7 +12,10 @@ const AuthView: React.FC = () => {
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth) return;
+    if (!auth) {
+        setError("Erreur critique : Firebase non initialisé.");
+        return;
+    }
     setLoading(true);
     setError(null);
 
@@ -23,7 +26,12 @@ const AuthView: React.FC = () => {
         await signInWithEmailAndPassword(auth, email, password);
       }
     } catch (err: any) {
-      setError(err.message);
+      console.error("Auth Error:", err);
+      if (err.code === 'auth/api-key-not-valid') {
+          setError("La clé API Firebase est invalide. Veuillez vérifier votre configuration.");
+      } else {
+          setError(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -42,12 +50,24 @@ const AuthView: React.FC = () => {
                 <IconSparkles className="w-6 h-6 text-white" />
             </div>
             <h1 className="text-2xl font-bold text-white tracking-tight">Focus System</h1>
-            <p className="text-slate-400 text-sm mt-2">Édition Firebase</p>
+            <p className="text-slate-400 text-sm mt-2">Authentification</p>
         </div>
 
         {error && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 text-red-200 text-xs rounded-lg">
-                {error}
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 text-red-200 text-xs rounded-xl flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                    <IconAlertTriangle className="w-4 h-4 text-red-500" />
+                    <span className="font-semibold">Erreur détectée</span>
+                </div>
+                <p className="opacity-80 leading-relaxed">{error}</p>
+                {error.includes("clé API") && (
+                    <button 
+                        onClick={clearFirebaseConfig}
+                        className="mt-2 w-full py-2 bg-red-500/20 hover:bg-red-500/30 text-red-200 font-bold rounded-lg transition-colors border border-red-500/30"
+                    >
+                        RÉINITIALISER LA CONFIGURATION
+                    </button>
+                )}
             </div>
         )}
         
@@ -84,7 +104,7 @@ const AuthView: React.FC = () => {
             </button>
         </form>
 
-        <div className="mt-6 text-center">
+        <div className="mt-6 text-center space-y-4">
             <p className="text-slate-500 text-xs">
                 {isSignUp ? "Déjà un compte ?" : "Pas encore de compte ?"}
                 <button 
@@ -94,6 +114,13 @@ const AuthView: React.FC = () => {
                     {isSignUp ? "Se connecter" : "S'inscrire"}
                 </button>
             </p>
+            
+            <button 
+                onClick={clearFirebaseConfig}
+                className="text-[9px] text-slate-700 hover:text-slate-400 uppercase tracking-widest transition-colors"
+            >
+                Changer de projet Firebase
+            </button>
         </div>
       </div>
     </div>
