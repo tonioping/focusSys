@@ -1,16 +1,17 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { Item, ItemType } from "../types";
+import { getSupabaseConfig } from "./supabaseClient";
 
 const GEMINI_FLASH = "gemini-3-flash-preview";
 const GEMINI_PRO = "gemini-3-pro-preview";
 
 const getAI = () => {
-  const apiKey = process.env.API_KEY;
-  if (!apiKey) {
-    throw new Error("API_KEY manquante dans process.env");
+  const { geminiKey } = getSupabaseConfig();
+  if (!geminiKey || geminiKey.includes('votre_cle')) {
+    throw new Error("API_KEY Gemini manquante. Veuillez la configurer dans les Secrets.");
   }
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({ apiKey: geminiKey });
 };
 
 export const refineItemWithGemini = async (item: Item): Promise<string> => {
@@ -33,7 +34,7 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
     return response.text || "Aucune suggestion.";
   } catch (error) {
     console.error("Gemini Error:", error);
-    return "Erreur de connexion à l'IA.";
+    return "Erreur : " + (error instanceof Error ? error.message : "Connexion à l'IA échouée.");
   }
 };
 
@@ -65,7 +66,7 @@ export const researchIdeaWithSearch = async (query: string): Promise<ResearchRes
     };
   } catch (error) {
     console.error("Search Error:", error);
-    return { text: "Erreur lors de la recherche.", sources: [] };
+    return { text: "Erreur lors de la recherche : " + (error instanceof Error ? error.message : ""), sources: [] };
   }
 };
 
@@ -92,6 +93,7 @@ export const generateProjectTasks = async (projectName: string, objective: strin
     }
     return [];
   } catch (error) {
+    console.error("Task Gen Error:", error);
     return [];
   }
 };
