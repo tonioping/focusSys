@@ -1,103 +1,125 @@
-import { Item, ItemState, Project, Link, ItemType } from '../types.ts';
-
-const STORAGE_KEYS = {
-  PROJECTS: 'focus_projects_v2',
-  ITEMS: 'focus_items_v2',
-  LINKS: 'focus_links_v2'
-};
+import { Item, Project, Link, ItemState } from '../types.ts';
+import { supabase } from './supabaseClient.ts';
 
 class StorageService {
-  private _save<T>(key: string, data: T[]): void {
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch (e) {
-      console.error("Storage Error: Quota sans doute dépassé ou localStorage désactivé.");
-    }
-  }
-
-  private _load<T>(key: string): T[] {
-    try {
-      const data = localStorage.getItem(key);
-      return data ? JSON.parse(data) : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
   async getProjects(): Promise<Project[]> {
-    return this._load<Project>(STORAGE_KEYS.PROJECTS).sort((a, b) => b.createdAt - a.createdAt);
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .order('createdAt', { ascending: false });
+    
+    if (error) throw error;
+    return data || [];
   }
 
   async createProject(project: Omit<Project, 'id' | 'createdAt'>): Promise<Project> {
-    const projects = await this.getProjects();
-    const newProject: Project = {
-      ...project,
-      id: crypto.randomUUID(),
-      createdAt: Date.now()
-    };
-    this._save(STORAGE_KEYS.PROJECTS, [...projects, newProject]);
-    return newProject;
+    const { data, error } = await supabase
+      .from('projects')
+      .insert([project])
+      .select()
+      .single();
+    
+    if (error) throw error;
+    return data;
   }
 
   async getProject(id: string): Promise<Project | undefined> {
-    const projects = await this.getProjects();
-    return projects.find(p => p.id === id);
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .eq('id', id)
+      .single();
+    
+    if (error) return undefined;
+    return data;
   }
 
   async getItems(): Promise<Item[]> {
-    return this._load<Item>(STORAGE_KEYS.ITEMS).sort((a, b) => b.updatedAt - a.updatedAt);
+    const { data, error } = await supabase
+      .from('items')
+      .select('*')
+      .order('updatedAt', { ascending: false });
+    
+    if (error) throw error;
+    return data || [];
   }
 
   async getItemsByProject(projectId: string): Promise<Item[]> {
-    const items = await this.getItems();
-    return items.filter(i => i.projectId === projectId);
+    const { data, error } = await supabase
+      .from('items')
+      .select('*')
+      .eq('projectId', projectId)
+      .order('createdAt', { ascending: true });
+    
+    if (error) throw error;
+    return data || [];
   }
 
   async getInboxItems(): Promise<Item[]> {
-    const items = await this.getItems();
-    return items.filter(item => !item.projectId);
+    const { data, error } = await supabase
+      .from('items')
+      .select('*')
+      .is('projectId', null)
+      .order('createdAt', { ascending: false });
+    
+    if (error) throw error;
+    return data || [];
   }
 
   async createItem(item: Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'state'>): Promise<Item> {
-    const items = await this.getItems();
-    const newItem: Item = {
-      ...item,
-      id: crypto.randomUUID(),
-      state: ItemState.BACKLOG,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      projectId: item.projectId || null
-    };
-    this._save(STORAGE_KEYS.ITEMS, [...items, newItem]);
-    return newItem;
+    const { data, error } = await supabase
+      .from('items')
+      .insert([{
+        ...item,
+        state: ItemState.BACKLOG,
+        updatedAt: new Date().toISOString()
+      }])
+      .select()
+      .single();
+    
+    if (error) throw error;
+    return data;
   }
 
   async updateItem(id: string, updates: Partial<Item>): Promise<Item> {
-    const items = await this.getItems();
-    const index = items.findIndex(i => i.id === id);
-    if (index === -1) throw new Error("Item non trouvé");
-
-    const updatedItem = { ...items[index], ...updates, updatedAt: Date.now() };
-    const newItems = [...items];
-    newItems[index] = updatedItem;
-    this._save(STORAGE_KEYS.ITEMS, newItems);
-    return updatedItem;
+    const { data, error } = await supabase
+      .from('items')
+      .update({ ...updates, updatedAt: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single();
+    
+    if (error) throw error;
+    return data;
   }
 
   async deleteItem(id: string): Promise<void> {
-    const items = await this.getItems();
-    this._save(STORAGE_KEYS.ITEMS, items.filter(i => i.id !== id));
+    const { error } = await supabase
+      .from('items')
+      .delete()
+      .eq('id', id);
+    
+    if (error) throw error;
   }
 
   async getLinks(): Promise<Link[]> {
-    return this._load<Link>(STORAGE_KEYS.LINKS);
+    const { data, error } = await supabase
+      .from('links')
+      .select('*');
+    
+    if (error) throw error;
+    return data || [];
   }
 
   async createLink(sourceId: string, targetId: string): Promise<Link> {
-    const links = await this.getLinks();
-    const newLink: Link = { id: crypto.randomUUID(), sourceId, targetId };
-    this._save(STORAGE_KEYS.LINKS, [...links, newLink]);
-    return newLink;
+    const { data, error } = await supabase
+      .from('links')
+      .insert([{ sourceId, targetId }])
+      .select()
+      .single();
+    
+    if (error) throw error;
+    return data;
   }
 }
 

@@ -4,9 +4,26 @@ import { Item, ItemType } from "../types.ts";
 const GEMINI_FLASH = "gemini-3-flash-preview";
 const GEMINI_PRO = "gemini-3-pro-preview";
 
+// Helper robuste pour récupérer les variables d'environnement
+const getEnv = (key: string) => {
+  // @ts-ignore
+  if (typeof import.meta !== 'undefined' && import.meta.env) {
+    // @ts-ignore
+    if (import.meta.env[key]) return import.meta.env[key];
+    // @ts-ignore
+    if (import.meta.env[`VITE_${key}`]) return import.meta.env[`VITE_${key}`];
+  }
+  if (typeof process !== 'undefined' && process.env) {
+    if (process.env[key]) return process.env[key];
+    if (process.env[`VITE_${key}`]) return process.env[`VITE_${key}`];
+    if (process.env[`NEXT_PUBLIC_${key}`]) return process.env[`NEXT_PUBLIC_${key}`];
+  }
+  return '';
+};
+
 const getAI = () => {
-  const apiKey = process.env.API_KEY;
-  if (!apiKey) throw new Error("Clé API Gemini manquante dans l'environnement.");
+  const apiKey = getEnv('API_KEY') || process.env.API_KEY; // Fallback to direct process.env for standard Node
+  if (!apiKey) throw new Error("Clé API Gemini manquante. Vérifiez API_KEY ou VITE_API_KEY.");
   return new GoogleGenAI({ apiKey });
 };
 
