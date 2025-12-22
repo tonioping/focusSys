@@ -6,7 +6,9 @@ import ProjectsView from './pages/ProjectsView.tsx';
 import InboxView from './pages/InboxView.tsx';
 import ProjectDetailView from './pages/ProjectDetailView.tsx';
 import MindMapView from './pages/MindMapView.tsx';
-import { getSupabase, getSupabaseConfig, saveManualConfig, clearConfig } from './services/supabaseClient.ts';
+import { auth, getFirebaseConfig, saveFirebaseConfig } from './services/firebaseClient.ts';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { IconSparkles } from './components/ui/Icons.tsx';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP';
 
@@ -14,98 +16,95 @@ const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
-  const [session, setSession] = useState<any>(null);
-  const [needsConfig, setNeedsConfig] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const [manualUrl, setManualUrl] = useState('');
-  const [manualKey, setManualKey] = useState('');
+  const [user, setUser] = useState<User | null>(null);
+  const [needsConfig, setNeedsConfig] = useState(!getFirebaseConfig());
+  const [jsonConfig, setJsonConfig] = useState('');
 
   useEffect(() => {
-    let mounted = true;
+    // Si pas de config, on affiche l'écran de config et on arrête le chargement
+    if (needsConfig) {
+      setIsInitializing(false);
+      return;
+    }
 
-    const init = async () => {
-      try {
-        const config = getSupabaseConfig();
-        const supabase = getSupabase();
-        
-        if (!supabase) {
-          if (mounted) {
-            setNeedsConfig(true);
-            setIsInitializing(false);
-          }
-          return;
-        }
+    // Si on a une config mais que l'objet auth n'a pas pu être créé (config invalide)
+    if (!auth) {
+      setIsInitializing(false);
+      return;
+    }
 
-        const { data, error: sessionError } = await (supabase.auth as any).getSession();
-        if (sessionError) throw sessionError;
-        
-        if (mounted) {
-          setSession(data.session);
-          setIsInitializing(false);
-        }
+    // Écouteur d'état d'authentification standard
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setIsInitializing(false);
+    });
 
-        const { data: { subscription } } = (supabase.auth as any).onAuthStateChange((_event: any, newSession: any) => {
-          if (mounted) setSession(newSession);
-        });
+    return () => unsubscribe();
+  }, [needsConfig]);
 
-        return () => subscription.unsubscribe();
-      } catch (e: any) {
-        if (mounted) {
-          setErrorMsg(e.message || "Erreur Supabase");
-          setNeedsConfig(true);
-          setIsInitializing(false);
-        }
-      }
-    };
-
-    init();
-    return () => { mounted = false; };
-  }, []);
-
-  if (isInitializing) return null;
-
-  if (needsConfig) {
-    const config = getSupabaseConfig();
+  // Écran de chargement
+  if (isInitializing) {
     return (
-      <div className="min-h-screen bg-[#020617] text-white flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-slate-900 border border-white/10 rounded-[2.5rem] p-8 shadow-2xl">
-          <h1 className="text-xl font-bold mb-6">Configuration Requise</h1>
-          <div className="space-y-4">
-            <input 
-              type="text" 
-              placeholder="Supabase URL"
-              className="w-full bg-black/50 border border-white/5 rounded-xl px-4 py-3 text-sm outline-none"
-              value={manualUrl || config.url}
-              onChange={(e) => setManualUrl(e.target.value)}
+      <div className="min-h-screen bg-[#020617] flex flex-col items-center justify-center">
+        <div className="w-10 h-10 border-2 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
+        <p className="text-slate-500 font-mono text-[10px] uppercase tracking-widest">Initialisation...</p>
+      </div>
+    );
+  }
+
+  // Écran de configuration Firebase (si nécessaire)
+  if (needsConfig) {
+    return (
+      <div className="min-h-screen bg-[#020617] text-white flex items-center justify-center p-6">
+        <div className="max-w-xl w-full bg-slate-900 border border-white/10 rounded-[2.5rem] p-10 shadow-2xl animate-fade-in">
+          <div className="text-center mb-8">
+            <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(139,92,246,0.3)] mb-6">
+                <IconSparkles className="w-8 h-8 text-white" />
+            </div>
+            <h1 className="text-3xl font-bold mb-3 tracking-tight">Focus System</h1>
+            <p className="text-slate-400 text-sm leading-relaxed">
+              Collez votre objet <code className="text-primary">firebaseConfig</code> pour démarrer.
+            </p>
+          </div>
+
+          <div className="space-y-6">
+            <textarea 
+              className="w-full h-56 bg-black/50 border border-white/10 rounded-2xl px-5 py-4 text-xs font-mono outline-none focus:border-primary transition-all placeholder:text-slate-700"
+              placeholder={`{\n  "apiKey": "...",\n  "authDomain": "...",\n  ...\n}`}
+              value={jsonConfig}
+              onChange={(e) => setJsonConfig(e.target.value)}
             />
-            <input 
-              type="password" 
-              placeholder="Anon Key"
-              className="w-full bg-black/50 border border-white/5 rounded-xl px-4 py-3 text-sm outline-none"
-              value={manualKey || config.key}
-              onChange={(e) => setManualKey(e.target.value)}
-            />
+            
             <button 
               onClick={() => {
-                if (manualUrl && manualKey) {
-                  saveManualConfig(manualUrl, manualKey);
+                try {
+                  let cleanJson = jsonConfig.trim();
+                  // Petite tolérance pour les copier-coller qui incluent "const firebaseConfig ="
+                  if (cleanJson.includes('{')) {
+                      cleanJson = cleanJson.substring(cleanJson.indexOf('{'), cleanJson.lastIndexOf('}') + 1);
+                  }
+                  const config = JSON.parse(cleanJson);
+                  if (!config.apiKey) throw new Error("Clé manquante");
+                  saveFirebaseConfig(config);
                   window.location.reload();
+                } catch (e) {
+                  alert("Format invalide. Assurez-vous de coller l'objet JSON entre les accolades { }.");
                 }
               }}
-              className="w-full py-4 bg-white text-black font-bold rounded-2xl"
+              className="w-full py-5 bg-white text-black font-black uppercase tracking-widest rounded-2xl hover:bg-slate-200 active:scale-[0.98] transition-all"
             >
               Démarrer le Système
             </button>
-            <button onClick={clearConfig} className="w-full text-xs text-slate-500 uppercase tracking-widest">Réinitialiser</button>
           </div>
         </div>
       </div>
     );
   }
 
-  if (!session) return <AuthView />;
+  // Si on a la config mais pas d'utilisateur connecté
+  if (!user) return <AuthView />;
 
+  // Navigation
   const handleNavigate = (view: View) => {
     setCurrentView(view);
     setSelectedProjectId(null);

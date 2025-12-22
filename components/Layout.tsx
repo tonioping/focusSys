@@ -1,7 +1,7 @@
-
 import React, { ReactNode } from 'react';
-import { IconLayout, IconTarget, IconLightbulb, IconMap } from './ui/Icons';
-import { getSupabase } from '../services/supabaseClient';
+import { IconLayout, IconTarget, IconLightbulb, IconMap } from './ui/Icons.tsx';
+import { auth, clearFirebaseConfig } from '../services/firebaseClient.ts';
+import { signOut } from 'firebase/auth';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP';
 
@@ -13,18 +13,15 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) => {
   const handleLogout = async () => {
-    const supabase = getSupabase();
-    if (supabase) {
-        // Use any casting to handle missing property error on SupabaseAuthClient
-        await (supabase.auth as any).signOut();
-        // Le changement d'état sera détecté dans App.tsx
+    if (auth) {
+        await signOut(auth);
     }
   };
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-transparent">
       
-      {/* --- MOBILE TOP BAR (Logo) --- */}
+      {/* --- MOBILE TOP BAR --- */}
       <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-center z-50">
          <div 
             onClick={() => onNavigate('TODAY')}
@@ -90,7 +87,13 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
                  <span className="hidden lg:inline text-xs font-bold uppercase tracking-wider">Déconnexion</span>
              </button>
-            <p className="text-[10px] text-slate-600 text-center lg:text-left pl-2">v1.1 • User Auth</p>
+             <button 
+                onClick={clearFirebaseConfig}
+                className="w-full text-[9px] text-slate-700 hover:text-slate-400 transition-colors uppercase tracking-tighter text-left pl-2"
+             >
+                 Réinitialiser Firebase Config
+             </button>
+            <p className="text-[10px] text-slate-600 text-center lg:text-left pl-2">v1.5 • Firebase FS</p>
         </div>
       </aside>
 
@@ -137,7 +140,6 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
   );
 };
 
-// --- Desktop Nav Component ---
 interface NavButtonProps {
     active: boolean;
     onClick: () => void;
@@ -176,9 +178,6 @@ const MobileNavButton: React.FC<NavButtonProps> = ({ active, onClick, icon, labe
         <span className={`text-[10px] font-medium mt-1 transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`}>
             {label}
         </span>
-        {active && (
-            <div className="absolute bottom-1 w-1 h-1 bg-primary rounded-full shadow-[0_0_5px_#8b5cf6]"></div>
-        )}
     </button>
 );
 
