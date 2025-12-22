@@ -32,7 +32,7 @@ export interface Project {
   objective: string;
   type: ProjectType;
   status: ProjectStatus;
-  createdAt: number;
+  createdAt: string; // ISO String from DB
 }
 
 export interface Link {
@@ -49,9 +49,9 @@ export interface Item {
   state: ItemState;
   projectId: string | null;
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
-  dueDate: number | null;
-  createdAt: number;
-  updatedAt: number;
+  dueDate: string | null; // ISO String from DB
+  createdAt: string;      // ISO String from DB
+  updatedAt: string;      // ISO String from DB
   position?: { x: number; y: number };
 }
 
@@ -59,9 +59,9 @@ export interface CreateItemDTO {
   title: string;
   description?: string;
   type: ItemType;
-  projectId?: string;
+  projectId?: string | null;
   priority?: 'LOW' | 'MEDIUM' | 'HIGH';
-  dueDate?: number | null;
+  dueDate?: string | null;
   position?: { x: number; y: number };
 }
 

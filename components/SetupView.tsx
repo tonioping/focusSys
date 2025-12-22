@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import { configureSupabase } from '../services/supabaseClient.ts';
 import { IconSparkles, IconAlertTriangle } from './ui/Icons.tsx';
 
-export default function SetupView() {
+interface SetupViewProps {
+    onConfigured?: () => void;
+}
+
+export default function SetupView({ onConfigured }: SetupViewProps) {
     const [url, setUrl] = useState('');
     const [key, setKey] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -11,7 +15,18 @@ export default function SetupView() {
         e.preventDefault();
         try {
             if (!url.startsWith('http')) throw new Error("L'URL doit commencer par http ou https");
-            configureSupabase(url.trim(), key.trim());
+            
+            const success = configureSupabase(url.trim(), key.trim());
+            
+            if (success) {
+                if (onConfigured) {
+                    onConfigured();
+                } else {
+                    window.location.reload();
+                }
+            } else {
+                throw new Error("Échec de l'initialisation du client Supabase.");
+            }
         } catch (err: any) {
             setError(err.message);
         }

@@ -1,10 +1,9 @@
-
 import React, { useEffect, useState } from 'react';
-import { db } from '../services/storage';
-import { Item, ItemState, ItemType } from '../types';
-import ItemCard from '../components/ItemCard';
-import { IconAlertTriangle, IconLightbulb, IconSparkles } from '../components/ui/Icons';
-import { researchIdeaWithSearch, ResearchResult } from '../services/geminiService';
+import { db } from '../services/storage.ts';
+import { Item, ItemState, ItemType } from '../types.ts';
+import ItemCard from '../components/ItemCard.tsx';
+import { IconAlertTriangle, IconLightbulb, IconSparkles } from '../components/ui/Icons.tsx';
+import { researchIdeaWithSearch, ResearchResult } from '../services/geminiService.ts';
 
 const InboxView: React.FC = () => {
   const [items, setItems] = useState<Item[]>([]);
@@ -16,23 +15,34 @@ const InboxView: React.FC = () => {
   useEffect(() => { refreshItems(); }, []);
 
   const refreshItems = async () => {
-    const i = await db.getInboxItems();
-    setItems(i);
+    try {
+        const i = await db.getInboxItems();
+        setItems(i);
+    } catch (err: any) {
+        console.error("Erreur chargement Inbox:", err);
+    }
   };
 
   const handleAddIdea = async (e: React.FormEvent) => {
       e.preventDefault();
       if(!ideaText.trim()) return;
-      await db.createItem({
-          title: ideaText,
-          description: '',
-          type: ItemType.IDEA,
-          projectId: undefined,
-          priority: 'LOW',
-          dueDate: null
-      });
-      setIdeaText('');
-      refreshItems();
+      setError(null);
+      
+      try {
+          await db.createItem({
+              title: ideaText,
+              description: '',
+              type: ItemType.IDEA,
+              projectId: null,
+              priority: 'LOW',
+              dueDate: null
+          });
+          setIdeaText('');
+          refreshItems();
+      } catch (err: any) {
+          console.error(err);
+          setError("Impossible d'enregistrer : " + (err.message || "Erreur inconnue"));
+      }
   };
 
   const handleResearch = async (query: string) => {

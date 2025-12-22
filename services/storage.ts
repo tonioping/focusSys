@@ -8,18 +8,25 @@ class StorageService {
       .select('*')
       .order('createdAt', { ascending: false });
     
-    if (error) throw error;
+    if (error) {
+      console.error("Supabase Get Projects Error:", error);
+      throw error;
+    }
     return data || [];
   }
 
   async createProject(project: Omit<Project, 'id' | 'createdAt'>): Promise<Project> {
+    console.log("Creating project with payload:", project);
     const { data, error } = await supabase
       .from('projects')
       .insert([project])
       .select()
       .single();
     
-    if (error) throw error;
+    if (error) {
+        console.error("Supabase Create Project Error:", error);
+        throw new Error(`Erreur DB: ${error.message}`);
+    }
     return data;
   }
 
@@ -62,22 +69,41 @@ class StorageService {
       .is('projectId', null)
       .order('createdAt', { ascending: false });
     
-    if (error) throw error;
+    if (error) {
+        console.error("Error fetching inbox:", error);
+        throw error;
+    }
     return data || [];
   }
 
   async createItem(item: Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'state'>): Promise<Item> {
+    // Construction explicite du payload pour éviter d'envoyer des champs undefined qui bloquent Supabase
+    // Supabase préfère NULL à undefined
+    const payload = {
+        title: item.title,
+        description: item.description || '',
+        type: item.type,
+        state: ItemState.BACKLOG,
+        priority: item.priority || 'MEDIUM',
+        projectId: item.projectId || null, 
+        dueDate: item.dueDate || null,
+        position: item.position || null,
+        updatedAt: new Date().toISOString()
+        // createdAt est géré par la DB (default now())
+    };
+
+    console.log("Sending Item Payload:", payload);
+
     const { data, error } = await supabase
       .from('items')
-      .insert([{
-        ...item,
-        state: ItemState.BACKLOG,
-        updatedAt: new Date().toISOString()
-      }])
+      .insert([payload])
       .select()
       .single();
     
-    if (error) throw error;
+    if (error) {
+        console.error("Supabase Create Item FATAL Error:", error);
+        throw new Error(`Erreur Création Tâche: ${error.message} (${error.code})`);
+    }
     return data;
   }
 

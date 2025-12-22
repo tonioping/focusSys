@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import Layout from './components/Layout.tsx';
 import TodayView from './pages/TodayView.tsx';
 import ProjectsView from './pages/ProjectsView.tsx';
@@ -13,11 +13,12 @@ type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP';
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [isSetup, setIsSetup] = useState(false);
 
-  // Prevent app from trying to fetch data if not configured
-  if (!isConfigured()) {
-      return <SetupView />;
-  }
+  // Vérification initiale
+  useEffect(() => {
+      setIsSetup(isConfigured());
+  }, []);
 
   const handleNavigate = useCallback((view: View) => {
     setCurrentView(view);
@@ -28,6 +29,11 @@ const App: React.FC = () => {
     setSelectedProjectId(id);
     setCurrentView('PROJECT_DETAIL');
   }, []);
+
+  // Si pas configuré, afficher l'écran de configuration
+  if (!isSetup) {
+      return <SetupView onConfigured={() => setIsSetup(true)} />;
+  }
 
   return (
     <Layout 
