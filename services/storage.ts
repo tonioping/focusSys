@@ -1,16 +1,14 @@
-
-import { getSupabase } from './supabaseClient';
-import { Item, ItemState, Project, Link } from '../types';
+import { getSupabase } from './supabaseClient.ts';
+import { Item, ItemState, Project, Link } from '../types.ts';
 
 class StorageService {
   private get client() {
     const c = getSupabase();
-    if (!c) throw new Error("Client Supabase non initialisé. Vérifiez votre configuration.");
+    if (!c) throw new Error("Client Supabase non initialisé.");
     return c;
   }
 
   private async getUserId(): Promise<string> {
-    // Use any casting to handle version-specific auth methods and missing type definitions in the environment
     const { data: { session } } = await (this.client.auth as any).getSession();
     if (!session) throw new Error("Utilisateur non connecté");
     return session.user.id;
@@ -18,10 +16,7 @@ class StorageService {
 
   async getProjects(): Promise<Project[]> {
     const { data, error } = await this.client.from('projects').select('*').order('createdAt', { ascending: false });
-    if (error) {
-      console.error("Error fetching projects:", error);
-      throw error;
-    }
+    if (error) throw error;
     return data || [];
   }
 
@@ -44,10 +39,7 @@ class StorageService {
 
   async getItems(): Promise<Item[]> {
     const { data, error } = await this.client.from('items').select('*').order('updatedAt', { ascending: false });
-    if (error) {
-      console.error("Error fetching items:", error);
-      throw error;
-    }
+    if (error) throw error;
     return data || [];
   }
 
@@ -82,21 +74,15 @@ class StorageService {
       createdAt: Date.now(),
       updatedAt: Date.now()
     }]).select().single();
-    if (error) {
-      console.error("Error creating item:", error);
-      throw error;
-    }
+    if (error) throw error;
     return data;
   }
 
   async updateItem(id: string, updates: Partial<Item>): Promise<Item> {
     if (updates.state === ItemState.IN_PROGRESS) {
         const currentCount = await this.getInProgressCount();
-        if (currentCount >= 3) {
-            throw new Error('LIMITE DE FOCUS ATTEINTE (MAX 3)');
-        }
+        if (currentCount >= 3) throw new Error('LIMITE DE FOCUS ATTEINTE (MAX 3)');
     }
-
     const { data, error } = await this.client.from('items')
       .update({ ...updates, updatedAt: Date.now() })
       .eq('id', id)
@@ -119,18 +105,13 @@ class StorageService {
   
   async createLink(sourceId: string, targetId: string): Promise<Link> {
     const userId = await this.getUserId();
-    const { data, error } = await this.client.from('links').insert([{
-      sourceId,
-      targetId,
-      user_id: userId
-    }]).select().single();
+    const { data, error } = await this.client.from('links').insert([{ sourceId, targetId, user_id: userId }]).select().single();
     if (error) throw error;
     return data;
   }
 
   async deleteLink(id: string): Promise<void> {
-    const { error } = await this.client.from('links').delete().eq('id', id);
-    if (error) throw error;
+    await this.client.from('links').delete().eq('id', id);
   }
 }
 
