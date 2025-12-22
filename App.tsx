@@ -144,7 +144,7 @@ const App: React.FC = () => {
           
           <p className="mt-8 text-[9px] text-slate-600 text-center leading-relaxed">
             Trouvez ces clés dans votre tableau de bord Supabase : <br/>
-            Project Settings > API.
+            Project Settings &gt; API.
           </p>
         </div>
       </div>
