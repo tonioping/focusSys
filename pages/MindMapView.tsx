@@ -196,15 +196,6 @@ const MindMapView: React.FC = () => {
         const item = items.find(i => i.id === draggingId);
         if(!item?.position) return;
 
-        // Calcul précis pour éviter le saut : on utilise le scroll de base
-        // Mais plus simple : on déplace basé sur le delta souris
-        
-        // Nouvelle approche plus robuste pour le zoom :
-        // On reprend la position calculée relative au conteneur transformé
-        // Note: C'est simplifié, pour un drag parfait avec zoom, il faut projeter le delta.
-        
-        // Ici on utilise la position absolue calculée plus haut qui est déjà divisée par le zoom
-        // Mais il faut soustraire l'offset interne de l'élément (lui aussi divisé par zoom lors du Down)
         const x = absoluteX - dragOffset.x;
         const y = absoluteY - dragOffset.y;
 
@@ -281,13 +272,13 @@ const MindMapView: React.FC = () => {
   };
 
   if (loading) return (
-      <div className="h-full w-full bg-[#020617] flex items-center justify-center">
+      <div className="h-full w-full bg-background flex items-center justify-center">
           <div className="animate-pulse text-slate-500 font-mono text-xs uppercase tracking-widest">Initialisation de l'espace...</div>
       </div>
   );
 
   return (
-    <div className="h-full w-full bg-[#020617] relative flex flex-col overflow-hidden pt-16 md:pt-0">
+    <div className="h-full w-full bg-background relative flex flex-col overflow-hidden pt-16 md:pt-0">
         
         {/* TOP BAR */}
         <div className="absolute top-20 md:top-6 left-6 z-[100] flex items-center gap-4 pointer-events-none">

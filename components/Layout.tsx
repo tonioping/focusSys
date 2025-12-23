@@ -1,8 +1,9 @@
+
 import React, { ReactNode, useState, useEffect } from 'react';
-import { IconLayout, IconTarget, IconLightbulb, IconMap } from './ui/Icons.tsx';
+import { IconLayout, IconTarget, IconLightbulb, IconMap, IconSettings } from './ui/Icons.tsx';
 import { supabase, resetConfig } from '../services/supabaseClient.ts';
 
-type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP';
+type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP' | 'SETTINGS';
 
 interface LayoutProps {
   children: ReactNode;
@@ -37,8 +38,8 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             </div>
             <span className="font-bold text-lg tracking-tight text-white">FocusSys</span>
          </div>
-         <button onClick={handleSignOut} className="text-slate-500 p-2">
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+         <button onClick={() => onNavigate('SETTINGS')} className="text-slate-500 p-2 hover:text-white transition-colors">
+            <IconSettings className="w-5 h-5" />
          </button>
       </header>
 
@@ -82,8 +83,15 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         </nav>
         
         <div className="hidden lg:block mt-auto pt-6 border-t border-white/5 space-y-4">
+            <NavButton 
+                active={currentView === 'SETTINGS'} 
+                onClick={() => onNavigate('SETTINGS')}
+                icon={<IconSettings className="w-5 h-5" />}
+                label="Paramètres"
+            />
+
             {userEmail && (
-                <div className="px-2 mb-2">
+                <div className="px-2 mb-2 pt-2">
                     <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1">Session active</p>
                     <p className="text-xs text-slate-300 truncate font-mono">{userEmail}</p>
                 </div>
@@ -95,12 +103,6 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                 <span className="text-sm font-medium">Déconnexion</span>
             </button>
-             <button 
-                onClick={resetConfig}
-                className="w-full text-[9px] text-slate-700 hover:text-red-400 transition-colors uppercase tracking-tighter text-left pl-3"
-             >
-                 Réinitialiser Instance Cloud
-             </button>
         </div>
       </aside>
 

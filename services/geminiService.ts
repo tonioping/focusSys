@@ -6,10 +6,20 @@ import { Item, ItemType } from "../types.ts";
 const GEMINI_FLASH = "gemini-3-flash-preview";
 const GEMINI_PRO = "gemini-3-pro-preview";
 
-// Following @google/genai guidelines: The API key must be obtained exclusively from process.env.API_KEY.
-// New GoogleGenAI instance should be created right before making an API call.
+export const USER_API_KEY_STORAGE_KEY = 'focus_user_gemini_key';
+
+// Logic to get API Key: User preference > Environment Variable
 const getAI = () => {
-  return new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const userKey = localStorage.getItem(USER_API_KEY_STORAGE_KEY);
+  const envKey = process.env.API_KEY;
+  
+  const keyToUse = userKey || envKey;
+
+  if (!keyToUse) {
+    throw new Error("Clé API manquante. Veuillez la configurer dans les paramètres.");
+  }
+
+  return new GoogleGenAI({ apiKey: keyToUse });
 };
 
 export const refineItemWithGemini = async (item: Item): Promise<string> => {
@@ -19,16 +29,18 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
       ? `Affiner l'idée courte suivante pour en faire un concept clair et actionnable en 2 phrases max: "${item.title}". Contexte additionnel: "${item.description || 'Aucun'}".`
       : `Optimise ce titre de tâche pour qu'il soit plus orienté action et précis (max 10 mots): "${item.title}".`;
 
-    // Always use ai.models.generateContent with model and contents as per instructions
     const response = await ai.models.generateContent({ 
       model: GEMINI_FLASH, 
       contents: prompt 
     });
-    // Extracting text using the .text property (not a method)
+
     return response.text || "Pas de suggestion.";
-  } catch (error) {
+  } catch (error: any) {
     console.error("Gemini Refine Error:", error);
-    return "L'IA n'est pas disponible (Vérifiez votre clé API).";
+    if (error.message.includes("Clé API manquante")) {
+        return "⚠️ Clé API manquante. Allez dans Paramètres.";
+    }
+    return "L'IA n'est pas disponible (Erreur technique).";
   }
 };
 
@@ -54,9 +66,12 @@ export const researchIdeaWithSearch = async (query: string): Promise<ResearchRes
     })).filter((s: any) => s.uri) || [];
     
     return { text: response.text || "Pas de résultats.", sources };
-  } catch (error) {
+  } catch (error: any) {
     console.error("Gemini Research Error:", error);
-    return { text: "Erreur de recherche (Clé API ou Quota).", sources: [] };
+    if (error.message.includes("Clé API manquante")) {
+        return { text: "⚠️ Configurez votre clé API Gemini dans les paramètres pour activer la recherche.", sources: [] };
+    }
+    return { text: "Erreur de recherche (Clé API invalide ou Quota dépassé).", sources: [] };
   }
 };
 

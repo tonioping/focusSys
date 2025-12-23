@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { configureSupabase } from '../services/supabaseClient.ts';
 import { IconSparkles, IconAlertTriangle } from './ui/Icons.tsx';
@@ -33,7 +34,7 @@ export default function SetupView({ onConfigured }: SetupViewProps) {
     };
 
     return (
-        <div className="min-h-screen bg-[#020617] flex items-center justify-center p-4 relative overflow-hidden">
+        <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
              {/* Background Effects */}
              <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
                 <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[100px]"></div>
