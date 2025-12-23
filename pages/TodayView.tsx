@@ -128,6 +128,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
                         {item ? (
                             <ItemCard 
                                 item={item} 
+                                projects={projects}
                                 projectName={getProjectName(item.projectId)} 
                                 onUpdateState={handleStateUpdate}
                                 onUpdateDetails={handleDetailUpdate}

@@ -1,12 +1,12 @@
 
 import React, { useState } from 'react';
-import { ItemType } from '../types.ts';
+import { ItemType, ItemState } from '../types.ts';
 import ItemCard from '../components/ItemCard.tsx';
 import { IconAlertTriangle, IconLightbulb } from '../components/ui/Icons.tsx';
 import { useData } from '../context/DataContext.tsx';
 
 const InboxView: React.FC = () => {
-  const { items: allItems, addItem, updateItem, deleteItem } = useData();
+  const { items: allItems, addItem, updateItem, deleteItem, projects, notify } = useData();
   const [error, setError] = useState<string | null>(null);
   const [ideaText, setIdeaText] = useState('');
 
@@ -30,6 +30,16 @@ const InboxView: React.FC = () => {
       } catch (err: any) {
           console.error(err);
           setError("Impossible d'enregistrer : " + (err.message || "Erreur inconnue"));
+      }
+  };
+
+  const handleUpdateDetails = async (id: string, details: any) => {
+      const wasIdeaWithoutProject = !allItems.find(i => i.id === id)?.projectId;
+      await updateItem(id, details);
+      
+      if (wasIdeaWithoutProject && details.projectId) {
+          const projectName = projects.find(p => p.id === details.projectId)?.name;
+          notify(`Idée rattachée au projet "${projectName}" et convertie en tâche.`, "success");
       }
   };
 
@@ -79,12 +89,19 @@ const InboxView: React.FC = () => {
                 <div key={item.id} className="animate-slide-up" style={{ animationDelay: `${idx * 0.05}s` }}>
                     <ItemCard 
                         item={item} 
+                        projects={projects}
                         onUpdateState={(id, s) => updateItem(id, { state: s })}
-                        onUpdateDetails={(id, d) => updateItem(id, d)}
+                        onUpdateDetails={handleUpdateDetails}
                         onDelete={handleDelete}
                     />
                 </div>
             ))}
+            
+            {items.length === 0 && (
+                <div className="text-center py-12 bg-white/5 dark:bg-slate-900/20 border border-dashed border-slate-200 dark:border-white/5 rounded-3xl">
+                    <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Inbox vide</p>
+                </div>
+            )}
         </div>
     </div>
   );

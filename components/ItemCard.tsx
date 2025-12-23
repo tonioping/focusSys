@@ -1,18 +1,20 @@
 
 import React, { useState } from 'react';
-import { Item, ItemState } from '../types';
-import { IconCheckCircle, IconTrash, IconEdit, IconX } from './ui/Icons';
+import { Item, ItemState, ItemType, Project } from '../types';
+import { IconCheckCircle, IconTrash, IconEdit, IconX, IconFolderPlus } from './ui/Icons';
 
 interface ItemCardProps {
   item: Item;
+  projects?: Project[];
   projectName?: string | null;
   onUpdateState: (id: string, newState: ItemState) => void;
   onUpdateDetails: (id: string, details: Partial<Item>) => void;
   onDelete?: (id: string) => void;
 }
 
-const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, onUpdateDetails, onDelete }) => {
+const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, onUpdateState, onUpdateDetails, onDelete }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [isAttaching, setIsAttaching] = useState(false);
   const [editTitle, setEditTitle] = useState(item.title);
   const [editDesc, setEditDesc] = useState(item.description || '');
 
@@ -20,6 +22,16 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
       e.preventDefault();
       onUpdateDetails(item.id, { title: editTitle, description: editDesc });
       setIsEditing(false);
+  };
+
+  const handleAttachProject = (projectId: string) => {
+      // Lorsqu'on rattache, on transforme l'idée en tâche Backlog par défaut
+      onUpdateDetails(item.id, { 
+          projectId, 
+          type: ItemType.TASK, 
+          state: ItemState.BACKLOG 
+      });
+      setIsAttaching(false);
   };
 
   const priorityColors = {
@@ -31,7 +43,6 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.setData('text/plain', item.id);
     e.dataTransfer.effectAllowed = 'move';
-    // Ajoute une classe temporaire ou un effet visuel si nécessaire
   };
 
   if (isEditing) {
@@ -108,11 +119,40 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                 </div>
 
                 <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => setIsEditing(true)} className="p-2 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors">
+                    <button onClick={() => setIsEditing(true)} className="p-2 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors" title="Éditer">
                         <IconEdit className="w-4 h-4" />
                     </button>
+                    {!item.projectId && projects.length > 0 && (
+                         <div className="relative">
+                            <button 
+                                onClick={() => setIsAttaching(!isAttaching)} 
+                                className={`p-2 transition-colors ${isAttaching ? 'text-primary' : 'text-slate-400 hover:text-primary'}`}
+                                title="Rattacher à un projet"
+                            >
+                                <IconFolderPlus className="w-4 h-4" />
+                            </button>
+                            {isAttaching && (
+                                <div className="absolute right-0 top-10 w-48 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden animate-slide-up">
+                                    <div className="p-2 border-b border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-slate-900/50">
+                                        <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Choisir un projet</p>
+                                    </div>
+                                    <div className="max-h-40 overflow-y-auto">
+                                        {projects.map(p => (
+                                            <button 
+                                                key={p.id}
+                                                onClick={() => handleAttachProject(p.id)}
+                                                className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-colors truncate"
+                                            >
+                                                {p.name}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                         </div>
+                    )}
                     {onDelete && (
-                        <button onClick={() => onDelete(item.id)} className="p-2 text-slate-400 hover:text-red-500 transition-colors">
+                        <button onClick={() => onDelete(item.id)} className="p-2 text-slate-400 hover:text-red-500 transition-colors" title="Supprimer">
                             <IconTrash className="w-4 h-4" />
                         </button>
                     )}
@@ -123,7 +163,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                 <div className="flex gap-4">
                     {item.state !== ItemState.IN_PROGRESS && item.state !== ItemState.DONE && (
                         <span className="text-[10px] font-bold text-primary uppercase tracking-widest opacity-60">
-                            Prêt pour focus
+                            {item.projectId ? 'Prêt pour focus' : 'Hors projet'}
                         </span>
                     )}
                 </div>

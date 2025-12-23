@@ -3,13 +3,13 @@ import React, { useState, useMemo } from 'react';
 import { ItemType, ItemState } from '../types';
 import { useData } from '../context/DataContext';
 import { IconPlus, IconListCheck, IconTrash, IconCheckCircle } from '../components/ui/Icons';
+import ItemCard from '../components/ItemCard';
 
 const PersonalTasksView: React.FC = () => {
-  const { items, addItem, updateItem, deleteItem } = useData();
+  const { items, addItem, updateItem, deleteItem, projects } = useData();
   const [newTaskTitle, setNewTaskTitle] = useState('');
 
-  // Filtrer pour obtenir les tâches personnelles (on utilise le type IDEA ou on peut simplement utiliser des tâches sans projectId)
-  // Pour cette vue, on va considérer que les tâches "Perso" sont des tâches qui n'appartiennent à aucun projet
+  // Filtrer pour obtenir les tâches personnelles
   const personalTasks = useMemo(() => {
     return items.filter(item => !item.projectId && item.type === ItemType.TASK);
   }, [items]);
@@ -43,12 +43,6 @@ const PersonalTasksView: React.FC = () => {
     });
 
     setNewTaskTitle('');
-  };
-
-  const toggleTask = (id: string, currentState: ItemState) => {
-    updateItem(id, {
-      state: currentState === ItemState.DONE ? ItemState.BACKLOG : ItemState.DONE
-    });
   };
 
   return (
@@ -94,39 +88,14 @@ const PersonalTasksView: React.FC = () => {
 
       <div className="space-y-3">
         {sortedTasks.map((task) => (
-          <div 
-            key={task.id}
-            className={`group flex items-center gap-4 p-4 rounded-xl border transition-all duration-300 ${
-              task.state === ItemState.DONE 
-              ? 'bg-slate-50/50 dark:bg-white/[0.02] border-transparent opacity-50' 
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/5 hover:border-emerald-500/30 hover:shadow-lg hover:shadow-emerald-500/5'
-            }`}
-          >
-            <button 
-              onClick={() => toggleTask(task.id, task.state)}
-              className={`w-6 h-6 rounded-lg flex items-center justify-center border-2 transition-all ${
-                task.state === ItemState.DONE 
-                ? 'bg-emerald-500 border-emerald-500 text-white' 
-                : 'border-slate-200 dark:border-white/10 text-transparent hover:border-emerald-500'
-              }`}
-            >
-              <IconCheckCircle className="w-4 h-4" />
-            </button>
-            
-            <span className={`flex-1 text-sm font-medium transition-all ${
-              task.state === ItemState.DONE 
-              ? 'text-slate-400 line-through' 
-              : 'text-slate-800 dark:text-slate-200'
-            }`}>
-              {task.title}
-            </span>
-
-            <button 
-              onClick={() => deleteItem(task.id)}
-              className="p-1 text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
-            >
-              <IconTrash className="w-4 h-4" />
-            </button>
+          <div key={task.id} className="animate-fade-in">
+             <ItemCard 
+                item={task}
+                projects={projects}
+                onUpdateState={(id, s) => updateItem(id, { state: s })}
+                onUpdateDetails={(id, d) => updateItem(id, d)}
+                onDelete={deleteItem}
+             />
           </div>
         ))}
 
