@@ -1,73 +1,27 @@
 
-import React, { useEffect, useState } from 'react';
-import { db } from '../services/storage';
-import { Item, ItemState, ItemType, MAX_IN_PROGRESS, Project } from '../types';
+import React from 'react';
+import { ItemState, ItemType, MAX_IN_PROGRESS } from '../types';
 import ItemCard from '../components/ItemCard';
 import { IconAlertTriangle, IconLayout, IconSparkles } from '../components/ui/Icons';
+import { useData } from '../context/DataContext';
 
 interface TodayViewProps {
     onSelectProject: (id: string) => void;
 }
 
 const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
-  const [items, setItems] = useState<Item[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { items, projects, loading, error, refreshData, updateItem, deleteItem } = useData();
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const [fetchedItems, fetchedProjects] = await Promise.all([
-        db.getItems(),
-        db.getProjects()
-      ]);
-      setItems(fetchedItems);
-      setProjects(fetchedProjects);
-    } catch (err: any) {
-      console.error("Fetch Data Error:", err);
-      // On affiche l'erreur réelle pour le débogage
-      setError(err.message || "Erreur de connexion à Supabase");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const handleStateUpdate = async (id: string, newState: ItemState) => {
-    try {
-      setError(null);
-      await db.updateItem(id, { state: newState });
-      await fetchData();
-    } catch (err: any) {
-      setError(err.message);
-      setTimeout(() => setError(null), 5000);
-    }
+  const handleStateUpdate = (id: string, newState: ItemState) => {
+    updateItem(id, { state: newState });
   };
   
-  const handleDetailUpdate = async (id: string, details: Partial<Item>) => {
-      try {
-        await db.updateItem(id, details);
-        await fetchData();
-      } catch (err: any) {
-        setError("Mise à jour échouée: " + err.message);
-      }
+  const handleDetailUpdate = (id: string, details: Partial<any>) => {
+      updateItem(id, details);
   };
 
-  const handleDeleteItem = async (id: string) => {
-      try {
-          await db.deleteItem(id);
-          // Optimistic UI update for smoother feel
-          setItems(prev => prev.filter(i => i.id !== id));
-      } catch (err: any) {
-          setError("Suppression échouée: " + err.message);
-          // Re-fetch to ensure sync in case of error
-          await fetchData();
-      }
+  const handleDeleteItem = (id: string) => {
+      deleteItem(id);
   };
 
   const getProjectProgress = (projectId: string) => {
@@ -77,7 +31,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
     return Math.round((doneItems.length / projectItems.length) * 100);
   };
 
-  // Filtrage : On ne montre pas les nœuds de MindMap dans la liste "Focus"
   const inProgressItems = items.filter(i => i.state === ItemState.IN_PROGRESS && i.type !== ItemType.MINDMAP_NODE);
 
   const getProjectName = (id: string | null) => {
@@ -85,7 +38,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
       return projects.find(p => p.id === id)?.name || "Projet inconnu";
   }
 
-  if (loading) return (
+  if (loading && items.length === 0) return (
     <div className="flex flex-col items-center justify-center h-96 text-slate-500">
         <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
         <p className="font-mono text-[10px] uppercase tracking-widest animate-pulse">Synchronisation...</p>
@@ -113,7 +66,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
                     </div>
                 </div>
                 <button 
-                    onClick={fetchData}
+                    onClick={refreshData}
                     className="text-[10px] font-bold bg-white/5 hover:bg-white/10 px-3 py-2 rounded-lg transition-colors border border-white/5"
                 >
                     RÉESSAYER

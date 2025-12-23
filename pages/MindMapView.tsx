@@ -1,8 +1,8 @@
 
-import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
-import { db } from '../services/storage';
-import { Item, ItemState, ItemType, Link, Project } from '../types';
-import { IconSparkles, IconLink, IconPlus, IconMinus, IconUndo, IconRedo, IconMap, IconLayout, IconLightbulb, IconCheckCircle, IconTarget } from '../components/ui/Icons';
+import React, { useState, useRef, useCallback, useMemo } from 'react';
+import { Item, ItemState, ItemType, Link } from '../types';
+import { IconUndo, IconPlus, IconMinus, IconMap, IconLayout, IconLightbulb, IconTarget, IconLink } from '../components/ui/Icons';
+import { useData } from '../context/DataContext';
 
 // --- CONFIGURATION ---
 const CANVAS_SIZE = 4000;
@@ -11,12 +11,6 @@ const NODE_WIDTH = 240;
 const NODE_HEIGHT = 100;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2.0;
-const MAX_HISTORY = 30;
-
-interface HistoryState {
-    items: Item[];
-    links: Link[];
-}
 
 interface MapContext {
     id: string; // 'INBOX' ou projectId
@@ -25,23 +19,13 @@ interface MapContext {
 }
 
 const MindMapView: React.FC = () => {
+  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink } = useData();
+
   // --- GLOBAL NAVIGATION STATE ---
   const [activeMap, setActiveMap] = useState<MapContext | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [itemCounts, setItemCounts] = useState<Record<string, number>>({});
-  const [loadingGallery, setLoadingGallery] = useState(true);
 
   // --- CANVAS STATE ---
-  const [items, setItems] = useState<Item[]>([]);
-  const [links, setLinks] = useState<Link[]>([]);
-  const [loadingCanvas, setLoadingCanvas] = useState(false);
   const [zoom, setZoom] = useState(1);
-  
-  // History State
-  const [history, setHistory] = useState<HistoryState[]>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  
-  // Interaction States
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [linkingSourceId, setLinkingSourceId] = useState<string | null>(null);
@@ -49,53 +33,31 @@ const MindMapView: React.FC = () => {
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [dragStartPos, setDragStartPos] = useState<{x:number, y:number} | null>(null);
   
-  // Pinch Zoom State
-  const initialPinchDist = useRef<number | null>(null);
-  const initialZoom = useRef<number>(1);
-
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // --- GALLERY LOADING ---
-  useEffect(() => {
-      const loadGallery = async () => {
-          setLoadingGallery(true);
-          const [projs, counts] = await Promise.all([
-              db.getProjects(),
-              db.getItemCountsByProject()
-          ]);
-          setProjects(projs);
-          setItemCounts(counts);
-          setLoadingGallery(false);
-      };
-      loadGallery();
-  }, [activeMap]); // Reload gallery when exiting a map to update counts
+  // Compute Item Counts for Gallery
+  const itemCounts = useMemo(() => {
+      const counts: Record<string, number> = { 'INBOX': 0 };
+      allItems.forEach(i => {
+          if (i.projectId) {
+              counts[i.projectId] = (counts[i.projectId] || 0) + 1;
+          } else {
+              counts['INBOX'] = (counts['INBOX'] || 0) + 1;
+          }
+      });
+      return counts;
+  }, [allItems]);
 
-  // --- CANVAS DATA LOADING ---
-  const loadCanvasData = useCallback(async () => {
-    if (!activeMap) return;
-
-    try {
-      setLoadingCanvas(true);
-      // Reset State
-      setHistory([]);
-      setHistoryIndex(-1);
-      setZoom(1);
-
-      // Fetch Items based on context
-      let fetchedItems: Item[] = [];
-      if (activeMap.type === 'INBOX') {
-          fetchedItems = await db.getInboxItems();
-      } else {
-          fetchedItems = await db.getItemsByProject(activeMap.id);
-      }
-
-      // Fetch ALL links (we will filter visually, simpler for MVP than complex queries)
-      // Optimisation: We only keep links where BOTH source and target exist in the current item set
-      const allLinks = await db.getLinks();
+  // Filter Items for Current Map
+  const mapItems = useMemo(() => {
+      if (!activeMap) return [];
+      let filtered = activeMap.type === 'INBOX' 
+          ? allItems.filter(i => !i.projectId)
+          : allItems.filter(i => i.projectId === activeMap.id);
       
-      const processedItems = fetchedItems.map((item, idx) => {
+      return filtered.map((item, idx) => {
           if (item.position) return item;
-          // Auto-layout for items without position
+          // Auto-layout fallback
           const angle = idx * 0.5;
           const radius = 100 + (idx * 50);
           return {
@@ -106,31 +68,12 @@ const MindMapView: React.FC = () => {
               }
           };
       });
+  }, [activeMap, allItems]);
 
-      const itemIds = new Set(processedItems.map(i => i.id));
-      const relevantLinks = allLinks.filter(l => itemIds.has(l.sourceId) && itemIds.has(l.targetId));
-
-      setItems(processedItems);
-      setLinks(relevantLinks);
-      
-      // Initial History Snapshot
-      setHistory([{ items: processedItems, links: relevantLinks }]);
-      setHistoryIndex(0);
-
-    } catch (e) {
-      console.error("MindMap Load Error:", e);
-    } finally {
-      setLoadingCanvas(false);
-    }
-  }, [activeMap]);
-
-  useEffect(() => {
-    if (activeMap) {
-        loadCanvasData();
-        // Center view a bit after load
-        setTimeout(() => handleRecenter(), 100);
-    }
-  }, [activeMap, loadCanvasData]);
+  const mapLinks = useMemo(() => {
+      const itemIds = new Set(mapItems.map(i => i.id));
+      return allLinks.filter(l => itemIds.has(l.sourceId) && itemIds.has(l.targetId));
+  }, [allLinks, mapItems]);
 
   // --- ZOOM UTILS ---
   const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.2, MAX_ZOOM));
@@ -143,66 +86,7 @@ const MindMapView: React.FC = () => {
       }
   };
 
-  // --- HISTORY MANAGEMENT ---
-  const saveToHistory = useCallback(() => {
-    const currentState: HistoryState = { items: [...items], links: [...links] };
-    setHistory(prev => {
-        const newHistory = prev.slice(0, historyIndex + 1);
-        newHistory.push(currentState);
-        if (newHistory.length > MAX_HISTORY) newHistory.shift();
-        return newHistory;
-    });
-    setHistoryIndex(prev => Math.min(prev + 1, MAX_HISTORY - 1));
-  }, [items, links, historyIndex]);
-
-  const performUndo = useCallback(() => {
-      if (history.length === 0 || historyIndex <= 0) return; // Cannot undo initial state
-      
-      const prevIndex = historyIndex - 1;
-      const snapshot = history[prevIndex];
-      
-      setItems(snapshot.items);
-      setLinks(snapshot.links);
-      setHistoryIndex(prevIndex);
-  }, [history, historyIndex]);
-
-  // --- KEYBOARD SHORTCUTS ---
-  useEffect(() => {
-    if (!activeMap) return; // Only in canvas mode
-
-    const handleKeyDown = async (e: KeyboardEvent) => {
-        const target = e.target as HTMLElement;
-        const isEditing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
-        
-        if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
-            e.preventDefault();
-            performUndo();
-            return;
-        }
-
-        if (isEditing) return;
-
-        if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
-            saveToHistory();
-            const isLink = links.find(l => l.id === selectedId);
-            if (isLink) {
-                setLinks(prev => prev.filter(l => l.id !== selectedId));
-                await db.deleteLink(selectedId);
-                setSelectedId(null);
-            } else {
-                setItems(prev => prev.filter(i => i.id !== selectedId));
-                setLinks(prev => prev.filter(l => l.sourceId !== selectedId && l.targetId !== selectedId));
-                await db.deleteItem(selectedId);
-                setSelectedId(null);
-            }
-        }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeMap, selectedId, links, items, performUndo, saveToHistory]);
-
-
-  // --- CANVAS INTERACTION HANDLERS ---
+  // --- INTERACTION HANDLERS ---
 
   const handleCanvasClick = (e: React.MouseEvent) => {
       setSelectedId(null);
@@ -211,49 +95,21 @@ const MindMapView: React.FC = () => {
 
   const createNodeAt = async (x: number, y: number) => {
       if (!activeMap) return;
-      saveToHistory();
       
-      const tempId = `temp-${Date.now()}`;
-      const tempItem: Item = {
-          id: tempId,
+      await addItem({
           title: 'Nouvelle idée',
           description: '',
-          // NOUVEAU: On crée un type MINDMAP_NODE par défaut pour ne pas polluer les listes de tâches
           type: ItemType.MINDMAP_NODE,
           state: ItemState.BACKLOG,
           projectId: activeMap.type === 'PROJECT' ? activeMap.id : null,
           priority: 'MEDIUM',
           dueDate: null,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
           position: { x, y }
-      };
-
-      setItems(prev => [...prev, tempItem]);
-      setSelectedId(tempId);
-
-      try {
-          const createdItem = await db.createItem({
-              title: tempItem.title,
-              description: tempItem.description,
-              type: tempItem.type,
-              projectId: tempItem.projectId,
-              position: tempItem.position
-          });
-          setItems(prev => prev.map(i => i.id === tempId ? createdItem : i));
-          setSelectedId(createdItem.id);
-      } catch (e) {
-          console.error("Failed to create node", e);
-          setItems(prev => prev.filter(i => i.id !== tempId));
-      }
+      });
   };
 
   const handleConvertToTask = async (id: string) => {
-      saveToHistory();
-      // Optimistic Update
-      setItems(prev => prev.map(i => i.id === id ? { ...i, type: ItemType.TASK } : i));
-      // DB Update
-      await db.updateItem(id, { type: ItemType.TASK });
+      updateItem(id, { type: ItemType.TASK });
   };
 
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
@@ -268,7 +124,7 @@ const MindMapView: React.FC = () => {
       e.stopPropagation();
       if (linkingSourceId) {
           if (linkingSourceId !== id) {
-              createLink(linkingSourceId, id);
+              addLink(linkingSourceId, id);
           }
           setLinkingSourceId(null);
           return;
@@ -284,7 +140,7 @@ const MindMapView: React.FC = () => {
       });
       setDraggingId(id);
       
-      const item = items.find(i => i.id === id);
+      const item = mapItems.find(i => i.id === id);
       if (item && item.position) {
           setDragStartPos({ ...item.position });
       }
@@ -305,48 +161,32 @@ const MindMapView: React.FC = () => {
       setMousePos({ x: absoluteX, y: absoluteY });
 
       if (draggingId) {
-        const item = items.find(i => i.id === draggingId);
-        if(!item?.position) return;
-
+        // Optimistic update handled by local state or fast context update
+        // For dragging, we ideally want local state for 60fps, but for MVP context update:
         const x = absoluteX - dragOffset.x;
         const y = absoluteY - dragOffset.y;
-
-        setItems(prev => prev.map(i => i.id === draggingId ? { ...i, position: { x, y } } : i));
+        
+        // Note: For perfect smooth drag, we'd usually use a local ref or state, 
+        // then commit to context onUp. Here we are committing to context which might be slightly laggy
+        // if context is slow, but since it's local memory, it should be fine.
+        updateItem(draggingId, { position: { x, y } });
       }
   };
 
   const handleNodeUp = async (e: React.PointerEvent) => {
-      if (draggingId) {
-          const item = items.find(i => i.id === draggingId);
-          if (item && item.position && dragStartPos) {
-              const dx = Math.abs(item.position.x - dragStartPos.x);
-              const dy = Math.abs(item.position.y - dragStartPos.y);
-              if (dx > 5 || dy > 5) {
-                  await db.updateItem(item.id, { position: item.position });
-              }
-          }
-          setDraggingId(null);
-          setDragStartPos(null);
-      }
+      setDraggingId(null);
+      setDragStartPos(null);
   };
 
-  // --- LINKING ---
   const startLinking = (e: React.MouseEvent, id: string) => {
       e.stopPropagation();
       setLinkingSourceId(id);
       setSelectedId(id);
   };
 
-  const createLink = async (sourceId: string, targetId: string) => {
-      if (links.some(l => (l.sourceId === sourceId && l.targetId === targetId) || (l.sourceId === targetId && l.targetId === sourceId))) return;
-      saveToHistory();
-      const newLink = await db.createLink(sourceId, targetId);
-      setLinks(prev => [...prev, newLink]);
-  };
-
   // --- DRAWING UTILS ---
   const getNodeCenter = (id: string) => {
-      const item = items.find(i => i.id === id);
+      const item = mapItems.find(i => i.id === id);
       if (!item || !item.position) return { x: 0, y: 0 };
       return {
           x: item.position.x + (NODE_WIDTH / 2),
@@ -380,8 +220,6 @@ const MindMapView: React.FC = () => {
   // RENDER: GALLERY MODE (Select a Map)
   // ==========================================
   if (!activeMap) {
-      if (loadingGallery) return <div className="h-full flex items-center justify-center text-slate-500 text-xs tracking-widest uppercase animate-pulse">Chargement des cartes...</div>;
-
       return (
           <div className="h-full w-full p-8 animate-fade-in overflow-y-auto">
               <header className="mb-10 text-center">
@@ -434,12 +272,6 @@ const MindMapView: React.FC = () => {
   // ==========================================
   // RENDER: CANVAS MODE (Edit a Map)
   // ==========================================
-  if (loadingCanvas) return (
-      <div className="h-full w-full bg-background flex items-center justify-center">
-          <div className="animate-pulse text-slate-500 font-mono text-xs uppercase tracking-widest">Chargement de la carte...</div>
-      </div>
-  );
-
   return (
     <div className="h-full w-full bg-background relative flex flex-col overflow-hidden pt-16 md:pt-0 animate-fade-in">
         
@@ -453,29 +285,10 @@ const MindMapView: React.FC = () => {
                 <span className="text-lg">←</span>
                 <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Galerie</span>
             </button>
-
-            <div className="bg-slate-900/90 backdrop-blur-md border border-white/10 rounded-xl p-2 px-4 shadow-2xl flex items-center gap-3 pointer-events-auto">
-                <IconSparkles className="text-primary w-5 h-5" />
-                <span className="text-sm font-bold text-white tracking-wide max-w-[150px] truncate">{activeMap.name}</span>
-                <span className="text-[10px] text-slate-500 font-mono ml-2 border-l border-white/10 pl-2 hidden sm:inline-block">
-                    {Math.round(zoom * 100)}%
-                </span>
-            </div>
         </div>
 
-        {/* CONTROLS (ZOOM & UNDO) */}
+        {/* CONTROLS (ZOOM) */}
         <div className="absolute bottom-24 md:bottom-6 right-6 z-[100] flex flex-col gap-4">
-            <div className="flex flex-col gap-2 bg-slate-900/50 p-1.5 rounded-full border border-white/10 backdrop-blur-md">
-                <button 
-                    onClick={performUndo}
-                    disabled={historyIndex <= 0}
-                    className="p-2 md:p-2 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
-                    title="Annuler (Ctrl+Z)"
-                >
-                    <IconUndo className="w-5 h-5" />
-                </button>
-            </div>
-
             <div className="flex flex-col gap-2">
                 <button 
                     onClick={handleZoomIn}
@@ -533,7 +346,7 @@ const MindMapView: React.FC = () => {
                         </marker>
                     </defs>
                     
-                    {links.map(link => {
+                    {mapLinks.map(link => {
                         const start = getNodeCenter(link.sourceId);
                         const end = getNodeCenter(link.targetId);
                         const isSelected = selectedId === link.id;
@@ -564,7 +377,7 @@ const MindMapView: React.FC = () => {
                 </svg>
 
                 {/* NODES LAYER */}
-                {items.map(item => item.position && (
+                {mapItems.map(item => item.position && (
                     <div
                         key={item.id}
                         onPointerDown={(e) => handleNodeDown(e, item.id)}
@@ -608,22 +421,12 @@ const MindMapView: React.FC = () => {
                                 className={`w-full bg-transparent border-none text-sm font-bold focus:outline-none resize-none placeholder-slate-600 ${item.type === ItemType.MINDMAP_NODE ? 'text-slate-300' : 'text-slate-200'}`}
                                 value={item.title}
                                 placeholder="Titre..."
-                                onFocus={() => saveToHistory()}
-                                onChange={(e) => setItems(prev => prev.map(i => i.id === item.id ? {...i, title: e.target.value} : i))}
-                                onBlur={() => db.updateItem(item.id, { title: item.title })}
+                                onChange={(e) => updateItem(item.id, { title: e.target.value })}
                                 onPointerDown={(e) => e.stopPropagation()}
                             />
                         </div>
                     </div>
                 ))}
-
-                {items.length === 0 && (
-                    <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none opacity-50">
-                        <div className="text-6xl mb-4">🧠</div>
-                        <h3 className="text-2xl font-bold text-white mb-2">Espace Vide</h3>
-                        <p className="text-slate-400">Double-cliquez pour ajouter une note.</p>
-                    </div>
-                )}
             </div>
         </div>
     </div>

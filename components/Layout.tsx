@@ -1,7 +1,8 @@
 
 import React, { ReactNode, useState, useEffect } from 'react';
 import { IconLayout, IconTarget, IconLightbulb, IconMap, IconSettings, IconSun, IconMoon } from './ui/Icons.tsx';
-import { supabase, resetConfig } from '../services/supabaseClient.ts';
+import { supabase } from '../services/supabaseClient.ts';
+import { useData } from '../context/DataContext.tsx';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP' | 'SETTINGS';
 
@@ -14,19 +15,18 @@ interface LayoutProps {
 const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) => {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [isDark, setIsDark] = useState(true);
+  const { isConnected } = useData();
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
         setUserEmail(user?.email || null);
     });
 
-    // Theme Logic initialization
     const saved = localStorage.getItem('theme');
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const shouldBeDark = saved === 'dark' || (!saved && prefersDark);
     
     setIsDark(shouldBeDark);
-    // Note: 'dark' class is already on html by default in index.html, this ensures sync
     if (shouldBeDark) {
         document.documentElement.classList.add('dark');
     } else {
@@ -64,6 +64,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">FocusSys</span>
          </div>
          <div className="flex items-center gap-2">
+             <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-red-500 animate-pulse'}`} title={isConnected ? "Connecté" : "Hors-ligne"}></div>
              <button onClick={toggleTheme} className="p-2 text-slate-500 hover:text-primary transition-colors rounded-full hover:bg-slate-100 dark:hover:bg-white/5">
                 {isDark ? <IconSun className="w-5 h-5" /> : <IconMoon className="w-5 h-5" />}
              </button>
@@ -113,6 +114,14 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         </nav>
         
         <div className="hidden lg:block mt-auto pt-6 border-t border-slate-200 dark:border-white/5 space-y-4">
+            <div className="px-3 py-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                <span>Status</span>
+                <div className="flex items-center gap-2">
+                    <span className={isConnected ? 'text-emerald-500' : 'text-red-500'}>{isConnected ? 'Cloud Sync' : 'Offline'}</span>
+                    <div className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-red-500 animate-pulse'}`}></div>
+                </div>
+            </div>
+
             <button 
                 onClick={toggleTheme}
                 className="w-full flex items-center space-x-3 p-3 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors group"

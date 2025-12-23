@@ -1,28 +1,19 @@
 
-import React, { useEffect, useState } from 'react';
-import { db } from '../services/storage.ts';
-import { Item, ItemState, ItemType } from '../types.ts';
+import React, { useState } from 'react';
+import { ItemType } from '../types.ts';
 import ItemCard from '../components/ItemCard.tsx';
 import { IconAlertTriangle, IconLightbulb, IconSparkles } from '../components/ui/Icons.tsx';
 import { researchIdeaWithSearch, ResearchResult } from '../services/geminiService.ts';
+import { useData } from '../context/DataContext.tsx';
 
 const InboxView: React.FC = () => {
-  const [items, setItems] = useState<Item[]>([]);
+  const { items: allItems, addItem, updateItem, deleteItem } = useData();
   const [error, setError] = useState<string | null>(null);
   const [ideaText, setIdeaText] = useState('');
   const [isResearching, setIsResearching] = useState(false);
   const [researchData, setResearchData] = useState<ResearchResult | null>(null);
 
-  useEffect(() => { refreshItems(); }, []);
-
-  const refreshItems = async () => {
-    try {
-        const i = await db.getInboxItems();
-        setItems(i);
-    } catch (err: any) {
-        console.error("Erreur chargement Inbox:", err);
-    }
-  };
+  const items = allItems.filter(i => !i.projectId && i.type === ItemType.IDEA);
 
   const handleAddIdea = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -30,7 +21,7 @@ const InboxView: React.FC = () => {
       setError(null);
       
       try {
-          await db.createItem({
+          await addItem({
               title: ideaText,
               description: '',
               type: ItemType.IDEA,
@@ -39,7 +30,6 @@ const InboxView: React.FC = () => {
               dueDate: null
           });
           setIdeaText('');
-          refreshItems();
       } catch (err: any) {
           console.error(err);
           setError("Impossible d'enregistrer : " + (err.message || "Erreur inconnue"));
@@ -61,14 +51,7 @@ const InboxView: React.FC = () => {
 
   const handleDelete = async (id: string) => {
       if (window.confirm("Voulez-vous vraiment supprimer cette idée ?")) {
-          try {
-              await db.deleteItem(id);
-              // Optimistic UI update
-              setItems(prev => prev.filter(i => i.id !== id));
-          } catch (err: any) {
-              setError("Erreur suppression: " + err.message);
-              refreshItems(); // Revert in case of error
-          }
+          deleteItem(id);
       }
   };
 
@@ -139,8 +122,8 @@ const InboxView: React.FC = () => {
                 <div key={item.id} className="animate-slide-up" style={{ animationDelay: `${idx * 0.05}s` }}>
                     <ItemCard 
                         item={item} 
-                        onUpdateState={async (id, s) => { await db.updateItem(id, { state: s }); refreshItems(); }}
-                        onUpdateDetails={async (id, d) => { await db.updateItem(id, d); refreshItems(); }}
+                        onUpdateState={(id, s) => updateItem(id, { state: s })}
+                        onUpdateDetails={(id, d) => updateItem(id, d)}
                         onDelete={handleDelete}
                     />
                 </div>

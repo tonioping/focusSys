@@ -1,29 +1,17 @@
 
-import React, { useEffect, useState } from 'react';
-import { db } from '../services/storage';
-import { Item, ItemState, Project, ProjectType } from '../types';
-import { IconLayout, IconPlus, IconTrash } from '../components/ui/Icons';
+import React, { useState } from 'react';
+import { ItemState, ProjectType } from '../types';
+import { IconPlus, IconTrash } from '../components/ui/Icons';
+import { useData } from '../context/DataContext';
 
 interface ProjectsViewProps {
     onSelectProject: (id: string) => void;
 }
 
 const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [items, setItems] = useState<Item[]>([]);
+  const { projects, items, addProject, deleteProject } = useData();
   const [isCreating, setIsCreating] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
-
-  // Fix: Await async data loading
-  useEffect(() => {
-    const fetchData = async () => {
-      const p = await db.getProjects();
-      const i = await db.getItems();
-      setProjects(p);
-      setItems(i);
-    };
-    fetchData();
-  }, []);
 
   const getProjectProgress = (projectId: string) => {
     const projectItems = items.filter(i => i.projectId === projectId);
@@ -32,29 +20,25 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
     return Math.round((doneItems.length / projectItems.length) * 100);
   };
 
-  // Fix: Await async project creation
   const handleCreateProject = async (e: React.FormEvent) => {
       e.preventDefault();
       if (!newProjectName.trim()) return;
       
-      const newP = await db.createProject({
+      await addProject({
           name: newProjectName,
           objective: 'Nouvel objectif de projet',
           type: ProjectType.PROFESSIONAL,
           status: 'ACTIVE' as any,
       });
       
-      setProjects([...projects, newP]);
       setNewProjectName('');
       setIsCreating(false);
   };
 
   const handleDeleteProject = async (e: React.MouseEvent, projectId: string) => {
-      e.stopPropagation(); // Empêche l'ouverture du projet
+      e.stopPropagation(); 
       if (window.confirm("Voulez-vous vraiment supprimer ce projet et toutes ses tâches ? Cette action est irréversible.")) {
-          await db.deleteProject(projectId);
-          setProjects(prev => prev.filter(p => p.id !== projectId));
-          setItems(prev => prev.filter(i => i.projectId !== projectId)); // Clean UI state pour les calculs de progression
+          await deleteProject(projectId);
       }
   };
 

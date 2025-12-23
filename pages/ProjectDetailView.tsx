@@ -1,10 +1,10 @@
 
 import React, { useEffect, useState, useRef } from 'react';
-import { db } from '../services/storage';
 import { generateProjectTasks } from '../services/geminiService';
-import { Item, ItemState, ItemType, Project, MAX_IN_PROGRESS } from '../types';
+import { ItemState, ItemType, MAX_IN_PROGRESS } from '../types';
 import ItemCard from '../components/ItemCard';
 import { IconAlertTriangle, IconPlus, IconSparkles } from '../components/ui/Icons';
+import { useData } from '../context/DataContext';
 
 interface ProjectDetailViewProps {
     projectId: string;
@@ -12,8 +12,7 @@ interface ProjectDetailViewProps {
 }
 
 const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack }) => {
-  const [project, setProject] = useState<Project | undefined>(undefined);
-  const [items, setItems] = useState<Item[]>([]);
+  const { projects, items: allItems, addItem, updateItem, deleteItem } = useData();
   const [error, setError] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ItemState | null>(null);
   
@@ -25,15 +24,8 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
   // Ref for auto-scroll to input
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-        const p = await db.getProject(projectId);
-        const i = await db.getItemsByProject(projectId);
-        setProject(p);
-        setItems(i);
-    };
-    fetchData();
-  }, [projectId]);
+  const project = projects.find(p => p.id === projectId);
+  const items = allItems.filter(i => i.projectId === projectId);
 
   useEffect(() => {
     if (isCreating && inputRef.current) {
@@ -42,43 +34,23 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
     }
   }, [isCreating]);
 
-  const refreshItems = async () => {
-    const i = await db.getItemsByProject(projectId);
-    setItems(i);
+  const handleStateUpdate = (id: string, newState: ItemState) => {
+    updateItem(id, { state: newState });
   };
 
-  const handleStateUpdate = async (id: string, newState: ItemState) => {
-    try {
-        setError(null);
-        await db.updateItem(id, { state: newState });
-        await refreshItems();
-    } catch (err: any) {
-        setError(err.message);
-        setTimeout(() => setError(null), 4000);
-    }
+  const handleDetailUpdate = (id: string, details: Partial<any>) => {
+      updateItem(id, details);
   };
 
-  const handleDetailUpdate = async (id: string, details: Partial<Item>) => {
-      await db.updateItem(id, details);
-      await refreshItems();
-  };
-
-  const handleDeleteItem = async (id: string) => {
-      try {
-          await db.deleteItem(id);
-          // Optimistic update
-          setItems(prev => prev.filter(i => i.id !== id));
-      } catch (err: any) {
-          setError("Erreur lors de la suppression: " + err.message);
-          refreshItems();
-      }
+  const handleDeleteItem = (id: string) => {
+      deleteItem(id);
   };
 
   const handleCreateItem = async (e: React.FormEvent) => {
       e.preventDefault();
       if(!newItemTitle.trim()) return;
 
-      await db.createItem({
+      await addItem({
           title: newItemTitle,
           description: '',
           type: ItemType.TASK,
@@ -89,7 +61,6 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
 
       setNewItemTitle('');
       setIsCreating(false);
-      await refreshItems();
   };
 
   const handleGeneratePlan = async () => {
@@ -103,9 +74,9 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
           if (suggestions.length === 0) {
               setError("L'IA n'a pas pu générer de tâches. Vérifiez votre clé API.");
           } else {
-              // Création séquentielle pour éviter les problèmes de race condition en DB locale simulée ou Supabase
+              // Creating sequentially to avoid massive concurrent updates
               for (const title of suggestions) {
-                  await db.createItem({
+                  await addItem({
                       title: title,
                       description: 'Généré par Gemini',
                       type: ItemType.TASK,
@@ -114,7 +85,6 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
                       dueDate: null
                   });
               }
-              await refreshItems();
           }
       } catch (err: any) {
           setError("Erreur lors de la génération : " + err.message);
@@ -147,7 +117,6 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
 
   if (!project) return <div>Projet introuvable</div>;
 
-  // Filtrage : On exclut les éléments de type MINDMAP_NODE de la liste des tâches
   const visibleItems = items.filter(i => i.type !== ItemType.MINDMAP_NODE);
   
   const backlogItems = visibleItems.filter(i => i.state === ItemState.BACKLOG || i.state === ItemState.READY);
@@ -267,7 +236,7 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
                     : 'bg-gradient-to-b from-blue-50/50 to-transparent dark:from-blue-900/10 dark:to-transparent border-blue-200 dark:border-blue-500/20'
                 }`}
             >
-                 <div className="flex items-center justify-between mb-6 pb-3 border-b border-blue-200 dark:border-blue-500/20">
+                 <div className="flex items-center justify-between mb-6 pb-3 border-blue-200 dark:border-blue-500/20">
                     <h3 className="text-xs font-bold text-blue-500 dark:text-blue-400 uppercase tracking-widest flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
                         En cours
