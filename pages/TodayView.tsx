@@ -21,99 +21,89 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
   };
 
   const getProjectName = (id: string | null) => {
-      if (!id) return "Idée";
-      return projects.find(p => p.id === id)?.name || "Projet";
+      if (!id) return null;
+      return projects.find(p => p.id === id)?.name || null;
   }
 
-  // On ne prend que les 3 premières tâches "IN_PROGRESS"
   const inProgressItems = items
     .filter(i => i.state === ItemState.IN_PROGRESS && i.type !== ItemType.MINDMAP_NODE)
     .slice(0, MAX_IN_PROGRESS);
 
-  // Construction des 3 slots
   const slots = Array(MAX_IN_PROGRESS).fill(null).map((_, index) => inProgressItems[index] || null);
 
   if (loading && items.length === 0) return (
-    <div className="flex flex-col items-center justify-center h-96">
-        <div className="w-10 h-10 border-2 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
-        <p className="font-mono text-[10px] uppercase tracking-widest text-slate-500">Alignement des priorités...</p>
+    <div className="flex flex-col items-center justify-center h-[60vh]">
+        <div className="w-6 h-6 border border-slate-300 dark:border-white/10 border-t-primary rounded-full animate-spin mb-4"></div>
+        <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-slate-400">Système en attente</p>
     </div>
   );
 
   return (
-    <div className="max-w-4xl mx-auto animate-fade-in pb-20">
-        <header className="text-center mb-16 pt-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 mb-6">
-                <IconSparkles className="w-3 h-3 text-primary" />
-                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Focus 3taches</span>
+    <div className="max-w-3xl mx-auto animate-fade-in pb-20">
+        <header className="mb-16 pt-12">
+            <div className="flex flex-col items-start">
+                <div className="flex items-center gap-3 mb-2">
+                    <span className="text-[9px] font-black uppercase tracking-[0.4em] text-primary/60">Focus 3taches</span>
+                    <div className="h-[1px] w-8 bg-primary/20"></div>
+                </div>
+                <h2 className="text-3xl font-light text-slate-900 dark:text-white tracking-tight">
+                    Votre horizon <span className="font-semibold">immédiat.</span>
+                </h2>
             </div>
-            <h2 className="text-5xl md:text-6xl font-black text-slate-900 dark:text-white mb-4 tracking-tighter">
-                L'essentiel, <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">uniquement.</span>
-            </h2>
-            <p className="text-slate-500 dark:text-slate-400 text-lg font-light max-w-md mx-auto">
-                Trois slots. Trois priorités. Zéro distraction.
-            </p>
         </header>
 
-        {/* --- LE TRIPTYQUE DE FOCUS --- */}
-        <section className="grid grid-cols-1 gap-8 mb-20">
+        {/* --- LE TRIPTYQUE MINIMALISTE --- */}
+        <section className="space-y-6 mb-24">
             {slots.map((item, index) => (
-                <div key={index} className="relative group">
-                    {/* Numéro de slot en arrière-plan */}
-                    <div className="absolute -left-8 top-1/2 -translate-y-1/2 text-8xl font-black text-slate-100 dark:text-white/[0.02] pointer-events-none select-none hidden lg:block">
-                        0{index + 1}
+                <div key={index} className="relative">
+                    <div className="absolute -left-12 top-1/2 -translate-y-1/2 hidden lg:block">
+                        <span className="font-mono text-[10px] text-slate-300 dark:text-white/10 tracking-widest">0{index + 1}</span>
                     </div>
 
                     {item ? (
-                        <div className="transform transition-all duration-500 group-hover:scale-[1.01]">
-                            <ItemCard 
-                                item={item} 
-                                projectName={getProjectName(item.projectId)} 
-                                onUpdateState={handleStateUpdate}
-                                onUpdateDetails={handleDetailUpdate}
-                                onDelete={(id) => deleteItem(id)}
-                            />
-                        </div>
+                        <ItemCard 
+                            item={item} 
+                            projectName={getProjectName(item.projectId)} 
+                            onUpdateState={handleStateUpdate}
+                            onUpdateDetails={handleDetailUpdate}
+                            onDelete={(id) => deleteItem(id)}
+                        />
                     ) : (
                         <div 
-                            onClick={() => onSelectProject('PROJECTS')} // On redirige vers les projets pour choisir
-                            className="h-32 md:h-40 border-2 border-dashed border-slate-200 dark:border-white/5 rounded-2xl flex flex-col items-center justify-center gap-3 group/slot cursor-pointer hover:border-primary/40 hover:bg-primary/[0.02] transition-all duration-300"
+                            onClick={() => onSelectProject('PROJECTS')}
+                            className="group cursor-pointer py-6 border-b border-slate-100 dark:border-white/5 flex items-center justify-between hover:border-primary/20 transition-colors"
                         >
-                            <div className="w-10 h-10 rounded-full border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-300 dark:text-slate-700 group-hover/slot:border-primary/50 group-hover/slot:text-primary transition-all">
-                                <IconPlus className="w-5 h-5" />
+                            <div className="flex items-center gap-6">
+                                <span className="lg:hidden font-mono text-[10px] text-slate-300 dark:text-white/10">0{index + 1}</span>
+                                <span className="text-sm font-light text-slate-400 dark:text-slate-600 group-hover:text-primary/40 transition-colors tracking-wide italic">
+                                    Emplacement disponible pour un nouvel objectif...
+                                </span>
                             </div>
-                            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 group-hover/slot:text-primary transition-colors">
-                                Emplacement libre
-                            </span>
+                            <IconPlus className="w-4 h-4 text-slate-200 dark:text-white/5 group-hover:text-primary/40 transition-colors" />
                         </div>
                     )}
                 </div>
             ))}
         </section>
 
-        {/* --- SECTION SECONDAIRE : MISSIONS --- */}
-        <section className="pt-12 border-t border-slate-200 dark:border-white/5">
-            <div className="flex items-center justify-between mb-8">
-                <div className="flex items-center gap-2">
-                    <IconTarget className="w-4 h-4 text-slate-400" />
-                    <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
-                        Missions Actives
-                    </h3>
-                </div>
-            </div>
+        {/* --- MISSIONS (DISCRET) --- */}
+        <section className="pt-12 border-t border-slate-100 dark:border-white/5 opacity-60 hover:opacity-100 transition-opacity">
+            <h3 className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.3em] mb-8">
+                Contextes Actifs
+            </h3>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
                 {projects.slice(0, 3).map((project) => (
                     <div 
                         key={project.id}
                         onClick={() => onSelectProject(project.id)}
-                        className="p-4 rounded-xl bg-white/50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 hover:border-primary/30 transition-all cursor-pointer group"
+                        className="group cursor-pointer"
                     >
-                        <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 group-hover:text-primary transition-colors truncate mb-1">
+                        <h4 className="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-hover:text-primary transition-colors mb-2 truncate uppercase tracking-wider">
                             {project.name}
                         </h4>
-                        <div className="w-full bg-slate-100 dark:bg-white/5 h-1 rounded-full overflow-hidden">
-                             <div className="h-full bg-primary/40 w-1/3"></div>
+                        <div className="w-full bg-slate-100 dark:bg-white/5 h-[1px]">
+                             <div className="h-full bg-primary/40 w-1/4 transition-all group-hover:w-full duration-1000"></div>
                         </div>
                     </div>
                 ))}

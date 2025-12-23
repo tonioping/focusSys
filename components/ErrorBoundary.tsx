@@ -3,7 +3,6 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { IconAlertTriangle, IconUndo } from './ui/Icons.tsx';
 
 interface Props {
-  // Fix: Making children optional resolves the "Property 'children' is missing in type '{}'" error in index.tsx
   children?: ReactNode;
 }
 
@@ -16,12 +15,14 @@ interface State {
  * ErrorBoundary class to catch rendering errors in the component tree.
  */
 class ErrorBoundary extends Component<Props, State> {
-  // Fix: Using class property initialization for state. 
-  // This ensures 'state' is recognized by the compiler and avoids initialization issues in the constructor.
-  public state: State = {
-    hasError: false,
-    error: null
-  };
+  // Use constructor to ensure props and state are correctly initialized for TypeScript
+  constructor(props: Props) {
+    super(props);
+    this.state = {
+      hasError: false,
+      error: null
+    };
+  }
 
   public static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
@@ -36,7 +37,7 @@ class ErrorBoundary extends Component<Props, State> {
   };
 
   public render() {
-    // Fix: Accessing state via this.state
+    // Access state via this.state
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-[#0B1120] flex items-center justify-center p-6 font-sans">
@@ -65,7 +66,7 @@ class ErrorBoundary extends Component<Props, State> {
       );
     }
 
-    // Fix: Accessing props via this.props
+    // Access props via this.props
     return this.props.children;
   }
 }

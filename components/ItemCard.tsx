@@ -6,7 +6,7 @@ import { refineItemWithGemini } from '../services/geminiService';
 
 interface ItemCardProps {
   item: Item;
-  projectName?: string;
+  projectName?: string | null;
   onUpdateState: (id: string, newState: ItemState) => void;
   onUpdateDetails: (id: string, details: Partial<Item>) => void;
   onDelete?: (id: string) => void;
@@ -15,11 +15,9 @@ interface ItemCardProps {
 const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, onUpdateDetails, onDelete }) => {
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
-  
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(item.title);
   const [editDesc, setEditDesc] = useState(item.description || '');
-  const [editPriority, setEditPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>(item.priority);
 
   const handleEnhance = async () => {
     setIsEnhancing(true);
@@ -30,41 +28,24 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
 
   const handleSaveEdit = (e: React.FormEvent) => {
       e.preventDefault();
-      onUpdateDetails(item.id, { title: editTitle, description: editDesc, priority: editPriority });
+      onUpdateDetails(item.id, { title: editTitle, description: editDesc });
       setIsEditing(false);
   };
 
   if (isEditing) {
       return (
-        <div className="bg-white dark:bg-slate-900 border border-primary rounded-2xl p-6 shadow-2xl animate-fade-in">
+        <div className="bg-white dark:bg-slate-900 border border-primary/30 rounded-xl p-4 shadow-xl animate-fade-in">
             <form onSubmit={handleSaveEdit}>
                 <input 
                     type="text" 
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full bg-transparent border-b border-white/10 pb-2 text-lg font-bold text-slate-900 dark:text-white focus:outline-none mb-4"
+                    className="w-full bg-transparent border-b border-white/10 pb-1 text-base font-medium text-slate-900 dark:text-white focus:outline-none mb-3"
                     autoFocus
                 />
-                <textarea 
-                    value={editDesc}
-                    onChange={(e) => setEditDesc(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-white/5 rounded-xl p-3 text-sm text-slate-700 dark:text-slate-300 focus:outline-none min-h-[80px] mb-4"
-                    placeholder="Description..."
-                />
-                <div className="flex items-center justify-between">
-                    <select 
-                        value={editPriority}
-                        onChange={(e) => setEditPriority(e.target.value as any)}
-                        className="bg-slate-100 dark:bg-white/5 text-xs rounded-lg px-3 py-2 focus:outline-none"
-                    >
-                        <option value="LOW">Basse</option>
-                        <option value="MEDIUM">Moyenne</option>
-                        <option value="HIGH">Haute</option>
-                    </select>
-                    <div className="flex gap-3">
-                        <button type="button" onClick={() => setIsEditing(false)} className="text-slate-500 hover:text-white text-sm font-medium">Annuler</button>
-                        <button type="submit" className="bg-primary text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-primary/20">Sauvegarder</button>
-                    </div>
+                <div className="flex justify-end gap-3">
+                    <button type="button" onClick={() => setIsEditing(false)} className="text-[10px] text-slate-400 hover:text-white uppercase font-bold tracking-widest">Annuler</button>
+                    <button type="submit" className="text-[10px] text-primary hover:text-primary/80 uppercase font-black tracking-[0.2em]">Valider</button>
                 </div>
             </form>
         </div>
@@ -72,107 +53,79 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
   }
 
   return (
-    <div className="group relative">
-      <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-2xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
-      
-      <div className="relative bg-white dark:bg-slate-900/60 backdrop-blur-xl border border-slate-200 dark:border-white/5 rounded-2xl p-6 md:p-8 shadow-xl transition-all">
-        <div className="flex items-start justify-between gap-6">
-          <div className="flex-1">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="text-[9px] font-black uppercase tracking-[0.2em] px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                {item.type}
-              </span>
-              {projectName && (
-                  <span className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest">
-                      / {projectName}
-                  </span>
-              )}
-            </div>
-            
-            <h3 className={`text-xl md:text-2xl font-bold mb-2 transition-colors ${item.state === ItemState.DONE ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-white'}`}>
-                {item.title}
-            </h3>
-            
-            <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed font-light line-clamp-2">
-                {item.description || "Aucune description détaillée."}
-            </p>
-          </div>
-
-          <div className="flex flex-col items-center gap-4">
-              {item.state !== ItemState.DONE ? (
-                <button
-                    onClick={() => onUpdateState(item.id, ItemState.DONE)}
-                    className="w-12 h-12 rounded-full border-2 border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-300 dark:text-slate-700 hover:border-emerald-500 hover:text-emerald-500 transition-all transform hover:scale-110"
-                >
-                    <IconCircle className="w-8 h-8" />
-                </button>
-              ) : (
-                <div className="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
-                    <IconCheckCircle className="w-8 h-8" />
-                </div>
-              )}
-              
-              <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button onClick={() => setIsEditing(true)} className="p-2 text-slate-500 hover:text-white hover:bg-white/5 rounded-lg transition-colors">
-                      <IconEdit className="w-4 h-4" />
-                  </button>
-                  {onDelete && (
-                    <button onClick={() => onDelete(item.id)} className="p-2 text-slate-500 hover:text-red-500 hover:bg-red-500/5 rounded-lg transition-colors">
-                        <IconTrash className="w-4 h-4" />
+    <div className="group relative py-4 md:py-6 border-b border-slate-100 dark:border-white/5 transition-colors hover:bg-slate-50/50 dark:hover:bg-white/[0.01]">
+        <div className="flex items-center gap-6">
+            {/* Checkmark Minimaliste */}
+            <div className="shrink-0">
+                {item.state !== ItemState.DONE ? (
+                    <button
+                        onClick={() => onUpdateState(item.id, ItemState.DONE)}
+                        className="w-6 h-6 rounded-full border border-slate-200 dark:border-white/10 flex items-center justify-center text-transparent hover:text-emerald-500 hover:border-emerald-500 transition-all"
+                    >
+                        <div className="w-1.5 h-1.5 bg-current rounded-full"></div>
                     </button>
-                  )}
-              </div>
-          </div>
+                ) : (
+                    <div className="w-6 h-6 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                        <IconCheckCircle className="w-4 h-4" />
+                    </div>
+                )}
+            </div>
+
+            {/* Contenu */}
+            <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-3 mb-1">
+                    {projectName && (
+                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate max-w-[120px]">
+                            {projectName}
+                        </span>
+                    )}
+                    <span className="h-[1px] w-2 bg-slate-200 dark:bg-white/10"></span>
+                    <span className="text-[9px] text-slate-400 font-mono">
+                        {item.type}
+                    </span>
+                </div>
+                
+                <h3 className={`text-base md:text-lg font-medium transition-colors ${item.state === ItemState.DONE ? 'text-slate-400 line-through font-light' : 'text-slate-800 dark:text-slate-200'}`}>
+                    {item.title}
+                </h3>
+            </div>
+
+            {/* Actions Contextuelles */}
+            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button 
+                    onClick={handleEnhance}
+                    disabled={isEnhancing}
+                    className="p-2 text-slate-400 hover:text-primary transition-colors"
+                    title="Améliorer via IA"
+                >
+                    <IconSparkles className={`w-3.5 h-3.5 ${isEnhancing ? 'animate-spin text-primary' : ''}`} />
+                </button>
+                <button onClick={() => setIsEditing(true)} className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+                    <IconEdit className="w-3.5 h-3.5" />
+                </button>
+                {onDelete && (
+                    <button onClick={() => onDelete(item.id)} className="p-2 text-slate-400 hover:text-red-500 transition-colors">
+                        <IconTrash className="w-3.5 h-3.5" />
+                    </button>
+                )}
+            </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-slate-200 dark:border-white/5 flex items-center justify-between">
-          <div className="flex gap-4">
-               {item.state === ItemState.IN_PROGRESS && (
-                  <button 
-                      onClick={() => onUpdateState(item.id, ItemState.BACKLOG)}
-                      className="text-[10px] font-bold text-slate-500 hover:text-orange-400 uppercase tracking-widest transition-colors">
-                      Mettre en pause
-                  </button>
-              )}
-              {item.state === ItemState.DONE && (
-                  <button 
-                      onClick={() => onUpdateState(item.id, ItemState.IN_PROGRESS)}
-                      className="text-[10px] font-bold text-slate-500 hover:text-primary uppercase tracking-widest transition-colors">
-                      Reprendre
-                  </button>
-              )}
-          </div>
-          
-          <button 
-              onClick={handleEnhance}
-              disabled={isEnhancing}
-              className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-xl transition-all ${
-                  isEnhancing 
-                  ? 'bg-slate-100 dark:bg-white/5 text-slate-400' 
-                  : 'bg-primary/10 text-primary hover:bg-primary/20'
-              }`}
-          >
-              <IconSparkles className={`w-3 h-3 ${isEnhancing ? 'animate-spin' : ''}`} />
-              {isEnhancing ? 'Analyse...' : 'Optimiser IA'}
-          </button>
-        </div>
-
+        {/* Suggestion IA (Intégrée proprement) */}
         {aiSuggestion && (
-          <div className="mt-6 p-4 bg-primary/5 rounded-2xl border border-primary/10 animate-slide-up">
-              <div className="flex justify-between mb-2">
-                  <span className="text-[10px] font-bold text-primary uppercase tracking-wider">Suggestion IA</span>
-                  <button onClick={() => setAiSuggestion(null)} className="text-slate-500 hover:text-white">✕</button>
-              </div>
-              <p className="text-sm text-slate-300 italic mb-4">"{aiSuggestion}"</p>
-              <button 
-                  onClick={() => { onUpdateDetails(item.id, { description: aiSuggestion }); setAiSuggestion(null); }}
-                  className="w-full py-2 bg-primary text-white text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-primary/80 transition-all"
-              >
-                  Appliquer la modification
-              </button>
-          </div>
+            <div className="mt-3 ml-12 p-3 bg-primary/[0.03] border-l-2 border-primary/30 animate-slide-up">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 italic mb-2">"{aiSuggestion}"</p>
+                <div className="flex gap-4">
+                    <button 
+                        onClick={() => { onUpdateDetails(item.id, { title: aiSuggestion }); setAiSuggestion(null); }}
+                        className="text-[9px] font-bold text-primary uppercase tracking-widest hover:underline"
+                    >
+                        Appliquer
+                    </button>
+                    <button onClick={() => setAiSuggestion(null)} className="text-[9px] font-bold text-slate-400 uppercase tracking-widest hover:underline">Ignorer</button>
+                </div>
+            </div>
         )}
-      </div>
     </div>
   );
 };
