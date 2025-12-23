@@ -26,6 +26,9 @@
     };
   </script>
   <style>
+    /* Augmentation légère de la taille de base (+1px, soit ~6.25%) */
+    html { font-size: 17px; }
+    
     body { background-color: #0B1120; color: #e2e8f0; margin: 0; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
     #root { height: 100vh; overflow: hidden; }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -54,7 +57,7 @@
   <div id="root">
     <div style="background:#0B1120;color:white;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
       <div class="loader"></div>
-      <p style="color:#64748b;font-size:10px;letter-spacing:3px;text-transform:uppercase;margin-top:20px;font-family:monospace">Focus System Cloud...</p>
+      <p style="color:#64748b;font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-top:20px;font-family:monospace">Focus System Cloud...</p>
     </div>
   </div>
   <script type="module" src="index.tsx"></script>

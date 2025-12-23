@@ -4,7 +4,12 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.1';
 const STORAGE_KEY_PREFIX = 'focus_local_db_';
 const CONFIG_KEY = STORAGE_KEY_PREFIX + 'config';
 
-// --- MOCK IMPLEMENTATION (Fallback) ---
+// --- CONFIGURATION EN DUR (FALLBACK) ---
+// Utilisé si les variables d'environnement ne sont pas détectées
+const HARDCODED_URL = "https://qoxktlnpwywgxsaetjqx.supabase.co";
+const HARDCODED_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFveGt0bG5wd3l3Z3hzYWV0anF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY0Mjc0NTMsImV4cCI6MjA4MjAwMzQ1M30.r7VrYFA0tbjPSLfdvsPUGGq6yCRC1zxxXmnb4W4pGYA";
+
+// --- MOCK IMPLEMENTATION (Fallback ultime) ---
 const getLocalData = (table: string) => {
     try {
         const data = localStorage.getItem(STORAGE_KEY_PREFIX + table);
@@ -95,11 +100,11 @@ const mockSupabase: any = {
 let clientInstance: any = null;
 
 const getEnvConfig = () => {
-    // 1. Process Env (Standard / Create React App / Cloud Environments)
+    // 1. Priorité aux variables d'environnement standard
     let url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
     let key = process.env.SUPABASE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.REACT_APP_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    // 2. Import Meta Env (Vite native support)
+    // 2. Vérification import.meta.env (Vite)
     if (!url || !key) {
         try {
             // @ts-ignore
@@ -113,6 +118,16 @@ const getEnvConfig = () => {
             // Ignore errors if import.meta is not supported
         }
     }
+
+    // 3. FALLBACK : Utilisation des constantes en dur si rien n'est trouvé
+    if (!url && HARDCODED_URL) {
+        console.log("⚠️ Utilisation de l'URL Supabase hardcodée");
+        url = HARDCODED_URL;
+    }
+    if (!key && HARDCODED_KEY) {
+        console.log("⚠️ Utilisation de la clé Supabase hardcodée");
+        key = HARDCODED_KEY;
+    }
     
     return { url, key };
 }
@@ -121,10 +136,10 @@ const getClient = () => {
     if (clientInstance) return clientInstance;
 
     try {
-        // 1. Try Environment Variables First
+        // 1. Try Environment Variables / Hardcoded Fallback
         const { url: envUrl, key: envKey } = getEnvConfig();
         if (envUrl && envKey) {
-            console.log("✅ Supabase configuré via variables d'environnement.");
+            console.log("✅ Client Supabase initialisé.");
             clientInstance = createClient(envUrl, envKey);
             return clientInstance;
         }
@@ -144,8 +159,7 @@ const getClient = () => {
     }
 
     // 3. Fallback to Mock
-    console.warn("⚠️ Aucune configuration Supabase trouvée (Env ou LocalStorage). Utilisation du Mock.");
-    console.log("Détails Env détectés:", getEnvConfig()); // Pour le débogage
+    console.warn("⚠️ Impossible de connecter Supabase. Mode Mock activé.");
     return mockSupabase;
 };
 
@@ -155,7 +169,7 @@ export const supabase: any = new Proxy({}, {
 });
 
 export const isConfigured = () => {
-    // Check Env
+    // Check Env / Hardcoded
     const { url, key } = getEnvConfig();
     if (url && key) return true;
 
