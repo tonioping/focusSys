@@ -30,19 +30,23 @@ const getEnv = (key: string) => {
 
 const getSupabaseConfig = () => {
   // Priorité 1 : Variables d'environnement (Méthode Sécurisée Standard)
-  const envUrl = getEnv('SUPABASE_URL');
-  const envKey = getEnv('SUPABASE_ANON_KEY');
+  // On cherche explicitement les variantes pour éviter toute ambiguïté
+  const envUrl = getEnv('VITE_SUPABASE_URL') || getEnv('NEXT_PUBLIC_SUPABASE_URL') || getEnv('SUPABASE_URL');
+  const envKey = getEnv('VITE_SUPABASE_ANON_KEY') || getEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY') || getEnv('SUPABASE_ANON_KEY');
   
-  if (envUrl && envKey) {
-      return { url: envUrl, key: envKey };
+  if (envUrl && envKey && envUrl.startsWith('http')) {
+      return { url: envUrl, key: envKey, source: 'env' };
   }
 
-  // Priorité 2 : Stockage Local (Pour le mode démo/setup sans fichier .env)
-  const localUrl = typeof window !== 'undefined' ? localStorage.getItem('sb_url') : null;
-  const localKey = typeof window !== 'undefined' ? localStorage.getItem('sb_key') : null;
-  
-  if (localUrl && localKey) {
-      return { url: localUrl, key: localKey };
+  // Priorité 2 : Stockage Local (Robust Cache)
+  if (typeof window !== 'undefined') {
+      const localUrl = localStorage.getItem('sb_url');
+      const localKey = localStorage.getItem('sb_key');
+      
+      // Validation de base pour éviter de charger des configurations corrompues
+      if (localUrl && localKey && localUrl.startsWith('http') && localKey.length > 20) {
+          return { url: localUrl, key: localKey, source: 'local' };
+      }
   }
 
   return null;
@@ -56,9 +60,15 @@ const initClient = () => {
     if (config) {
         try {
             internalClient = createClient(config.url, config.key);
-            console.log("✅ Supabase connecté.");
+            console.log(`✅ Supabase connecté via [${config.source}]`);
         } catch (e) {
             console.error("Erreur init Supabase:", e);
+            // En cas d'erreur critique (ex: URL invalide stockée), on nettoie le local storage
+            if (config.source === 'local') {
+                console.warn("Configuration locale corrompue détectée, nettoyage...");
+                localStorage.removeItem('sb_url');
+                localStorage.removeItem('sb_key');
+            }
         }
     }
 };
@@ -68,12 +78,17 @@ initClient();
 export const isConfigured = () => !!internalClient || !!getSupabaseConfig();
 
 export const configureSupabase = (url: string, key: string) => {
+    // Validation stricte avant sauvegarde
+    if (!url.startsWith('http') || key.length < 20) {
+        console.error("Tentative de configuration invalide");
+        return false;
+    }
+
     localStorage.setItem('sb_url', url);
     localStorage.setItem('sb_key', key);
     
     try {
         internalClient = createClient(url, key);
-        // Force le rechargement pour prendre en compte la nouvelle config
         return true;
     } catch (e) {
         console.error("Configuration failed:", e);
@@ -95,7 +110,6 @@ const proxyHandler: ProxyHandler<any> = {
         if (!internalClient) {
              initClient(); // Dernière tentative
              if (!internalClient) {
-                 // On ne lance pas d'erreur fatale ici pour permettre à l'UI de rediriger vers SetupView
                  return undefined;
              }
         }

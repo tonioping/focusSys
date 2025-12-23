@@ -1,7 +1,5 @@
 {
   "name": "Focus - Project System",
   "description": "A developer-mindset project management system for makers. Focuses on constraints and object evolution.",
-  "requestFramePermissions": [
-    "geolocation"
-  ]
+  "requestFramePermissions": []
 }
