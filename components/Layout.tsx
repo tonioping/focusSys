@@ -25,7 +25,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-transparent">
+    <div className="h-screen flex flex-col md:flex-row bg-transparent">
       
       {/* --- MOBILE TOP BAR --- */}
       <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 z-50">
@@ -44,7 +44,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       </header>
 
       {/* --- DESKTOP SIDEBAR --- */}
-      <aside className="hidden md:flex w-20 lg:w-64 border-r border-white/5 bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-screen">
+      <aside className="hidden md:flex w-20 lg:w-64 border-r border-white/5 bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full">
         <div 
             onClick={() => onNavigate('TODAY')}
             className="mb-10 px-2 flex items-center justify-center lg:justify-start space-x-3 mt-2 cursor-pointer group"

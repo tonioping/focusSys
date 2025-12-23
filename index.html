@@ -33,11 +33,14 @@
     #root { height: 100vh; overflow: hidden; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .loader { width: 32px; height: 32px; border: 2px solid rgba(139,92,246,0.1); border-top-color: #8b5cf6; border-radius: 50%; animation: spin 0.8s linear infinite; }
-    ::-webkit-scrollbar { width: 4px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); border-radius: 10px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.1); }
-    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    
+    /* Scrollbar améliorée pour meilleure visibilité */
+    ::-webkit-scrollbar { width: 8px; } /* Largeur augmentée de 4px à 8px */
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.02); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; border: 2px solid #0B1120; } /* Contraste augmenté */
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.25); }
+    
+    .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
   </style>
   <script type="importmap">
 {
