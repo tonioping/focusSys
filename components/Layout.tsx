@@ -1,10 +1,10 @@
 
 import React, { ReactNode, useState, useEffect } from 'react';
-import { IconLayout, IconTarget, IconLightbulb, IconMap, IconSettings, IconSun, IconMoon } from './ui/Icons.tsx';
+import { IconLayout, IconTarget, IconLightbulb, IconMap, IconSettings, IconSun, IconMoon, IconListCheck } from './ui/Icons.tsx';
 import { supabase } from '../services/supabaseClient.ts';
 import { useData } from '../context/DataContext.tsx';
 
-type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP' | 'SETTINGS';
+type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS';
 
 interface LayoutProps {
   children: ReactNode;
@@ -100,6 +100,12 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             label="Projets"
           />
           <NavButton 
+            active={currentView === 'PERSONAL_TASKS'} 
+            onClick={() => onNavigate('PERSONAL_TASKS')}
+            icon={<IconListCheck className="w-5 h-5" />}
+            label="Tâches Perso"
+          />
+          <NavButton 
             active={currentView === 'INBOX'} 
             onClick={() => onNavigate('INBOX')}
             icon={<IconLightbulb className="w-5 h-5" />}
@@ -179,6 +185,12 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             onClick={() => onNavigate('PROJECTS')}
             icon={<IconLayout className="w-6 h-6" />}
             label="Projets"
+          />
+          <MobileNavButton 
+            active={currentView === 'PERSONAL_TASKS'}
+            onClick={() => onNavigate('PERSONAL_TASKS')}
+            icon={<IconListCheck className="w-6 h-6" />}
+            label="Perso"
           />
           <MobileNavButton 
             active={currentView === 'INBOX'}

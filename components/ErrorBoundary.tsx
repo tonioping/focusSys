@@ -13,11 +13,11 @@ interface State {
 
 /**
  * ErrorBoundary class to catch rendering errors in the component tree.
+ * Inheriting from React.Component provides the necessary typed context for 'state' and 'props'.
  */
-// Fix: Explicitly using React.Component ensures the class correctly inherits props and state properties from the React library.
 class ErrorBoundary extends React.Component<Props, State> {
-  // Use constructor initialization to properly set up state and ensure inheritance is correctly handled by TypeScript.
   constructor(props: Props) {
+    // Passing props to super is essential for initializing this.props in class components.
     super(props);
     this.state = {
       hasError: false,
@@ -38,7 +38,7 @@ class ErrorBoundary extends React.Component<Props, State> {
   };
 
   public render() {
-    // Accessing state via this.state which is now correctly identified through extending React.Component.
+    // Correctly accessing state inherited from React.Component
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-[#0B1120] flex items-center justify-center p-6 font-sans">
@@ -67,7 +67,7 @@ class ErrorBoundary extends React.Component<Props, State> {
       );
     }
 
-    // Fix: Accessing props via this.props which is now correctly recognized by extending React.Component<Props, State>.
+    // Accessing props inherited from React.Component
     return this.props.children;
   }
 }

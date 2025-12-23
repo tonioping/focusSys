@@ -1,8 +1,8 @@
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconPlus, IconTarget, IconLayout } from '../components/ui/Icons';
+import { IconPlus, IconTarget, IconLayout, IconSparkles, IconCheckCircle } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface TodayViewProps {
@@ -25,12 +25,31 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
       return projects.find(p => p.id === id)?.name || null;
   }
 
+  // Calcul du Focus Score (Tâches terminées AUJOURD'HUI)
+  const focusStats = useMemo(() => {
+    const today = new Date().toDateString();
+    const completedToday = items.filter(item => {
+        if (item.state !== ItemState.DONE) return false;
+        if (!item.updatedAt) return false;
+        return new Date(item.updatedAt).toDateString() === today;
+    }).length;
+
+    const target = 3;
+    const progress = Math.min((completedToday / target) * 100, 100);
+    
+    return {
+        completedToday,
+        target,
+        progress,
+        isGoalReached: completedToday >= target
+    };
+  }, [items]);
+
   // On récupère les 3 premières tâches en cours
   const inProgressItems = items
     .filter(i => i.state === ItemState.IN_PROGRESS && i.type !== ItemType.MINDMAP_NODE)
     .slice(0, MAX_IN_PROGRESS);
 
-  // On crée un tableau fixe de 3 slots pour le design
   const slots = Array(MAX_IN_PROGRESS).fill(null).map((_, index) => inProgressItems[index] || null);
 
   if (loading && items.length === 0) return (
@@ -42,12 +61,53 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
 
   return (
     <div className="max-w-4xl mx-auto animate-fade-in pb-20 px-4 md:px-0">
-        <header className="mb-16 pt-8">
+        <header className="mb-12 pt-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="flex flex-col items-start gap-1">
                 <span className="text-[10px] font-black uppercase tracking-[0.4em] text-primary/60">Tableau de bord</span>
                 <h2 className="text-3xl font-light text-slate-900 dark:text-white tracking-tight">
                     Focus <span className="font-semibold italic">Quotidien.</span>
                 </h2>
+            </div>
+
+            {/* FOCUS SCORE WIDGET */}
+            <div className={`relative overflow-hidden min-w-[280px] bg-white dark:bg-slate-900/60 border rounded-2xl p-4 transition-all duration-500 ${
+                focusStats.isGoalReached 
+                ? 'border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.1)]' 
+                : 'border-slate-200 dark:border-white/5'
+            }`}>
+                <div className="flex justify-between items-center mb-3">
+                    <div className="flex items-center gap-2">
+                        {focusStats.isGoalReached ? (
+                            <IconSparkles className="w-4 h-4 text-emerald-500 animate-pulse" />
+                        ) : (
+                            <IconTarget className="w-4 h-4 text-primary" />
+                        )}
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">Score de Focus</span>
+                    </div>
+                    <span className={`text-xs font-mono font-bold ${focusStats.isGoalReached ? 'text-emerald-500' : 'text-primary'}`}>
+                        {focusStats.completedToday} / {focusStats.target}
+                    </span>
+                </div>
+
+                {/* Progress Bar with Segments */}
+                <div className="h-2 w-full bg-slate-100 dark:bg-white/5 rounded-full flex gap-1 overflow-hidden p-0.5">
+                    {[0, 1, 2].map((i) => (
+                        <div 
+                            key={i}
+                            className={`flex-1 rounded-full transition-all duration-700 delay-${i * 100} ${
+                                focusStats.completedToday > i 
+                                ? (focusStats.isGoalReached ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-primary') 
+                                : 'bg-slate-200 dark:bg-white/10'
+                            }`}
+                        />
+                    ))}
+                </div>
+
+                <p className="mt-3 text-[10px] text-slate-400 italic text-center">
+                    {focusStats.isGoalReached 
+                        ? "Objectif atteint ! Performance optimale." 
+                        : `Encore ${Math.max(0, focusStats.target - focusStats.completedToday)} tâche(s) pour valider votre journée.`}
+                </p>
             </div>
         </header>
 
