@@ -6,20 +6,36 @@ import InboxView from './pages/InboxView.tsx';
 import ProjectDetailView from './pages/ProjectDetailView.tsx';
 import MindMapView from './pages/MindMapView.tsx';
 import SetupView from './components/SetupView.tsx';
-import { isConfigured } from './services/supabaseClient.ts';
+import AuthView from './components/AuthView.tsx';
+import { isConfigured, supabase } from './services/supabaseClient.ts';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP';
 
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [isSetup, setIsSetup] = useState<boolean | null>(null); // Null = loading
+  const [isSetup, setIsSetup] = useState<boolean | null>(null);
+  const [session, setSession] = useState<any>(null);
 
-  // Vérification initiale
+  // Vérification initiale et écouteur de session
   useEffect(() => {
-      // On vérifie la configuration. Si elle existe (env, hardcoded, ou storage), on passe direct.
-      const configured = isConfigured();
-      setIsSetup(configured);
+    // 1. Vérifier si l'URL Supabase est configurée
+    const configured = isConfigured();
+    setIsSetup(configured);
+
+    if (configured) {
+        // 2. Récupérer la session actuelle
+        supabase.auth.getSession().then(({ data: { session } }) => {
+          setSession(session);
+        });
+
+        // 3. Écouter les changements (login/logout)
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+          setSession(session);
+        });
+
+        return () => subscription.unsubscribe();
+    }
   }, []);
 
   const handleNavigate = useCallback((view: View) => {
@@ -32,14 +48,19 @@ const App: React.FC = () => {
     setCurrentView('PROJECT_DETAIL');
   }, []);
 
-  // État de chargement initial (évite le flash de l'écran Setup)
+  // Chargement initial
   if (isSetup === null) {
       return null; 
   }
 
-  // Si pas configuré, afficher l'écran de configuration
+  // Étape 1 : Configurer Supabase si besoin
   if (isSetup === false) {
-      return <SetupView onConfigured={() => setIsSetup(true)} />;
+      return <SetupView onConfigured={() => window.location.reload()} />;
+  }
+
+  // Étape 2 : Authentification
+  if (!session) {
+      return <AuthView />;
   }
 
   return (

@@ -1,5 +1,6 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useState, useEffect } from 'react';
 import { IconLayout, IconTarget, IconLightbulb, IconMap } from './ui/Icons.tsx';
+import { supabase, resetConfig } from '../services/supabaseClient.ts';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP';
 
@@ -10,27 +11,35 @@ interface LayoutProps {
 }
 
 const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) => {
-  const clearLocalData = () => {
-    if (confirm("Voulez-vous vraiment effacer TOUTES vos données locales ? Cette action est irréversible.")) {
-      localStorage.clear();
-      window.location.reload();
-    }
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+        setUserEmail(user?.email || null);
+    });
+  }, []);
+
+  const handleSignOut = async () => {
+      await supabase.auth.signOut();
   };
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-transparent">
       
       {/* --- MOBILE TOP BAR --- */}
-      <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-center z-50">
+      <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 z-50">
          <div 
             onClick={() => onNavigate('TODAY')}
             className="flex items-center space-x-2 cursor-pointer"
          >
-            <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg shadow-[0_0_15px_rgba(139,92,246,0.3)] flex items-center justify-center text-white font-bold text-xs">
+            <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center text-white font-bold text-xs">
               FS
             </div>
             <span className="font-bold text-lg tracking-tight text-white">FocusSys</span>
          </div>
+         <button onClick={handleSignOut} className="text-slate-500 p-2">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+         </button>
       </header>
 
       {/* --- DESKTOP SIDEBAR --- */}
@@ -73,13 +82,25 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         </nav>
         
         <div className="hidden lg:block mt-auto pt-6 border-t border-white/5 space-y-4">
+            {userEmail && (
+                <div className="px-2 mb-2">
+                    <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1">Session active</p>
+                    <p className="text-xs text-slate-300 truncate font-mono">{userEmail}</p>
+                </div>
+            )}
+            <button 
+                onClick={handleSignOut}
+                className="w-full flex items-center space-x-3 p-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                <span className="text-sm font-medium">Déconnexion</span>
+            </button>
              <button 
-                onClick={clearLocalData}
-                className="w-full text-[9px] text-slate-700 hover:text-red-400 transition-colors uppercase tracking-tighter text-left pl-2"
+                onClick={resetConfig}
+                className="w-full text-[9px] text-slate-700 hover:text-red-400 transition-colors uppercase tracking-tighter text-left pl-3"
              >
-                 Réinitialiser Données Locales
+                 Réinitialiser Instance Cloud
              </button>
-            <p className="text-[10px] text-slate-600 text-center lg:text-left pl-2">v2.0 • Local MVP</p>
         </div>
       </aside>
 
