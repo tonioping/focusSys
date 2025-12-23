@@ -100,12 +100,6 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             label="Projets"
           />
           <NavButton 
-            active={currentView === 'PERSONAL_TASKS'} 
-            onClick={() => onNavigate('PERSONAL_TASKS')}
-            icon={<IconListCheck className="w-5 h-5" />}
-            label="Tâches Perso"
-          />
-          <NavButton 
             active={currentView === 'INBOX'} 
             onClick={() => onNavigate('INBOX')}
             icon={<IconLightbulb className="w-5 h-5" />}
@@ -116,6 +110,12 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             onClick={() => onNavigate('MINDMAP')}
             icon={<IconMap className="w-5 h-5" />}
             label="Mind Map"
+          />
+          <NavButton 
+            active={currentView === 'PERSONAL_TASKS'} 
+            onClick={() => onNavigate('PERSONAL_TASKS')}
+            icon={<IconListCheck className="w-5 h-5" />}
+            label="Tâches Perso"
           />
         </nav>
         
@@ -187,12 +187,6 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             label="Projets"
           />
           <MobileNavButton 
-            active={currentView === 'PERSONAL_TASKS'}
-            onClick={() => onNavigate('PERSONAL_TASKS')}
-            icon={<IconListCheck className="w-6 h-6" />}
-            label="Perso"
-          />
-          <MobileNavButton 
             active={currentView === 'INBOX'}
             onClick={() => onNavigate('INBOX')}
             icon={<IconLightbulb className="w-6 h-6" />}
@@ -203,6 +197,12 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             onClick={() => onNavigate('MINDMAP')}
             icon={<IconMap className="w-6 h-6" />}
             label="Map"
+          />
+          <MobileNavButton 
+            active={currentView === 'PERSONAL_TASKS'}
+            onClick={() => onNavigate('PERSONAL_TASKS')}
+            icon={<IconListCheck className="w-6 h-6" />}
+            label="Perso"
           />
       </nav>
 

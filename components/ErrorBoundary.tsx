@@ -1,5 +1,5 @@
 
-import React, { ErrorInfo, ReactNode } from 'react';
+import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { IconAlertTriangle, IconUndo } from './ui/Icons.tsx';
 
 interface Props {
@@ -13,16 +13,18 @@ interface State {
 
 /**
  * ErrorBoundary class to catch rendering errors in the component tree.
- * Inheriting from React.Component provides the necessary typed context for 'state' and 'props'.
+ * Inheriting from Component provides the necessary typed context for 'state' and 'props'.
  */
-class ErrorBoundary extends React.Component<Props, State> {
+class ErrorBoundary extends Component<Props, State> {
+  // Explicitly declare state to resolve TypeScript errors where 'state' is not found on the type.
+  public state: State = {
+    hasError: false,
+    error: null
+  };
+
   constructor(props: Props) {
     // Passing props to super is essential for initializing this.props in class components.
     super(props);
-    this.state = {
-      hasError: false,
-      error: null
-    };
   }
 
   public static getDerivedStateFromError(error: Error): State {
@@ -38,7 +40,7 @@ class ErrorBoundary extends React.Component<Props, State> {
   };
 
   public render() {
-    // Correctly accessing state inherited from React.Component
+    // Accessing state inherited from Component. Explicit declaration above ensures this works in all environments.
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-[#0B1120] flex items-center justify-center p-6 font-sans">
@@ -67,7 +69,7 @@ class ErrorBoundary extends React.Component<Props, State> {
       );
     }
 
-    // Accessing props inherited from React.Component
+    // Accessing props inherited from Component.
     return this.props.children;
   }
 }
