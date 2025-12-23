@@ -35,29 +35,34 @@ const MindMapView: React.FC = () => {
   
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Compute Item Counts for Gallery
+  // Compute Item Counts for Gallery (on compte uniquement les MINDMAP_NODE pour la clarté)
   const itemCounts = useMemo(() => {
       const counts: Record<string, number> = { 'INBOX': 0 };
       allItems.forEach(i => {
-          if (i.projectId) {
-              counts[i.projectId] = (counts[i.projectId] || 0) + 1;
-          } else {
-              counts['INBOX'] = (counts['INBOX'] || 0) + 1;
+          if (i.type === ItemType.MINDMAP_NODE) {
+              if (i.projectId) {
+                  counts[i.projectId] = (counts[i.projectId] || 0) + 1;
+              } else {
+                  counts['INBOX'] = (counts['INBOX'] || 0) + 1;
+              }
           }
       });
       return counts;
   }, [allItems]);
 
-  // Filter Items for Current Map
+  // Filter Items for Current Map : SEULEMENT les MINDMAP_NODE
   const mapItems = useMemo(() => {
       if (!activeMap) return [];
-      let filtered = activeMap.type === 'INBOX' 
+      
+      // Filtrage strict : on ne veut pas de TASK ou IDEA créées ailleurs
+      let filtered = (activeMap.type === 'INBOX' 
           ? allItems.filter(i => !i.projectId)
-          : allItems.filter(i => i.projectId === activeMap.id);
+          : allItems.filter(i => i.projectId === activeMap.id)
+      ).filter(i => i.type === ItemType.MINDMAP_NODE);
       
       return filtered.map((item, idx) => {
           if (item.position) return item;
-          // Auto-layout fallback
+          // Auto-layout fallback si pas de position (normalement géré à la création)
           const angle = idx * 0.5;
           const radius = 100 + (idx * 50);
           return {
@@ -97,7 +102,7 @@ const MindMapView: React.FC = () => {
       if (!activeMap) return;
       
       await addItem({
-          title: 'Nouvelle idée',
+          title: 'Nouvelle note',
           description: '',
           type: ItemType.MINDMAP_NODE,
           state: ItemState.BACKLOG,
@@ -109,7 +114,10 @@ const MindMapView: React.FC = () => {
   };
 
   const handleConvertToTask = async (id: string) => {
+      // Si on convertit en TASK, il disparaîtra de la map (car filtré) 
+      // et apparaîtra dans le dashboard ou la vue projet.
       updateItem(id, { type: ItemType.TASK });
+      setSelectedId(null);
   };
 
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
@@ -161,14 +169,8 @@ const MindMapView: React.FC = () => {
       setMousePos({ x: absoluteX, y: absoluteY });
 
       if (draggingId) {
-        // Optimistic update handled by local state or fast context update
-        // For dragging, we ideally want local state for 60fps, but for MVP context update:
         const x = absoluteX - dragOffset.x;
         const y = absoluteY - dragOffset.y;
-        
-        // Note: For perfect smooth drag, we'd usually use a local ref or state, 
-        // then commit to context onUp. Here we are committing to context which might be slightly laggy
-        // if context is slow, but since it's local memory, it should be fine.
         updateItem(draggingId, { position: { x, y } });
       }
   };
@@ -202,23 +204,6 @@ const MindMapView: React.FC = () => {
       return `M ${start.x} ${start.y} C ${start.x} ${start.y + controlOffset}, ${end.x} ${end.y - controlOffset}, ${end.x} ${end.y}`;
   };
 
-  // --- STYLES UTILS ---
-  const getNodeStyle = (type: ItemType) => {
-      if (type === ItemType.MINDMAP_NODE) return 'bg-slate-800 border-slate-600 text-slate-400';
-      if (type === ItemType.IDEA) return 'bg-fuchsia-500/10 border-fuchsia-500/30 text-fuchsia-300';
-      return 'bg-slate-900 border-blue-500/30 text-blue-300'; // TASK etc.
-  };
-
-  const getNodeBadge = (type: ItemType) => {
-      if (type === ItemType.MINDMAP_NODE) return 'bg-slate-700 text-slate-400';
-      if (type === ItemType.IDEA) return 'bg-fuchsia-500/20 text-fuchsia-300';
-      return 'bg-blue-500/20 text-blue-300';
-  };
-
-
-  // ==========================================
-  // RENDER: GALLERY MODE (Select a Map)
-  // ==========================================
   if (!activeMap) {
       return (
           <div className="h-full w-full p-8 animate-fade-in overflow-y-auto">
@@ -227,12 +212,10 @@ const MindMapView: React.FC = () => {
                       <IconMap className="w-8 h-8 text-white" />
                   </div>
                   <h2 className="text-3xl font-bold text-white mb-2">Galerie Mind Map</h2>
-                  <p className="text-slate-400">Sélectionnez un espace pour visualiser vos idées.</p>
+                  <p className="text-slate-400">Espaces de schématisation et d'exploration visuelle.</p>
               </header>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
-                  
-                  {/* INBOX MAP CARD */}
                   <div 
                       onClick={() => setActiveMap({ id: 'INBOX', name: 'Zone de Réflexion (Inbox)', type: 'INBOX' })}
                       className="group relative bg-slate-900/50 border border-white/10 rounded-2xl p-6 cursor-pointer hover:border-fuchsia-500/50 hover:bg-slate-800/50 transition-all duration-300 hover:-translate-y-1"
@@ -241,13 +224,12 @@ const MindMapView: React.FC = () => {
                           <IconLightbulb className="w-6 h-6 text-fuchsia-400" />
                       </div>
                       <h3 className="text-xl font-bold text-white mb-2">Inbox & Idées</h3>
-                      <p className="text-sm text-slate-400 mb-6">Votre espace global pour les idées non classées.</p>
+                      <p className="text-sm text-slate-400 mb-6">Explorez visuellement vos pensées libres.</p>
                       <div className="flex items-center gap-2 text-xs font-mono text-fuchsia-300 bg-fuchsia-900/20 px-3 py-1.5 rounded-lg w-fit">
-                          <span>{itemCounts['INBOX'] || 0} éléments</span>
+                          <span>{itemCounts['INBOX'] || 0} nœuds graphiques</span>
                       </div>
                   </div>
 
-                  {/* PROJECT MAP CARDS */}
                   {projects.map(project => (
                        <div 
                           key={project.id}
@@ -260,7 +242,7 @@ const MindMapView: React.FC = () => {
                           <h3 className="text-xl font-bold text-white mb-2 truncate pr-6">{project.name}</h3>
                           <p className="text-sm text-slate-400 mb-6 line-clamp-2 h-10">{project.objective}</p>
                           <div className="flex items-center gap-2 text-xs font-mono text-primary bg-primary/10 px-3 py-1.5 rounded-lg w-fit">
-                              <span>{itemCounts[project.id] || 0} éléments</span>
+                              <span>{itemCounts[project.id] || 0} nœuds graphiques</span>
                           </div>
                       </div>
                   ))}
@@ -269,161 +251,94 @@ const MindMapView: React.FC = () => {
       );
   }
 
-  // ==========================================
-  // RENDER: CANVAS MODE (Edit a Map)
-  // ==========================================
   return (
     <div className="h-full w-full bg-background relative flex flex-col overflow-hidden pt-16 md:pt-0 animate-fade-in">
-        
-        {/* TOP BAR */}
         <div className="absolute top-20 md:top-6 left-6 z-[100] flex items-center gap-4 pointer-events-none">
-            {/* BACK BUTTON */}
             <button 
                 onClick={() => setActiveMap(null)}
                 className="bg-slate-900/90 hover:bg-slate-800 backdrop-blur-md border border-white/10 rounded-xl p-2 px-3 shadow-lg flex items-center gap-2 pointer-events-auto text-slate-300 hover:text-white transition-all"
             >
                 <span className="text-lg">←</span>
-                <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Galerie</span>
+                <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Galerie Maps</span>
             </button>
+            <div className="bg-slate-900/50 backdrop-blur-md border border-white/5 rounded-xl px-4 py-2 pointer-events-auto">
+                <p className="text-[10px] font-black uppercase tracking-widest text-primary/60 mb-0.5">Espace Actif</p>
+                <h4 className="text-xs font-bold text-white truncate max-w-[200px]">{activeMap.name}</h4>
+            </div>
         </div>
 
-        {/* CONTROLS (ZOOM) */}
         <div className="absolute bottom-24 md:bottom-6 right-6 z-[100] flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-                <button 
-                    onClick={handleZoomIn}
-                    className="bg-slate-800 hover:bg-slate-700 text-white p-3 md:p-2 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
-                >
+                <button onClick={handleZoomIn} className="bg-slate-800 hover:bg-slate-700 text-white p-3 md:p-2 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95">
                     <IconPlus className="w-6 h-6 md:w-5 md:h-5" />
                 </button>
-                <button 
-                    onClick={handleZoomOut}
-                    className="bg-slate-800 hover:bg-slate-700 text-white p-3 md:p-2 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
-                >
+                <button onClick={handleZoomOut} className="bg-slate-800 hover:bg-slate-700 text-white p-3 md:p-2 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95">
                     <IconMinus className="w-6 h-6 md:w-5 md:h-5" />
                 </button>
                 <div className="h-2"></div>
-                <button 
-                    onClick={handleRecenter}
-                    className="bg-primary hover:bg-primary/90 text-white p-3 md:p-3 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
-                    title="Recentrer"
-                >
+                <button onClick={handleRecenter} className="bg-primary hover:bg-primary/90 text-white p-3 md:p-3 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95" title="Recentrer">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
             </div>
         </div>
 
-        {/* MAIN CANVAS */}
-        <div 
-            ref={containerRef}
-            className="flex-1 overflow-auto custom-scrollbar relative cursor-grab active:cursor-grabbing touch-pan-x touch-pan-y"
-            onPointerMove={handleNodeMove}
-            onPointerUp={handleNodeUp}
-        >
+        <div ref={containerRef} className="flex-1 overflow-auto custom-scrollbar relative cursor-grab active:cursor-grabbing touch-pan-x touch-pan-y" onPointerMove={handleNodeMove} onPointerUp={handleNodeUp}>
             <div 
                 className="relative origin-top-left transition-transform duration-75 ease-out"
-                style={{ 
-                    width: `${CANVAS_SIZE}px`, 
-                    height: `${CANVAS_SIZE}px`,
-                    transform: `scale(${zoom})`
-                }}
+                style={{ width: `${CANVAS_SIZE}px`, height: `${CANVAS_SIZE}px`, transform: `scale(${zoom})` }}
                 onPointerDown={handleCanvasClick}
                 onDoubleClick={handleCanvasDoubleClick}
             >
-                {/* GRID BACKGROUND */}
-                <div className="absolute inset-0 pointer-events-none opacity-20" 
-                     style={{ 
-                         backgroundImage: 'radial-gradient(circle, #475569 1px, transparent 1px)', 
-                         backgroundSize: '40px 40px' 
-                     }} 
-                />
+                <div className="absolute inset-0 pointer-events-none opacity-20" style={{ backgroundImage: 'radial-gradient(circle, #475569 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
 
-                {/* SVG LAYER FOR LINKS */}
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible">
                     <defs>
                         <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
                             <polygon points="0 0, 10 3.5, 0 7" fill="#475569" />
                         </marker>
                     </defs>
-                    
                     {mapLinks.map(link => {
                         const start = getNodeCenter(link.sourceId);
                         const end = getNodeCenter(link.targetId);
                         const isSelected = selectedId === link.id;
                         if (start.x === 0 || end.x === 0) return null;
-
                         return (
                             <g key={link.id} onClick={(e) => { e.stopPropagation(); setSelectedId(link.id); }} className="pointer-events-auto cursor-pointer group">
                                 <path d={getPath(start, end)} stroke="transparent" strokeWidth="15" fill="none" />
-                                <path 
-                                    d={getPath(start, end)}
-                                    stroke={isSelected ? "#8b5cf6" : "#475569"} 
-                                    strokeWidth={isSelected ? "3" : "2"} 
-                                    fill="none"
-                                    strokeDasharray={isSelected ? "none" : "5 5"}
-                                    markerEnd="url(#arrowhead)"
-                                    className="transition-colors duration-300"
-                                />
+                                <path d={getPath(start, end)} stroke={isSelected ? "#8b5cf6" : "#475569"} strokeWidth={isSelected ? "3" : "2"} fill="none" strokeDasharray={isSelected ? "none" : "5 5"} markerEnd="url(#arrowhead)" className="transition-colors duration-300" />
                             </g>
                         );
                     })}
-
                     {linkingSourceId && (
-                        <path 
-                            d={getPath(getNodeCenter(linkingSourceId), mousePos)}
-                            stroke="#8b5cf6" strokeWidth="2" strokeDasharray="4 4" fill="none" className="animate-pulse"
-                        />
+                        <path d={getPath(getNodeCenter(linkingSourceId), mousePos)} stroke="#8b5cf6" strokeWidth="2" strokeDasharray="4 4" fill="none" className="animate-pulse" />
                     )}
                 </svg>
 
-                {/* NODES LAYER */}
                 {mapItems.map(item => item.position && (
                     <div
                         key={item.id}
                         onPointerDown={(e) => handleNodeDown(e, item.id)}
-                        className={`absolute flex flex-col backdrop-blur-xl border rounded-2xl shadow-2xl transition-all duration-200 group ${getNodeStyle(item.type)} ${
+                        className={`absolute flex flex-col backdrop-blur-xl border rounded-2xl shadow-2xl transition-all duration-200 group bg-slate-800 border-slate-600 text-slate-400 ${
                             selectedId === item.id ? 'border-primary ring-2 ring-primary/30 z-50' : 'hover:border-white/30 z-20'
                         }`}
-                        style={{ 
-                            width: `${NODE_WIDTH}px`,
-                            transform: `translate3d(${item.position.x}px, ${item.position.y}px, 0)`,
-                            cursor: 'grab',
-                            touchAction: 'none'
-                        }}
+                        style={{ width: `${NODE_WIDTH}px`, transform: `translate3d(${item.position.x}px, ${item.position.y}px, 0)`, cursor: 'grab', touchAction: 'none' }}
                     >
                         <div className="flex items-center justify-between p-3 border-b border-white/5">
                             <div className="flex items-center gap-2">
-                                <div className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${getNodeBadge(item.type)}`}>
-                                    {item.type === ItemType.MINDMAP_NODE ? 'NOTE' : item.type}
-                                </div>
-                                {/* Convert Button - Only for MindMap Nodes */}
-                                {item.type === ItemType.MINDMAP_NODE && (
-                                    <button
-                                        onPointerDown={(e) => { e.stopPropagation(); handleConvertToTask(item.id); }}
-                                        className="text-slate-500 hover:text-emerald-400 transition-colors p-1"
-                                        title="Transformer en Tâche"
-                                    >
-                                        <IconTarget className="w-3.5 h-3.5" />
-                                    </button>
-                                )}
+                                <div className="text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md bg-slate-700 text-slate-400">NOTE</div>
+                                <button onPointerDown={(e) => { e.stopPropagation(); handleConvertToTask(item.id); }} className="text-slate-500 hover:text-emerald-400 transition-colors p-1" title="Promouvoir en Tâche">
+                                    <IconTarget className="w-3.5 h-3.5" />
+                                </button>
+                                <button onPointerDown={(e) => { e.stopPropagation(); deleteItem(item.id); }} className="text-slate-500 hover:text-red-500 transition-colors p-1" title="Supprimer">
+                                    <IconUndo className="w-3.5 h-3.5 rotate-45" />
+                                </button>
                             </div>
-                            <button
-                                onPointerDown={(e) => startLinking(e, item.id)}
-                                className={`p-1.5 rounded-lg hover:bg-white/10 transition-colors ${linkingSourceId === item.id ? 'text-primary bg-primary/10' : 'text-slate-500 hover:text-white'}`}
-                                title="Créer un lien"
-                            >
+                            <button onPointerDown={(e) => startLinking(e, item.id)} className={`p-1.5 rounded-lg hover:bg-white/10 transition-colors ${linkingSourceId === item.id ? 'text-primary bg-primary/10' : 'text-slate-500 hover:text-white'}`} title="Créer un lien">
                                 <IconLink className="w-3.5 h-3.5" />
                             </button>
                         </div>
                         <div className="p-3">
-                            <textarea 
-                                rows={2}
-                                className={`w-full bg-transparent border-none text-sm font-bold focus:outline-none resize-none placeholder-slate-600 ${item.type === ItemType.MINDMAP_NODE ? 'text-slate-300' : 'text-slate-200'}`}
-                                value={item.title}
-                                placeholder="Titre..."
-                                onChange={(e) => updateItem(item.id, { title: e.target.value })}
-                                onPointerDown={(e) => e.stopPropagation()}
-                            />
+                            <textarea rows={2} className="w-full bg-transparent border-none text-sm font-bold focus:outline-none resize-none placeholder-slate-600 text-slate-300" value={item.title} placeholder="Titre..." onChange={(e) => updateItem(item.id, { title: e.target.value })} onPointerDown={(e) => e.stopPropagation()} />
                         </div>
                     </div>
                 ))}
