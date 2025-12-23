@@ -2,15 +2,25 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { Item, ItemType } from "../types.ts";
 
-// Initialize AI with environment variable explicitly as per strict guidelines
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
-// Models
+// Models constants
 const GEMINI_FLASH = "gemini-3-flash-preview";
 const GEMINI_PRO = "gemini-3-pro-preview";
 
+/**
+ * Initialise le client GenAI de manière sécurisée.
+ * Ne doit pas être appelé au niveau global pour éviter de bloquer le chargement de l'app.
+ */
+const getAiClient = () => {
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) {
+    throw new Error("API_KEY_MISSING");
+  }
+  return new GoogleGenAI({ apiKey });
+};
+
 export const refineItemWithGemini = async (item: Item): Promise<string> => {
   try {
+    const ai = getAiClient();
     let prompt = item.type === ItemType.IDEA 
       ? `Affiner l'idée courte suivante pour en faire un concept clair et actionnable en 2 phrases max: "${item.title}". Contexte additionnel: "${item.description || 'Aucun'}".`
       : `Optimise ce titre de tâche pour qu'il soit plus orienté action et précis (max 10 mots): "${item.title}".`;
@@ -23,6 +33,7 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
     return response.text || "Pas de suggestion.";
   } catch (error: any) {
     console.error("Gemini Refine Error:", error);
+    if (error.message === "API_KEY_MISSING") return "IA non configurée (Clé manquante).";
     return "IA indisponible (Vérifiez la clé API).";
   }
 };
@@ -34,6 +45,7 @@ export interface ResearchResult {
 
 export const researchIdeaWithSearch = async (query: string): Promise<ResearchResult> => {
   try {
+    const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_PRO,
       contents: `Fais une recherche rapide sur : "${query}". Donne-moi 3 points clés essentiels et concrets.`,
@@ -48,12 +60,14 @@ export const researchIdeaWithSearch = async (query: string): Promise<ResearchRes
     return { text: response.text || "Pas de résultats.", sources };
   } catch (error: any) {
     console.error("Gemini Research Error:", error);
-    return { text: "Erreur de recherche (Clé API invalide ou Quota dépassé).", sources: [] };
+    const msg = error.message === "API_KEY_MISSING" ? "Clé API non configurée." : "Erreur de recherche (Quota ou Clé invalide).";
+    return { text: msg, sources: [] };
   }
 };
 
 export const generateProjectTasks = async (projectName: string, objective: string): Promise<string[]> => {
   try {
+    const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_FLASH,
       contents: `Agis comme un Product Manager senior. Génère 5 tâches techniques concrètes pour démarrer le projet : "${projectName}". Objectif : "${objective}". Réponds uniquement avec un tableau JSON de chaînes de caractères.`,

@@ -1,5 +1,5 @@
 
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import React, { ErrorInfo, ReactNode } from 'react';
 import { IconAlertTriangle, IconUndo } from './ui/Icons.tsx';
 
 interface Props {
@@ -11,11 +11,19 @@ interface State {
   error: Error | null;
 }
 
-class ErrorBoundary extends Component<Props, State> {
-  public state: State = {
-    hasError: false,
-    error: null
-  };
+/**
+ * ErrorBoundary class to catch rendering errors in the component tree.
+ * Fixed: Inheriting explicitly from React.Component to ensure props property is recognized by TypeScript.
+ */
+class ErrorBoundary extends React.Component<Props, State> {
+  // Fixed: Added constructor with super(props) to properly initialize the component instance and its properties.
+  constructor(props: Props) {
+    super(props);
+    this.state = {
+      hasError: false,
+      error: null
+    };
+  }
 
   public static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
