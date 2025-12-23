@@ -18,6 +18,14 @@ class StorageService {
     return data;
   }
 
+  // Suppression d'un projet et de ses tâches associées
+  async deleteProject(id: string): Promise<void> {
+    // 1. Supprimer d'abord les items liés (pour l'implémentation locale/mock et la sécurité)
+    await supabase.from('items').delete().eq('projectId', id);
+    // 2. Supprimer le projet
+    await supabase.from('projects').delete().eq('id', id);
+  }
+
   async getItems(): Promise<Item[]> {
     const { data } = await supabase.from('items').select('*').order('updatedAt', { ascending: false });
     return data || [];

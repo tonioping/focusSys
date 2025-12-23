@@ -2,19 +2,22 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { db } from '../services/storage';
 import { Item, ItemState, ItemType, Link } from '../types';
-import { IconSparkles, IconLink } from '../components/ui/Icons';
+import { IconSparkles, IconLink, IconPlus, IconMinus } from '../components/ui/Icons';
 
 // --- CONFIGURATION ---
 const CANVAS_SIZE = 4000;
 const INITIAL_SCROLL = 1750;
 const NODE_WIDTH = 240;
 const NODE_HEIGHT = 100;
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 2.0;
 
 const MindMapView: React.FC = () => {
   // --- STATE ---
   const [items, setItems] = useState<Item[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
   const [loading, setLoading] = useState(true);
+  const [zoom, setZoom] = useState(1);
   
   // Interaction States
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -22,6 +25,10 @@ const MindMapView: React.FC = () => {
   const [linkingSourceId, setLinkingSourceId] = useState<string | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  
+  // Pinch Zoom State
+  const initialPinchDist = useRef<number | null>(null);
+  const initialZoom = useRef<number>(1);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -57,11 +64,20 @@ const MindMapView: React.FC = () => {
     loadData();
     // Center view on mount
     setTimeout(() => {
-        if (containerRef.current) {
-            containerRef.current.scrollTo({ left: INITIAL_SCROLL, top: INITIAL_SCROLL, behavior: 'auto' });
-        }
+        handleRecenter();
     }, 100);
   }, [loadData]);
+
+  // --- ZOOM UTILS ---
+  const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.2, MAX_ZOOM));
+  const handleZoomOut = () => setZoom(prev => Math.max(prev - 0.2, MIN_ZOOM));
+  
+  const handleRecenter = () => {
+      setZoom(1);
+      if (containerRef.current) {
+          containerRef.current.scrollTo({ left: INITIAL_SCROLL, top: INITIAL_SCROLL, behavior: 'smooth' });
+      }
+  };
 
   // --- KEYBOARD SHORTCUTS ---
   useEffect(() => {
@@ -93,7 +109,6 @@ const MindMapView: React.FC = () => {
   };
 
   const createNodeAt = async (x: number, y: number) => {
-      // 1. CREATION OPTIMISTE (Feedback immédiat)
       const tempId = `temp-${Date.now()}`;
       const tempItem: Item = {
           id: tempId,
@@ -113,7 +128,6 @@ const MindMapView: React.FC = () => {
       setSelectedId(tempId);
 
       try {
-          // 2. PERSISTANCE
           const createdItem = await db.createItem({
               title: tempItem.title,
               description: tempItem.description,
@@ -121,13 +135,10 @@ const MindMapView: React.FC = () => {
               projectId: tempItem.projectId,
               position: tempItem.position
           });
-
-          // 3. REMPLACEMENT ID TEMPORAIRE PAR ID RÉEL
           setItems(prev => prev.map(i => i.id === tempId ? createdItem : i));
           setSelectedId(createdItem.id);
       } catch (e) {
           console.error("Failed to create node", e);
-          // Rollback en cas d'erreur
           setItems(prev => prev.filter(i => i.id !== tempId));
       }
   };
@@ -135,8 +146,11 @@ const MindMapView: React.FC = () => {
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
       e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
-      const x = e.clientX - rect.left - (NODE_WIDTH / 2);
-      const y = e.clientY - rect.top - (NODE_HEIGHT / 2);
+      
+      // Ajustement des coordonnées en fonction du zoom
+      const x = (e.clientX - rect.left) / zoom - (NODE_WIDTH / 2);
+      const y = (e.clientY - rect.top) / zoom - (NODE_HEIGHT / 2);
+      
       createNodeAt(x, y);
   };
 
@@ -153,7 +167,12 @@ const MindMapView: React.FC = () => {
       setSelectedId(id);
       const target = e.currentTarget as HTMLElement;
       const rect = target.getBoundingClientRect();
-      setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+      
+      // Offset ajusté au zoom
+      setDragOffset({ 
+          x: (e.clientX - rect.left) / zoom, 
+          y: (e.clientY - rect.top) / zoom 
+      });
       setDraggingId(id);
       target.setPointerCapture(e.pointerId);
   };
@@ -161,15 +180,34 @@ const MindMapView: React.FC = () => {
   const handleNodeMove = (e: React.PointerEvent) => {
       if (!containerRef.current) return;
       
+      // On calcule la position absolue dans le conteneur scrollable
       const containerRect = containerRef.current.getBoundingClientRect();
-      const absoluteX = e.clientX - containerRect.left + containerRef.current.scrollLeft;
-      const absoluteY = e.clientY - containerRect.top + containerRef.current.scrollTop;
+      const scrollLeft = containerRef.current.scrollLeft;
+      const scrollTop = containerRef.current.scrollTop;
+
+      // Position relative au viewport divisée par le zoom pour obtenir la coordonnée "réelle" dans le SVG
+      const absoluteX = ((e.clientX - containerRect.left + scrollLeft) / zoom);
+      const absoluteY = ((e.clientY - containerRect.top + scrollTop) / zoom);
       
       setMousePos({ x: absoluteX, y: absoluteY });
 
       if (draggingId) {
+        // La position finale de l'élément est ajustée
+        const item = items.find(i => i.id === draggingId);
+        if(!item?.position) return;
+
+        // Calcul précis pour éviter le saut : on utilise le scroll de base
+        // Mais plus simple : on déplace basé sur le delta souris
+        
+        // Nouvelle approche plus robuste pour le zoom :
+        // On reprend la position calculée relative au conteneur transformé
+        // Note: C'est simplifié, pour un drag parfait avec zoom, il faut projeter le delta.
+        
+        // Ici on utilise la position absolue calculée plus haut qui est déjà divisée par le zoom
+        // Mais il faut soustraire l'offset interne de l'élément (lui aussi divisé par zoom lors du Down)
         const x = absoluteX - dragOffset.x;
         const y = absoluteY - dragOffset.y;
+
         setItems(prev => prev.map(i => i.id === draggingId ? { ...i, position: { x, y } } : i));
       }
   };
@@ -182,6 +220,35 @@ const MindMapView: React.FC = () => {
           }
           setDraggingId(null);
       }
+  };
+
+  // --- PINCH TO ZOOM SUPPORT ---
+  const handleTouchStart = (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+          const dist = Math.hypot(
+              e.touches[0].pageX - e.touches[1].pageX,
+              e.touches[0].pageY - e.touches[1].pageY
+          );
+          initialPinchDist.current = dist;
+          initialZoom.current = zoom;
+      }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+      if (e.touches.length === 2 && initialPinchDist.current) {
+          const dist = Math.hypot(
+              e.touches[0].pageX - e.touches[1].pageX,
+              e.touches[0].pageY - e.touches[1].pageY
+          );
+          const ratio = dist / initialPinchDist.current;
+          const newZoom = Math.min(Math.max(initialZoom.current * ratio, MIN_ZOOM), MAX_ZOOM);
+          setZoom(newZoom);
+          e.preventDefault(); // Prevent native zoom
+      }
+  };
+
+  const handleTouchEnd = () => {
+      initialPinchDist.current = null;
   };
 
   const startLinking = (e: React.MouseEvent, id: string) => {
@@ -220,39 +287,65 @@ const MindMapView: React.FC = () => {
   );
 
   return (
-    <div className="h-full w-full bg-[#020617] relative flex flex-col overflow-hidden">
+    <div className="h-full w-full bg-[#020617] relative flex flex-col overflow-hidden pt-16 md:pt-0">
         
-        {/* TOP BAR - Z-Index 100 pour être au-dessus de tout */}
-        <div className="absolute top-6 left-6 z-[100] flex items-center gap-4 pointer-events-none">
+        {/* TOP BAR */}
+        <div className="absolute top-20 md:top-6 left-6 z-[100] flex items-center gap-4 pointer-events-none">
             <div className="bg-slate-900/90 backdrop-blur-md border border-white/10 rounded-2xl p-2 px-4 shadow-2xl flex items-center gap-3 pointer-events-auto">
                 <IconSparkles className="text-primary w-5 h-5" />
                 <span className="text-sm font-bold text-white tracking-wide">Mind Map</span>
+                <span className="text-[10px] text-slate-500 font-mono ml-2 border-l border-white/10 pl-2 hidden sm:inline-block">
+                    {Math.round(zoom * 100)}%
+                </span>
             </div>
         </div>
 
-        <div className="absolute top-6 right-6 z-[100] text-[10px] text-slate-500 bg-slate-900/50 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/5 pointer-events-none">
+        {/* INSTRUCTIONS (Masqué sur mobile pour UX plus clean) */}
+        <div className="hidden md:block absolute top-6 right-6 z-[100] text-[10px] text-slate-500 bg-slate-900/50 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/5 pointer-events-none">
              <span className="font-bold text-slate-300">Double-clic</span> pour créer • <span className="font-bold text-slate-300">Suppr</span> pour effacer
         </div>
 
-        {/* RECENTER BUTTON */}
-        <button 
-            onClick={() => containerRef.current?.scrollTo({ left: INITIAL_SCROLL, top: INITIAL_SCROLL, behavior: 'smooth' })}
-            className="absolute bottom-6 right-6 z-[100] bg-slate-800 hover:bg-slate-700 text-white p-3 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
-            title="Recentrer la vue"
-        >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
-        </button>
+        {/* CONTROLS (ZOOM & RECENTER) - Positionné pour le pouce sur mobile */}
+        <div className="absolute bottom-24 md:bottom-6 right-6 z-[100] flex flex-col gap-2">
+            <button 
+                onClick={handleZoomIn}
+                className="bg-slate-800 hover:bg-slate-700 text-white p-3 md:p-2 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
+            >
+                <IconPlus className="w-6 h-6 md:w-5 md:h-5" />
+            </button>
+            <button 
+                onClick={handleZoomOut}
+                className="bg-slate-800 hover:bg-slate-700 text-white p-3 md:p-2 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
+            >
+                <IconMinus className="w-6 h-6 md:w-5 md:h-5" />
+            </button>
+            <div className="h-2"></div>
+            <button 
+                onClick={handleRecenter}
+                className="bg-primary hover:bg-primary/90 text-white p-3 md:p-3 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
+                title="Recentrer"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+        </div>
 
         {/* MAIN CANVAS */}
         <div 
             ref={containerRef}
-            className="flex-1 overflow-auto custom-scrollbar relative cursor-grab active:cursor-grabbing"
+            className="flex-1 overflow-auto custom-scrollbar relative cursor-grab active:cursor-grabbing touch-pan-x touch-pan-y"
             onPointerMove={handleNodeMove}
             onPointerUp={handleNodeUp}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
         >
             <div 
-                className="relative"
-                style={{ width: `${CANVAS_SIZE}px`, height: `${CANVAS_SIZE}px` }}
+                className="relative origin-top-left transition-transform duration-75 ease-out"
+                style={{ 
+                    width: `${CANVAS_SIZE}px`, 
+                    height: `${CANVAS_SIZE}px`,
+                    transform: `scale(${zoom})`
+                }}
                 onPointerDown={handleCanvasClick}
                 onDoubleClick={handleCanvasDoubleClick}
             >
@@ -313,7 +406,8 @@ const MindMapView: React.FC = () => {
                         style={{ 
                             width: `${NODE_WIDTH}px`,
                             transform: `translate3d(${item.position.x}px, ${item.position.y}px, 0)`,
-                            cursor: 'grab'
+                            cursor: 'grab',
+                            touchAction: 'none' // Important pour que le drag fonctionne sans scroller la page
                         }}
                     >
                         <div className="flex items-center justify-between p-3 border-b border-white/5">

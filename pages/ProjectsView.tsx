@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { db } from '../services/storage';
 import { Item, ItemState, Project, ProjectType } from '../types';
-import { IconLayout, IconPlus } from '../components/ui/Icons';
+import { IconLayout, IconPlus, IconTrash } from '../components/ui/Icons';
 
 interface ProjectsViewProps {
     onSelectProject: (id: string) => void;
@@ -47,6 +47,15 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
       setProjects([...projects, newP]);
       setNewProjectName('');
       setIsCreating(false);
+  };
+
+  const handleDeleteProject = async (e: React.MouseEvent, projectId: string) => {
+      e.stopPropagation(); // Empêche l'ouverture du projet
+      if (window.confirm("Voulez-vous vraiment supprimer ce projet et toutes ses tâches ? Cette action est irréversible.")) {
+          await db.deleteProject(projectId);
+          setProjects(prev => prev.filter(p => p.id !== projectId));
+          setItems(prev => prev.filter(i => i.projectId !== projectId)); // Clean UI state pour les calculs de progression
+      }
   };
 
   return (
@@ -96,8 +105,17 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
                     >
                         {/* Background Gradient Blob on Hover */}
                         <div className="absolute -top-20 -right-20 w-40 h-40 bg-primary/20 rounded-full blur-3xl group-hover:bg-primary/30 transition-all duration-700"></div>
+                        
+                        {/* Delete Button - Appears on hover */}
+                        <button 
+                            onClick={(e) => handleDeleteProject(e, project.id)}
+                            className="absolute top-4 right-4 z-20 p-2 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                            title="Supprimer le projet"
+                        >
+                            <IconTrash className="w-4 h-4" />
+                        </button>
 
-                        <div className="relative z-10 flex justify-between items-start mb-6">
+                        <div className="relative z-10 flex justify-between items-start mb-6 pr-8">
                             <div>
                                 <h3 className="text-xl font-bold text-white group-hover:text-primary transition-colors">{project.name}</h3>
                                 <div className="mt-1 flex items-center gap-2">
