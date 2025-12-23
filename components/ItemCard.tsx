@@ -1,8 +1,7 @@
 
 import React, { useState } from 'react';
-import { Item, ItemState, ItemType } from '../types';
-import { IconCheckCircle, IconCircle, IconSparkles, IconTrash, IconEdit, IconX } from './ui/Icons';
-import { refineItemWithGemini } from '../services/geminiService';
+import { Item, ItemState } from '../types';
+import { IconCheckCircle, IconTrash, IconEdit, IconX } from './ui/Icons';
 
 interface ItemCardProps {
   item: Item;
@@ -13,18 +12,9 @@ interface ItemCardProps {
 }
 
 const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, onUpdateDetails, onDelete }) => {
-  const [isEnhancing, setIsEnhancing] = useState(false);
-  const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(item.title);
   const [editDesc, setEditDesc] = useState(item.description || '');
-
-  const handleEnhance = async () => {
-    setIsEnhancing(true);
-    const result = await refineItemWithGemini(item);
-    setAiSuggestion(result);
-    setIsEnhancing(false);
-  };
 
   const handleSaveEdit = (e: React.FormEvent) => {
       e.preventDefault();
@@ -43,7 +33,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
         <div className="bg-white dark:bg-slate-900 border border-primary/50 rounded-2xl p-6 shadow-2xl animate-fade-in z-50 relative">
             <form onSubmit={handleSaveEdit}>
                 <div className="flex justify-between mb-4">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Édition de l'objet</span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Édition</span>
                     <button type="button" onClick={() => setIsEditing(false)} className="text-slate-400 hover:text-white"><IconX className="w-4 h-4" /></button>
                 </div>
                 <input 
@@ -56,12 +46,12 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                 <textarea 
                     value={editDesc}
                     onChange={(e) => setEditDesc(e.target.value)}
-                    placeholder="Description détaillée..."
+                    placeholder="Notes additionnelles..."
                     className="w-full bg-slate-50 dark:bg-white/5 rounded-xl p-4 text-sm text-slate-600 dark:text-slate-300 focus:outline-none min-h-[100px] mb-6"
                 />
                 <div className="flex justify-end gap-3">
                     <button type="button" onClick={() => setIsEditing(false)} className="px-4 py-2 text-xs font-bold text-slate-500 uppercase tracking-widest">Annuler</button>
-                    <button type="submit" className="px-6 py-2 bg-primary text-white text-xs font-bold uppercase tracking-widest rounded-xl shadow-lg shadow-primary/20">Mettre à jour</button>
+                    <button type="submit" className="px-6 py-2 bg-primary text-white text-xs font-bold uppercase tracking-widest rounded-xl shadow-lg shadow-primary/20">Enregistrer</button>
                 </div>
             </form>
         </div>
@@ -101,21 +91,13 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                     </h3>
                     
                     {item.description && (
-                        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 italic font-light">
+                        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 italic font-light leading-relaxed">
                             {item.description}
                         </p>
                     )}
                 </div>
 
                 <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button 
-                        onClick={handleEnhance}
-                        disabled={isEnhancing}
-                        className="p-2 text-slate-400 hover:text-primary transition-colors"
-                        title="Améliorer via IA"
-                    >
-                        <IconSparkles className={`w-4 h-4 ${isEnhancing ? 'animate-spin' : ''}`} />
-                    </button>
                     <button onClick={() => setIsEditing(true)} className="p-2 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors">
                         <IconEdit className="w-4 h-4" />
                     </button>
@@ -127,7 +109,6 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                 </div>
             </div>
 
-            {/* Barre d'état contextuelle */}
             <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-between">
                 <div className="flex gap-4">
                     {item.state !== ItemState.IN_PROGRESS && item.state !== ItemState.DONE && (
@@ -138,36 +119,9 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                             Démarrer
                         </button>
                     )}
-                    {item.state === ItemState.IN_PROGRESS && (
-                        <button 
-                            onClick={() => onUpdateState(item.id, ItemState.BACKLOG)}
-                            className="text-[10px] font-bold text-slate-400 hover:text-orange-400 uppercase tracking-widest"
-                        >
-                            Mettre en attente
-                        </button>
-                    )}
                 </div>
                 <span className="text-[10px] font-mono text-slate-400">{item.type}</span>
             </div>
-
-            {aiSuggestion && (
-                <div className="mt-4 p-4 bg-primary/5 rounded-xl border border-primary/20 animate-slide-up">
-                    <div className="flex justify-between mb-2">
-                        <span className="text-[10px] font-bold text-primary uppercase">Suggestion IA</span>
-                        <button onClick={() => setAiSuggestion(null)} className="text-slate-400 hover:text-slate-600">✕</button>
-                    </div>
-                    <p className="text-sm text-slate-600 dark:text-slate-300 italic mb-4">"{aiSuggestion}"</p>
-                    <div className="flex gap-3">
-                        <button 
-                            onClick={() => { onUpdateDetails(item.id, { title: aiSuggestion }); setAiSuggestion(null); }}
-                            className="text-[10px] font-bold bg-primary text-white px-3 py-1.5 rounded-lg"
-                        >
-                            Appliquer
-                        </button>
-                        <button onClick={() => setAiSuggestion(null)} className="text-[10px] font-bold text-slate-500">Ignorer</button>
-                    </div>
-                </div>
-            )}
         </div>
     </div>
   );

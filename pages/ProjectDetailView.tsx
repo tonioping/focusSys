@@ -1,9 +1,8 @@
 
 import React, { useEffect, useState, useRef } from 'react';
-import { generateProjectTasks } from '../services/geminiService';
 import { ItemState, ItemType, MAX_IN_PROGRESS } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconAlertTriangle, IconPlus, IconSparkles } from '../components/ui/Icons';
+import { IconPlus } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface ProjectDetailViewProps {
@@ -13,13 +12,11 @@ interface ProjectDetailViewProps {
 
 const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack }) => {
   const { projects, items: allItems, addItem, updateItem, deleteItem } = useData();
-  const [error, setError] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ItemState | null>(null);
   
   // Create Item State
   const [isCreating, setIsCreating] = useState(false);
   const [newItemTitle, setNewItemTitle] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
   
   // Ref for auto-scroll to input
   const inputRef = useRef<HTMLInputElement>(null);
@@ -61,36 +58,6 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
 
       setNewItemTitle('');
       setIsCreating(false);
-  };
-
-  const handleGeneratePlan = async () => {
-      if (!project) return;
-      setIsGenerating(true);
-      setError(null);
-      
-      try {
-          const suggestions = await generateProjectTasks(project.name, project.objective);
-          
-          if (suggestions.length === 0) {
-              setError("L'IA n'a pas pu générer de tâches. Vérifiez votre clé API.");
-          } else {
-              // Creating sequentially to avoid massive concurrent updates
-              for (const title of suggestions) {
-                  await addItem({
-                      title: title,
-                      description: 'Généré par Gemini',
-                      type: ItemType.TASK,
-                      projectId: projectId,
-                      priority: 'MEDIUM',
-                      dueDate: null
-                  });
-              }
-          }
-      } catch (err: any) {
-          setError("Erreur lors de la génération : " + err.message);
-      } finally {
-          setIsGenerating(false);
-      }
   };
 
   // --- Drag and Drop Handlers ---
@@ -143,13 +110,6 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
             </button>
         </header>
 
-         {error && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-200 p-4 rounded-xl flex items-center space-x-3 mb-8 backdrop-blur-md animate-slide-up">
-                <IconAlertTriangle className="w-6 h-6 text-red-500" />
-                <span className="font-medium">{error}</span>
-            </div>
-        )}
-
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-300px)] min-h-[500px]">
             
             {/* Backlog Column */}
@@ -199,27 +159,9 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
                         />
                     ))}
                     
-                    {/* Empty State with AI Generator */}
                     {backlogItems.length === 0 && !isCreating && (
-                        <div className="flex flex-col items-center justify-center py-12 border-2 border-dashed border-slate-300 dark:border-slate-800 rounded-xl space-y-4">
-                            <p className="text-xs text-slate-500">Aucune tâche pour le moment.</p>
-                            <button 
-                                onClick={handleGeneratePlan}
-                                disabled={isGenerating}
-                                className="group relative flex items-center gap-2 bg-gradient-to-br from-fuchsia-600 to-purple-700 hover:from-fuchsia-500 hover:to-purple-600 text-white px-4 py-2 rounded-lg text-xs font-bold tracking-wide transition-all hover:scale-105 disabled:opacity-50 disabled:cursor-wait"
-                            >
-                                {isGenerating ? (
-                                    <>
-                                        <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                        <span>Génération...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <IconSparkles className="w-4 h-4 animate-pulse" />
-                                        <span>Générer un Plan avec IA</span>
-                                    </>
-                                )}
-                            </button>
+                        <div className="flex flex-col items-center justify-center py-12 border-2 border-dashed border-slate-300 dark:border-slate-800 rounded-xl space-y-2 opacity-50">
+                            <p className="text-xs text-slate-500">Aucune tâche en attente.</p>
                         </div>
                     )}
                 </div>
@@ -256,7 +198,7 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
                     ))}
                      {wipItems.length === 0 && (
                         <div className="text-xs text-slate-400 dark:text-slate-600 text-center py-10 border-2 border-dashed border-slate-300 dark:border-slate-800 rounded-xl opacity-50">
-                            Rien en cours
+                            Aucune tâche active
                         </div>
                     )}
                  </div>
@@ -292,7 +234,7 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
                     ))}
                     {doneItems.length === 0 && (
                         <div className="text-xs text-slate-400 dark:text-slate-600 text-center py-10 border-2 border-dashed border-slate-300 dark:border-slate-800 rounded-xl opacity-50">
-                            Vide
+                            Rien de terminé
                         </div>
                     )}
                  </div>
