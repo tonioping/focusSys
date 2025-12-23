@@ -22,9 +22,14 @@ class ErrorBoundary extends Component<Props, State> {
     error: null
   };
 
+  // Explicitly declare props to resolve TypeScript errors where 'props' is not found on the type.
+  public props: Props;
+
   constructor(props: Props) {
     // Passing props to super is essential for initializing this.props in class components.
     super(props);
+    // Explicit assignment to ensure the property is recognized in all environments.
+    this.props = props;
   }
 
   public static getDerivedStateFromError(error: Error): State {

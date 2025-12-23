@@ -7,12 +7,11 @@ const GEMINI_FLASH = "gemini-3-flash-preview";
 const GEMINI_PRO = "gemini-3-pro-preview";
 
 /**
- * Initialise le client GenAI de manière sécurisée.
- * Ne doit pas être appelé au niveau global pour éviter de bloquer le chargement de l'app.
+ * Initialise le client GenAI de manière sécurisée avant chaque appel.
  */
 const getAiClient = () => {
   const apiKey = process.env.API_KEY;
-  if (!apiKey) {
+  if (!apiKey || apiKey.trim() === "") {
     throw new Error("API_KEY_MISSING");
   }
   return new GoogleGenAI({ apiKey });
@@ -23,7 +22,7 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
     const ai = getAiClient();
     let prompt = item.type === ItemType.IDEA 
       ? `Affiner l'idée courte suivante pour en faire un concept clair et actionnable en 2 phrases max: "${item.title}". Contexte additionnel: "${item.description || 'Aucun'}".`
-      : `Optimise ce titre de tâche pour qu'il soit plus orienté action et précis (max 10 mots): "${item.title}".`;
+      : `Optimise ce titre de tâche pour qu'il soit plus orienté action et précis (max 10 mots) : "${item.title}".`;
 
     const response = await ai.models.generateContent({ 
       model: GEMINI_FLASH, 
@@ -33,8 +32,9 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
     return response.text || "Pas de suggestion.";
   } catch (error: any) {
     console.error("Gemini Refine Error:", error);
-    if (error.message === "API_KEY_MISSING") return "IA non configurée (Clé manquante).";
-    return "IA indisponible (Vérifiez la clé API).";
+    if (error.message === "API_KEY_MISSING") return "IA désactivée : Configurez votre clé dans les Paramètres.";
+    if (error.message?.includes("quota") || error.message?.includes("429")) return "Quota IA atteint. Réessayez plus tard.";
+    return "IA temporairement indisponible.";
   }
 };
 
@@ -48,19 +48,21 @@ export const researchIdeaWithSearch = async (query: string): Promise<ResearchRes
     const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_PRO,
-      contents: `Fais une recherche rapide sur : "${query}". Donne-moi 3 points clés essentiels et concrets.`,
+      contents: `Effectue une recherche experte sur : "${query}". Synthétise 3 points clés stratégiques et actionnables.`,
       config: { tools: [{ googleSearch: {} }] },
     });
     
     const sources = response.candidates?.[0]?.groundingMetadata?.groundingChunks?.map((chunk: any) => ({
-      title: chunk.web?.title || "Source Web",
+      title: chunk.web?.title || "Référence Web",
       uri: chunk.web?.uri || ""
     })).filter((s: any) => s.uri) || [];
     
-    return { text: response.text || "Pas de résultats.", sources };
+    return { text: response.text || "Résultats non disponibles.", sources };
   } catch (error: any) {
     console.error("Gemini Research Error:", error);
-    const msg = error.message === "API_KEY_MISSING" ? "Clé API non configurée." : "Erreur de recherche (Quota ou Clé invalide).";
+    const msg = error.message === "API_KEY_MISSING" 
+        ? "Activez l'IA dans les Paramètres pour utiliser la recherche." 
+        : "Erreur lors de la recherche (Quota ou Clé).";
     return { text: msg, sources: [] };
   }
 };
@@ -70,7 +72,7 @@ export const generateProjectTasks = async (projectName: string, objective: strin
     const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_FLASH,
-      contents: `Agis comme un Product Manager senior. Génère 5 tâches techniques concrètes pour démarrer le projet : "${projectName}". Objectif : "${objective}". Réponds uniquement avec un tableau JSON de chaînes de caractères.`,
+      contents: `Agis comme un expert en gestion de projet. Génère une liste de 5 tâches prioritaires pour initier : "${projectName}". Objectif : "${objective}". Réponds avec un JSON array de strings.`,
       config: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -80,8 +82,7 @@ export const generateProjectTasks = async (projectName: string, objective: strin
              properties: { 
                taskName: { type: Type.STRING } 
              },
-             required: ["taskName"],
-             propertyOrdering: ["taskName"]
+             required: ["taskName"]
            }
         }
       }
