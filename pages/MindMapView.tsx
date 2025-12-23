@@ -1,8 +1,8 @@
 
 import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { db } from '../services/storage';
-import { Item, ItemState, ItemType, Link } from '../types';
-import { IconSparkles, IconLink, IconPlus, IconMinus, IconUndo, IconRedo } from '../components/ui/Icons';
+import { Item, ItemState, ItemType, Link, Project } from '../types';
+import { IconSparkles, IconLink, IconPlus, IconMinus, IconUndo, IconRedo, IconMap, IconLayout, IconLightbulb } from '../components/ui/Icons';
 
 // --- CONFIGURATION ---
 const CANVAS_SIZE = 4000;
@@ -18,11 +18,23 @@ interface HistoryState {
     links: Link[];
 }
 
+interface MapContext {
+    id: string; // 'INBOX' ou projectId
+    name: string;
+    type: 'INBOX' | 'PROJECT';
+}
+
 const MindMapView: React.FC = () => {
-  // --- STATE ---
+  // --- GLOBAL NAVIGATION STATE ---
+  const [activeMap, setActiveMap] = useState<MapContext | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [itemCounts, setItemCounts] = useState<Record<string, number>>({});
+  const [loadingGallery, setLoadingGallery] = useState(true);
+
+  // --- CANVAS STATE ---
   const [items, setItems] = useState<Item[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingCanvas, setLoadingCanvas] = useState(false);
   const [zoom, setZoom] = useState(1);
   
   // History State
@@ -43,14 +55,47 @@ const MindMapView: React.FC = () => {
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // --- DATA LOADING ---
-  const loadData = useCallback(async () => {
+  // --- GALLERY LOADING ---
+  useEffect(() => {
+      const loadGallery = async () => {
+          setLoadingGallery(true);
+          const [projs, counts] = await Promise.all([
+              db.getProjects(),
+              db.getItemCountsByProject()
+          ]);
+          setProjects(projs);
+          setItemCounts(counts);
+          setLoadingGallery(false);
+      };
+      loadGallery();
+  }, [activeMap]); // Reload gallery when exiting a map to update counts
+
+  // --- CANVAS DATA LOADING ---
+  const loadCanvasData = useCallback(async () => {
+    if (!activeMap) return;
+
     try {
-      setLoading(true);
-      const [fetchedItems, fetchedLinks] = await Promise.all([db.getItems(), db.getLinks()]);
+      setLoadingCanvas(true);
+      // Reset State
+      setHistory([]);
+      setHistoryIndex(-1);
+      setZoom(1);
+
+      // Fetch Items based on context
+      let fetchedItems: Item[] = [];
+      if (activeMap.type === 'INBOX') {
+          fetchedItems = await db.getInboxItems();
+      } else {
+          fetchedItems = await db.getItemsByProject(activeMap.id);
+      }
+
+      // Fetch ALL links (we will filter visually, simpler for MVP than complex queries)
+      // Optimisation: We only keep links where BOTH source and target exist in the current item set
+      const allLinks = await db.getLinks();
       
       const processedItems = fetchedItems.map((item, idx) => {
           if (item.position) return item;
+          // Auto-layout for items without position
           const angle = idx * 0.5;
           const radius = 100 + (idx * 50);
           return {
@@ -62,22 +107,30 @@ const MindMapView: React.FC = () => {
           };
       });
 
+      const itemIds = new Set(processedItems.map(i => i.id));
+      const relevantLinks = allLinks.filter(l => itemIds.has(l.sourceId) && itemIds.has(l.targetId));
+
       setItems(processedItems);
-      setLinks(fetchedLinks);
+      setLinks(relevantLinks);
+      
+      // Initial History Snapshot
+      setHistory([{ items: processedItems, links: relevantLinks }]);
+      setHistoryIndex(0);
+
     } catch (e) {
       console.error("MindMap Load Error:", e);
     } finally {
-      setLoading(false);
+      setLoadingCanvas(false);
     }
-  }, []);
+  }, [activeMap]);
 
   useEffect(() => {
-    loadData();
-    // Center view on mount
-    setTimeout(() => {
-        handleRecenter();
-    }, 100);
-  }, [loadData]);
+    if (activeMap) {
+        loadCanvasData();
+        // Center view a bit after load
+        setTimeout(() => handleRecenter(), 100);
+    }
+  }, [activeMap, loadCanvasData]);
 
   // --- ZOOM UTILS ---
   const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.2, MAX_ZOOM));
@@ -93,7 +146,6 @@ const MindMapView: React.FC = () => {
   // --- HISTORY MANAGEMENT ---
   const saveToHistory = useCallback(() => {
     const currentState: HistoryState = { items: [...items], links: [...links] };
-    
     setHistory(prev => {
         const newHistory = prev.slice(0, historyIndex + 1);
         newHistory.push(currentState);
@@ -103,78 +155,29 @@ const MindMapView: React.FC = () => {
     setHistoryIndex(prev => Math.min(prev + 1, MAX_HISTORY - 1));
   }, [items, links, historyIndex]);
 
-  const handleUndo = useCallback(() => {
-      if (historyIndex < 0) return;
-      
-      // Save current state as "future" effectively if we are at the tip, 
-      // but standard undo simply moves back.
-      // Actually to support redo, we need to be careful.
-      // If we are at the end, and we undo, we need to make sure the current state is saved first?
-      // Simplified: We assume history contains *past* states.
-      // If historyIndex is pointing to the current state, we move back.
-      
-      // Better strategy: History contains snapshots. historyIndex points to the *active* snapshot.
-      // When we modify, we cut history after index, push new, update index.
-      
-      // To start, let's just use what we have in history[index].
-      // But we need to save the state *before* undoing if it wasn't saved? 
-      // Let's rely on saveToHistory being called *before* destructive actions.
-      
-      const prevIndex = historyIndex;
-      if (prevIndex >= 0) {
-          const state = history[prevIndex];
-          setItems(state.items);
-          setLinks(state.links);
-          setHistoryIndex(prevIndex - 1);
-          // Note: This simple implementation implies we lose the "redo" of the state we just left 
-          // unless we pushed it. For a robust Undo/Redo, we usually push the state *before* changing.
-          // Let's adjust logic: 
-          // 1. Before making a change, push current state.
-          // 2. Undo restores the popped state.
-      }
-  }, [history, historyIndex]);
-
-  // Improved Undo/Redo Logic
-  // We will call saveHistory BEFORE making a change.
-  // history[historyIndex] represents the state we can return TO.
-  
   const performUndo = useCallback(() => {
-      if (history.length === 0 || historyIndex < 0) return;
+      if (history.length === 0 || historyIndex <= 0) return; // Cannot undo initial state
       
-      // Snapshot to restore
-      const snapshot = history[historyIndex];
-      
-      // Before restoring, we should save the 'future' state if we want Redo?
-      // For MVP, let's keep it simple: Undo simply reverts to the last saved snapshot.
-      // We need to keep the "current" state in history for Redo to work properly, 
-      // but here we just pop from stack logic.
+      const prevIndex = historyIndex - 1;
+      const snapshot = history[prevIndex];
       
       setItems(snapshot.items);
       setLinks(snapshot.links);
-      setHistoryIndex(prev => prev - 1);
+      setHistoryIndex(prevIndex);
       
-      // Sync with DB (optional, or we rely on user saving? Here everything is auto-save)
-      // Since we just reverted state, we might need to "force" save everything or accept that DB is eventual consistency.
-      // For this app, simply updating state updates UI.
-  }, [history, historyIndex]);
-  
-  const performRedo = useCallback(() => {
-     if (historyIndex >= history.length - 1) return;
-     const nextIndex = historyIndex + 1;
-     const snapshot = history[nextIndex];
-     setItems(snapshot.items);
-     setLinks(snapshot.links);
-     setHistoryIndex(nextIndex);
+      // Note: In a real app, we would need to sync these reverts to DB.
+      // Here we assume UI state takes precedence during the session.
+      // Ideally, we would re-save the reverted state to DB here.
   }, [history, historyIndex]);
 
   // --- KEYBOARD SHORTCUTS ---
   useEffect(() => {
+    if (!activeMap) return; // Only in canvas mode
+
     const handleKeyDown = async (e: KeyboardEvent) => {
-        // --- 1. PREVENT ACCIDENTAL DELETION WHEN TYPING ---
         const target = e.target as HTMLElement;
         const isEditing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
         
-        // --- 2. UNDO SHORTCUT (Ctrl+Z) ---
         if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
             e.preventDefault();
             performUndo();
@@ -183,9 +186,8 @@ const MindMapView: React.FC = () => {
 
         if (isEditing) return;
 
-        // --- 3. DELETION LOGIC ---
         if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
-            saveToHistory(); // Save before delete
+            saveToHistory();
             const isLink = links.find(l => l.id === selectedId);
             if (isLink) {
                 setLinks(prev => prev.filter(l => l.id !== selectedId));
@@ -201,10 +203,10 @@ const MindMapView: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedId, links, items, performUndo, saveToHistory]);
+  }, [activeMap, selectedId, links, items, performUndo, saveToHistory]);
 
 
-  // --- INTERACTION HANDLERS ---
+  // --- CANVAS INTERACTION HANDLERS ---
 
   const handleCanvasClick = (e: React.MouseEvent) => {
       setSelectedId(null);
@@ -212,7 +214,9 @@ const MindMapView: React.FC = () => {
   };
 
   const createNodeAt = async (x: number, y: number) => {
-      saveToHistory(); // Save before create
+      if (!activeMap) return;
+      saveToHistory();
+      
       const tempId = `temp-${Date.now()}`;
       const tempItem: Item = {
           id: tempId,
@@ -220,7 +224,7 @@ const MindMapView: React.FC = () => {
           description: '',
           type: ItemType.IDEA,
           state: ItemState.BACKLOG,
-          projectId: null,
+          projectId: activeMap.type === 'PROJECT' ? activeMap.id : null,
           priority: 'MEDIUM',
           dueDate: null,
           createdAt: new Date().toISOString(),
@@ -250,11 +254,8 @@ const MindMapView: React.FC = () => {
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
       e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
-      
-      // Ajustement des coordonnées en fonction du zoom
       const x = (e.clientX - rect.left) / zoom - (NODE_WIDTH / 2);
       const y = (e.clientY - rect.top) / zoom - (NODE_HEIGHT / 2);
-      
       createNodeAt(x, y);
   };
 
@@ -272,14 +273,12 @@ const MindMapView: React.FC = () => {
       const target = e.currentTarget as HTMLElement;
       const rect = target.getBoundingClientRect();
       
-      // Offset ajusté au zoom
       setDragOffset({ 
           x: (e.clientX - rect.left) / zoom, 
           y: (e.clientY - rect.top) / zoom 
       });
       setDraggingId(id);
       
-      // Save start position to detect move later
       const item = items.find(i => i.id === id);
       if (item && item.position) {
           setDragStartPos({ ...item.position });
@@ -291,19 +290,16 @@ const MindMapView: React.FC = () => {
   const handleNodeMove = (e: React.PointerEvent) => {
       if (!containerRef.current) return;
       
-      // On calcule la position absolue dans le conteneur scrollable
       const containerRect = containerRef.current.getBoundingClientRect();
       const scrollLeft = containerRef.current.scrollLeft;
       const scrollTop = containerRef.current.scrollTop;
 
-      // Position relative au viewport divisée par le zoom pour obtenir la coordonnée "réelle" dans le SVG
       const absoluteX = ((e.clientX - containerRect.left + scrollLeft) / zoom);
       const absoluteY = ((e.clientY - containerRect.top + scrollTop) / zoom);
       
       setMousePos({ x: absoluteX, y: absoluteY });
 
       if (draggingId) {
-        // La position finale de l'élément est ajustée
         const item = items.find(i => i.id === draggingId);
         if(!item?.position) return;
 
@@ -317,59 +313,19 @@ const MindMapView: React.FC = () => {
   const handleNodeUp = async (e: React.PointerEvent) => {
       if (draggingId) {
           const item = items.find(i => i.id === draggingId);
-          
-          // Only save history if position actually changed significantly
           if (item && item.position && dragStartPos) {
               const dx = Math.abs(item.position.x - dragStartPos.x);
               const dy = Math.abs(item.position.y - dragStartPos.y);
               if (dx > 5 || dy > 5) {
-                  // Retroactively save the state BEFORE the drag (using dragStartPos)
-                  // Note: This is tricky with React state batching. 
-                  // Ideally we push to history on DragStart, but we don't want to spam history if user just clicks.
-                  // For simplicity: We won't undo drags perfectly pixel-perfect in this MVP, 
-                  // or we assume user accepts current state as new base.
-                  
-                  // Let's rely on saving history BEFORE the next action, 
-                  // OR we can manually push the "previous" state now if we tracked full items array.
-                  // Simplified: We update DB here.
                   await db.updateItem(item.id, { position: item.position });
               }
           }
-          
           setDraggingId(null);
           setDragStartPos(null);
       }
   };
 
-  // --- PINCH TO ZOOM SUPPORT ---
-  const handleTouchStart = (e: React.TouchEvent) => {
-      if (e.touches.length === 2) {
-          const dist = Math.hypot(
-              e.touches[0].pageX - e.touches[1].pageX,
-              e.touches[0].pageY - e.touches[1].pageY
-          );
-          initialPinchDist.current = dist;
-          initialZoom.current = zoom;
-      }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-      if (e.touches.length === 2 && initialPinchDist.current) {
-          const dist = Math.hypot(
-              e.touches[0].pageX - e.touches[1].pageX,
-              e.touches[0].pageY - e.touches[1].pageY
-          );
-          const ratio = dist / initialPinchDist.current;
-          const newZoom = Math.min(Math.max(initialZoom.current * ratio, MIN_ZOOM), MAX_ZOOM);
-          setZoom(newZoom);
-          e.preventDefault(); // Prevent native zoom
-      }
-  };
-
-  const handleTouchEnd = () => {
-      initialPinchDist.current = null;
-  };
-
+  // --- LINKING ---
   const startLinking = (e: React.MouseEvent, id: string) => {
       e.stopPropagation();
       setLinkingSourceId(id);
@@ -378,12 +334,12 @@ const MindMapView: React.FC = () => {
 
   const createLink = async (sourceId: string, targetId: string) => {
       if (links.some(l => (l.sourceId === sourceId && l.targetId === targetId) || (l.sourceId === targetId && l.targetId === sourceId))) return;
-      
-      saveToHistory(); // Save before linking
+      saveToHistory();
       const newLink = await db.createLink(sourceId, targetId);
       setLinks(prev => [...prev, newLink]);
   };
 
+  // --- DRAWING UTILS ---
   const getNodeCenter = (id: string) => {
       const item = items.find(i => i.id === id);
       if (!item || !item.position) return { x: 0, y: 0 };
@@ -401,56 +357,107 @@ const MindMapView: React.FC = () => {
       return `M ${start.x} ${start.y} C ${start.x} ${start.y + controlOffset}, ${end.x} ${end.y - controlOffset}, ${end.x} ${end.y}`;
   };
 
-  if (loading) return (
+
+  // ==========================================
+  // RENDER: GALLERY MODE (Select a Map)
+  // ==========================================
+  if (!activeMap) {
+      if (loadingGallery) return <div className="h-full flex items-center justify-center text-slate-500 text-xs tracking-widest uppercase animate-pulse">Chargement des cartes...</div>;
+
+      return (
+          <div className="h-full w-full p-8 animate-fade-in overflow-y-auto">
+              <header className="mb-10 text-center">
+                  <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-purple-500/20 mb-4">
+                      <IconMap className="w-8 h-8 text-white" />
+                  </div>
+                  <h2 className="text-3xl font-bold text-white mb-2">Galerie Mind Map</h2>
+                  <p className="text-slate-400">Sélectionnez un espace pour visualiser vos idées.</p>
+              </header>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+                  
+                  {/* INBOX MAP CARD */}
+                  <div 
+                      onClick={() => setActiveMap({ id: 'INBOX', name: 'Zone de Réflexion (Inbox)', type: 'INBOX' })}
+                      className="group relative bg-slate-900/50 border border-white/10 rounded-2xl p-6 cursor-pointer hover:border-fuchsia-500/50 hover:bg-slate-800/50 transition-all duration-300 hover:-translate-y-1"
+                  >
+                      <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity">
+                          <IconLightbulb className="w-6 h-6 text-fuchsia-400" />
+                      </div>
+                      <h3 className="text-xl font-bold text-white mb-2">Inbox & Idées</h3>
+                      <p className="text-sm text-slate-400 mb-6">Votre espace global pour les idées non classées.</p>
+                      <div className="flex items-center gap-2 text-xs font-mono text-fuchsia-300 bg-fuchsia-900/20 px-3 py-1.5 rounded-lg w-fit">
+                          <span>{itemCounts['INBOX'] || 0} éléments</span>
+                      </div>
+                  </div>
+
+                  {/* PROJECT MAP CARDS */}
+                  {projects.map(project => (
+                       <div 
+                          key={project.id}
+                          onClick={() => setActiveMap({ id: project.id, name: project.name, type: 'PROJECT' })}
+                          className="group relative bg-slate-900/50 border border-white/10 rounded-2xl p-6 cursor-pointer hover:border-primary/50 hover:bg-slate-800/50 transition-all duration-300 hover:-translate-y-1"
+                      >
+                          <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity">
+                              <IconLayout className="w-6 h-6 text-primary" />
+                          </div>
+                          <h3 className="text-xl font-bold text-white mb-2 truncate pr-6">{project.name}</h3>
+                          <p className="text-sm text-slate-400 mb-6 line-clamp-2 h-10">{project.objective}</p>
+                          <div className="flex items-center gap-2 text-xs font-mono text-primary bg-primary/10 px-3 py-1.5 rounded-lg w-fit">
+                              <span>{itemCounts[project.id] || 0} éléments</span>
+                          </div>
+                      </div>
+                  ))}
+              </div>
+          </div>
+      );
+  }
+
+  // ==========================================
+  // RENDER: CANVAS MODE (Edit a Map)
+  // ==========================================
+  if (loadingCanvas) return (
       <div className="h-full w-full bg-background flex items-center justify-center">
-          <div className="animate-pulse text-slate-500 font-mono text-xs uppercase tracking-widest">Initialisation de l'espace...</div>
+          <div className="animate-pulse text-slate-500 font-mono text-xs uppercase tracking-widest">Chargement de la carte...</div>
       </div>
   );
 
   return (
-    <div className="h-full w-full bg-background relative flex flex-col overflow-hidden pt-16 md:pt-0">
+    <div className="h-full w-full bg-background relative flex flex-col overflow-hidden pt-16 md:pt-0 animate-fade-in">
         
         {/* TOP BAR */}
         <div className="absolute top-20 md:top-6 left-6 z-[100] flex items-center gap-4 pointer-events-none">
-            <div className="bg-slate-900/90 backdrop-blur-md border border-white/10 rounded-2xl p-2 px-4 shadow-2xl flex items-center gap-3 pointer-events-auto">
+            {/* BACK BUTTON */}
+            <button 
+                onClick={() => setActiveMap(null)}
+                className="bg-slate-900/90 hover:bg-slate-800 backdrop-blur-md border border-white/10 rounded-xl p-2 px-3 shadow-lg flex items-center gap-2 pointer-events-auto text-slate-300 hover:text-white transition-all"
+            >
+                <span className="text-lg">←</span>
+                <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Galerie</span>
+            </button>
+
+            <div className="bg-slate-900/90 backdrop-blur-md border border-white/10 rounded-xl p-2 px-4 shadow-2xl flex items-center gap-3 pointer-events-auto">
                 <IconSparkles className="text-primary w-5 h-5" />
-                <span className="text-sm font-bold text-white tracking-wide">Mind Map</span>
+                <span className="text-sm font-bold text-white tracking-wide max-w-[150px] truncate">{activeMap.name}</span>
                 <span className="text-[10px] text-slate-500 font-mono ml-2 border-l border-white/10 pl-2 hidden sm:inline-block">
                     {Math.round(zoom * 100)}%
                 </span>
             </div>
         </div>
 
-        {/* INSTRUCTIONS (Masqué sur mobile pour UX plus clean) */}
-        <div className="hidden md:block absolute top-6 right-6 z-[100] text-[10px] text-slate-500 bg-slate-900/50 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/5 pointer-events-none">
-             <span className="font-bold text-slate-300">Double-clic</span> créer • <span className="font-bold text-slate-300">Suppr</span> effacer • <span className="font-bold text-slate-300">Ctrl+Z</span> annuler
-        </div>
-
         {/* CONTROLS (ZOOM & UNDO) */}
         <div className="absolute bottom-24 md:bottom-6 right-6 z-[100] flex flex-col gap-4">
-            
-            {/* UNDO / REDO GROUP */}
             <div className="flex flex-col gap-2 bg-slate-900/50 p-1.5 rounded-full border border-white/10 backdrop-blur-md">
                 <button 
                     onClick={performUndo}
-                    disabled={historyIndex < 0}
+                    disabled={historyIndex <= 0}
                     className="p-2 md:p-2 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
                     title="Annuler (Ctrl+Z)"
                 >
                     <IconUndo className="w-5 h-5" />
                 </button>
-                {/* Optionnel: Bouton Redo si nécessaire, sinon on garde juste Undo pour l'instant pour la simplicité
-                <button 
-                    onClick={performRedo}
-                    disabled={historyIndex >= history.length - 1}
-                     className="p-2 md:p-2 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-30"
-                >
-                    <IconRedo className="w-5 h-5" />
-                </button>
-                */}
             </div>
 
-            {/* ZOOM GROUP */}
             <div className="flex flex-col gap-2">
                 <button 
                     onClick={handleZoomIn}
@@ -481,9 +488,6 @@ const MindMapView: React.FC = () => {
             className="flex-1 overflow-auto custom-scrollbar relative cursor-grab active:cursor-grabbing touch-pan-x touch-pan-y"
             onPointerMove={handleNodeMove}
             onPointerUp={handleNodeUp}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
         >
             <div 
                 className="relative origin-top-left transition-transform duration-75 ease-out"
@@ -553,7 +557,7 @@ const MindMapView: React.FC = () => {
                             width: `${NODE_WIDTH}px`,
                             transform: `translate3d(${item.position.x}px, ${item.position.y}px, 0)`,
                             cursor: 'grab',
-                            touchAction: 'none' // Important pour que le drag fonctionne sans scroller la page
+                            touchAction: 'none'
                         }}
                     >
                         <div className="flex items-center justify-between p-3 border-b border-white/5">
@@ -576,7 +580,7 @@ const MindMapView: React.FC = () => {
                                 className="w-full bg-transparent border-none text-sm font-bold text-slate-200 focus:text-white focus:outline-none resize-none placeholder-slate-600"
                                 value={item.title}
                                 placeholder="Titre..."
-                                onFocus={() => saveToHistory()} // Sauvegarder avant de commencer à éditer
+                                onFocus={() => saveToHistory()}
                                 onChange={(e) => setItems(prev => prev.map(i => i.id === item.id ? {...i, title: e.target.value} : i))}
                                 onBlur={() => db.updateItem(item.id, { title: item.title })}
                                 onPointerDown={(e) => e.stopPropagation()}

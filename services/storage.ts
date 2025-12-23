@@ -41,6 +41,23 @@ class StorageService {
     return data || [];
   }
 
+  // Helper pour obtenir le nombre d'items (utile pour la galerie de maps)
+  async getItemCountsByProject(): Promise<Record<string, number>> {
+      const { data } = await supabase.from('items').select('projectId');
+      const counts: Record<string, number> = {};
+      // Inbox count (projectId is null)
+      counts['INBOX'] = 0;
+      
+      data?.forEach((i: any) => {
+          if (i.projectId) {
+              counts[i.projectId] = (counts[i.projectId] || 0) + 1;
+          } else {
+              counts['INBOX'] = (counts['INBOX'] || 0) + 1;
+          }
+      });
+      return counts;
+  }
+
   async createItem(item: any): Promise<Item> {
     const payload = {
         state: ItemState.BACKLOG,
