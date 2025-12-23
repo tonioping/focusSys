@@ -11,7 +11,7 @@ interface ProjectDetailViewProps {
 }
 
 const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack }) => {
-  const { projects, items: allItems, addItem, updateItem, deleteItem } = useData();
+  const { projects, items: allItems, addItem, updateItem, deleteItem, notify } = useData();
   const [dragOverColumn, setDragOverColumn] = useState<ItemState | null>(null);
   
   // Create Item State
@@ -32,6 +32,17 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
   }, [isCreating]);
 
   const handleStateUpdate = (id: string, newState: ItemState) => {
+    // Vérifier la limite MAX_IN_PROGRESS si on déplace vers IN_PROGRESS
+    if (newState === ItemState.IN_PROGRESS) {
+        const currentItem = items.find(i => i.id === id);
+        if (currentItem?.state !== ItemState.IN_PROGRESS) {
+            const wipItemsCount = items.filter(i => i.state === ItemState.IN_PROGRESS).length;
+            if (wipItemsCount >= MAX_IN_PROGRESS) {
+                notify(`Limite de ${MAX_IN_PROGRESS} tâches en cours atteinte !`, "error");
+                return;
+            }
+        }
+    }
     updateItem(id, { state: newState });
   };
 

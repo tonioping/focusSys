@@ -28,6 +28,12 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
       LOW: 'text-slate-400 bg-slate-400/10'
   };
 
+  const handleDragStart = (e: React.DragEvent) => {
+    e.dataTransfer.setData('text/plain', item.id);
+    e.dataTransfer.effectAllowed = 'move';
+    // Ajoute une classe temporaire ou un effet visuel si nécessaire
+  };
+
   if (isEditing) {
       return (
         <div className="bg-white dark:bg-slate-900 border border-primary/50 rounded-2xl p-6 shadow-2xl animate-fade-in z-50 relative">
@@ -59,9 +65,13 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
   }
 
   return (
-    <div className="group relative">
+    <div 
+        draggable 
+        onDragStart={handleDragStart}
+        className="group relative cursor-grab active:cursor-grabbing"
+    >
         <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-2xl opacity-0 group-hover:opacity-100 transition duration-500 blur-sm"></div>
-        <div className="relative bg-white dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-white/5 rounded-2xl p-5 transition-all">
+        <div className="relative bg-white dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-white/5 rounded-2xl p-5 transition-all group-active:scale-[0.98]">
             <div className="flex items-start gap-4">
                 <button
                     onClick={() => onUpdateState(item.id, item.state === ItemState.DONE ? ItemState.IN_PROGRESS : ItemState.DONE)}
@@ -75,7 +85,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                 </button>
 
                 <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-3 mb-1.5 flex-wrap">
+                    <div className="flex items-center gap-3 mb-1.5 flex-wrap pointer-events-none">
                         {projectName && (
                             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest truncate max-w-[150px]">
                                 {projectName}
@@ -86,12 +96,12 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                         </span>
                     </div>
                     
-                    <h3 className={`text-base font-bold transition-colors ${item.state === ItemState.DONE ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200'}`}>
+                    <h3 className={`text-base font-bold transition-colors pointer-events-none ${item.state === ItemState.DONE ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200'}`}>
                         {item.title}
                     </h3>
                     
                     {item.description && (
-                        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 italic font-light leading-relaxed">
+                        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 italic font-light leading-relaxed pointer-events-none">
                             {item.description}
                         </p>
                     )}
@@ -109,15 +119,12 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
                 </div>
             </div>
 
-            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-between">
+            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-between pointer-events-none">
                 <div className="flex gap-4">
                     {item.state !== ItemState.IN_PROGRESS && item.state !== ItemState.DONE && (
-                        <button 
-                            onClick={() => onUpdateState(item.id, ItemState.IN_PROGRESS)}
-                            className="text-[10px] font-bold text-primary hover:underline uppercase tracking-widest"
-                        >
-                            Démarrer
-                        </button>
+                        <span className="text-[10px] font-bold text-primary uppercase tracking-widest opacity-60">
+                            Prêt pour focus
+                        </span>
                     )}
                 </div>
                 <span className="text-[10px] font-mono text-slate-400">{item.type}</span>
