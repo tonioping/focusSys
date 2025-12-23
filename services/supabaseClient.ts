@@ -1,122 +1,154 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-// Helper robuste pour récupérer les variables d'environnement (Vite, Next.js, Standard)
-const getEnv = (key: string) => {
-  // 1. Vérification Vite (Standard React actuel)
-  // @ts-ignore
-  if (typeof import.meta !== 'undefined' && import.meta.env) {
-    // @ts-ignore
-    if (import.meta.env[key]) return import.meta.env[key];
-    // @ts-ignore
-    if (import.meta.env[`VITE_${key}`]) return import.meta.env[`VITE_${key}`];
-  }
+// Mock Supabase Client pour développement local
+const STORAGE_KEY_PREFIX = 'focus_local_db_';
 
-  // 2. Vérification Process (Node/Legacy)
-  if (typeof process !== 'undefined' && process.env) {
-    if (process.env[key]) return process.env[key];
-    if (process.env[`VITE_${key}`]) return process.env[`VITE_${key}`];
-    if (process.env[`NEXT_PUBLIC_${key}`]) return process.env[`NEXT_PUBLIC_${key}`];
-  }
-  
-  // 3. Fallback fenêtre globale (Cloud IDEs comme Stackblitz/IDX)
-  // @ts-ignore
-  if (typeof window !== 'undefined' && window.process && window.process.env && window.process.env[key]) {
-      // @ts-ignore
-      return window.process.env[key];
-  }
-
-  return '';
-};
-
-const getSupabaseConfig = () => {
-  // Priorité 1 : Variables d'environnement (Méthode Sécurisée Standard)
-  // On cherche explicitement les variantes pour éviter toute ambiguïté
-  const envUrl = getEnv('VITE_SUPABASE_URL') || getEnv('NEXT_PUBLIC_SUPABASE_URL') || getEnv('SUPABASE_URL');
-  const envKey = getEnv('VITE_SUPABASE_ANON_KEY') || getEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY') || getEnv('SUPABASE_ANON_KEY');
-  
-  if (envUrl && envKey && envUrl.startsWith('http')) {
-      return { url: envUrl, key: envKey, source: 'env' };
-  }
-
-  // Priorité 2 : Stockage Local (Robust Cache)
-  if (typeof window !== 'undefined') {
-      const localUrl = localStorage.getItem('sb_url');
-      const localKey = localStorage.getItem('sb_key');
-      
-      // Validation de base pour éviter de charger des configurations corrompues
-      if (localUrl && localKey && localUrl.startsWith('http') && localKey.length > 20) {
-          return { url: localUrl, key: localKey, source: 'local' };
-      }
-  }
-
-  return null;
-};
-
-// Variable interne
-let internalClient: SupabaseClient | null = null;
-
-const initClient = () => {
-    const config = getSupabaseConfig();
-    if (config) {
-        try {
-            internalClient = createClient(config.url, config.key);
-            console.log(`✅ Supabase connecté via [${config.source}]`);
-        } catch (e) {
-            console.error("Erreur init Supabase:", e);
-            // En cas d'erreur critique (ex: URL invalide stockée), on nettoie le local storage
-            if (config.source === 'local') {
-                console.warn("Configuration locale corrompue détectée, nettoyage...");
-                localStorage.removeItem('sb_url');
-                localStorage.removeItem('sb_key');
-            }
+const getLocalData = (table: string) => {
+    const data = localStorage.getItem(STORAGE_KEY_PREFIX + table);
+    const parsed = data ? JSON.parse(data) : [];
+    
+    // Auto-Seed pour ne pas avoir une application vide au premier lancement
+    if (parsed.length === 0) {
+        if (table === 'projects') {
+            const seed = [{
+                id: 'p1',
+                name: 'Projet Démo Focus',
+                objective: 'Explorer les fonctionnalités de l\'application Focus.',
+                type: 'PROFESSIONAL',
+                status: 'ACTIVE',
+                createdAt: new Date().toISOString()
+            }];
+            localStorage.setItem(STORAGE_KEY_PREFIX + table, JSON.stringify(seed));
+            return seed;
+        }
+        if (table === 'items') {
+            const seed = [
+                { id: 'i1', title: 'Ma première tâche', description: 'Ceci est une tâche locale', type: 'TASK', state: 'BACKLOG', projectId: 'p1', priority: 'HIGH', position: { x: 1950, y: 1900 }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+                { id: 'i2', title: 'Une idée géniale', description: 'À explorer plus tard', type: 'IDEA', state: 'BACKLOG', projectId: null, priority: 'MEDIUM', position: { x: 2100, y: 2050 }, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+            ];
+            localStorage.setItem(STORAGE_KEY_PREFIX + table, JSON.stringify(seed));
+            return seed;
         }
     }
+    return parsed;
 };
 
-initClient();
+const setLocalData = (table: string, data: any) => {
+    localStorage.setItem(STORAGE_KEY_PREFIX + table, JSON.stringify(data));
+};
 
-export const isConfigured = () => !!internalClient || !!getSupabaseConfig();
+const createMockBuilder = (table: string, currentData: any[]) => {
+    const builder: any = {
+        _data: [...currentData],
+        error: null,
+        
+        select: (cols: string) => builder,
+        
+        eq: (col: string, val: any) => {
+            builder._data = builder._data.filter((i: any) => i[col] === val);
+            return builder;
+        },
+        
+        is: (col: string, val: any) => {
+            builder._data = builder._data.filter((i: any) => i[col] === val);
+            return builder;
+        },
+        
+        order: (col: string, { ascending = false } = {}) => {
+            builder._data.sort((a: any, b: any) => {
+                const valA = a[col];
+                const valB = b[col];
+                if (ascending) return valA > valB ? 1 : -1;
+                return valA < valB ? 1 : -1;
+            });
+            return builder;
+        },
+        
+        single: () => {
+            return Promise.resolve({ data: builder._data[0] || null, error: null });
+        },
 
-export const configureSupabase = (url: string, key: string) => {
-    // Validation stricte avant sauvegarde
-    if (!url.startsWith('http') || key.length < 20) {
-        console.error("Tentative de configuration invalide");
-        return false;
+        // Permet l'usage de await direct sur le builder pour récupérer data
+        then: (resolve: any) => {
+            resolve({ data: builder._data, error: null });
+        }
+    };
+    return builder;
+};
+
+export const supabase: any = {
+  auth: {
+    getSession: async () => ({
+        data: { session: { user: { email: 'local-architect@focus.sys', id: 'local-user-123' } } },
+        error: null
+    }),
+    getUser: async () => ({
+        data: { user: { email: 'local-architect@focus.sys', id: 'local-user-123' } },
+        error: null
+    }),
+    signOut: async () => {
+        localStorage.clear();
+        window.location.reload();
+        return { error: null };
+    },
+    onAuthStateChange: (callback: any) => {
+        callback('SIGNED_IN', { user: { email: 'local-architect@focus.sys' } });
+        return { data: { subscription: { unsubscribe: () => {} } } };
     }
+  },
 
-    localStorage.setItem('sb_url', url);
-    localStorage.setItem('sb_key', key);
+  from: (table: string) => ({
+    select: (cols: string = '*') => createMockBuilder(table, getLocalData(table)),
     
-    try {
-        internalClient = createClient(url, key);
-        return true;
-    } catch (e) {
-        console.error("Configuration failed:", e);
-        return false;
-    }
+    insert: (payload: any[]) => ({
+      select: () => ({
+        single: async () => {
+          const data = getLocalData(table);
+          const newItems = payload.map(item => ({
+            ...item,
+            id: Math.random().toString(36).substr(2, 9),
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }));
+          setLocalData(table, [...data, ...newItems]);
+          return { data: newItems[0], error: null };
+        }
+      })
+    }),
+
+    update: (updates: any) => ({
+      eq: (col: string, val: any) => ({
+        select: () => ({
+          single: async () => {
+            const data = getLocalData(table);
+            let updatedItem = null;
+            const newData = data.map((item: any) => {
+              if (item[col] === val) {
+                updatedItem = { ...item, ...updates, updatedAt: new Date().toISOString() };
+                return updatedItem;
+              }
+              return item;
+            });
+            setLocalData(table, newData);
+            return { data: updatedItem, error: null };
+          }
+        })
+      })
+    }),
+
+    delete: () => ({
+      eq: (col: string, val: any) => {
+        const data = getLocalData(table);
+        const newData = data.filter((item: any) => item[col] !== val);
+        setLocalData(table, newData);
+        return { error: null };
+      }
+    })
+  })
 };
 
+export const isConfigured = () => true;
+export const configureSupabase = (url: string, key: string) => true;
 export const resetConfig = () => {
-    localStorage.removeItem('sb_url');
-    localStorage.removeItem('sb_key');
-    internalClient = null;
+    localStorage.clear();
     window.location.reload();
 };
-
-const proxyHandler: ProxyHandler<any> = {
-    get: (_target, prop) => {
-        if (prop === 'then') return undefined;
-
-        if (!internalClient) {
-             initClient(); // Dernière tentative
-             if (!internalClient) {
-                 return undefined;
-             }
-        }
-        // @ts-ignore
-        const value = internalClient[prop];
-        return typeof value === 'function' ? value.bind(internalClient) : value;
-    }
-};
-
-export const supabase = new Proxy({}, proxyHandler) as SupabaseClient;
