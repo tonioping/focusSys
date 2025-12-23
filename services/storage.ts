@@ -33,14 +33,15 @@ class StorageService {
     return data || [];
   }
 
-  async createItem(item: Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'state'>): Promise<Item> {
+  async createItem(item: any): Promise<Item> {
     const payload = {
-        ...item,
         state: ItemState.BACKLOG,
-        priority: item.priority || 'MEDIUM',
+        priority: 'MEDIUM',
+        ...item,
         updatedAt: new Date().toISOString()
     };
-    const { data } = await supabase.from('items').insert([payload]).select().single();
+    const { data, error } = await supabase.from('items').insert([payload]).select().single();
+    if (error) throw error;
     return data;
   }
 
@@ -61,6 +62,10 @@ class StorageService {
   async createLink(sourceId: string, targetId: string): Promise<Link> {
     const { data } = await supabase.from('links').insert([{ sourceId, targetId }]).select().single();
     return data;
+  }
+
+  async deleteLink(id: string): Promise<void> {
+    await supabase.from('links').delete().eq('id', id);
   }
 }
 

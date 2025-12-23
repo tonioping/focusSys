@@ -4,235 +4,359 @@ import { db } from '../services/storage';
 import { Item, ItemType, Link } from '../types';
 import { IconSparkles, IconLink, IconPlus } from '../components/ui/Icons';
 
+// --- CONFIGURATION ---
+const CANVAS_SIZE = 4000;
+const INITIAL_SCROLL = 1750;
+const NODE_WIDTH = 240;
+const NODE_HEIGHT = 100;
+
 const MindMapView: React.FC = () => {
+  // --- STATE ---
   const [items, setItems] = useState<Item[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // Interaction States
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [linkingFromId, setLinkingFromId] = useState<string | null>(null);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [linkingSourceId, setLinkingSourceId] = useState<string | null>(null);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Mapping pour le dessin des lignes
-  const itemMap = useMemo(() => {
-    const map: Record<string, Item> = {};
-    items.forEach(item => { if(item.id) map[item.id] = item; });
-    return map;
-  }, [items]);
-
-  const loadData = async () => {
-    setLoading(true);
+  // --- DATA LOADING ---
+  const loadData = useCallback(async () => {
     try {
-      const [i, l] = await Promise.all([db.getItems(), db.getLinks()]);
+      setLoading(true);
+      const [fetchedItems, fetchedLinks] = await Promise.all([db.getItems(), db.getLinks()]);
       
-      // On s'assure que TOUS les éléments ont une position pour être visibles
-      const processedItems = i.map((item, index) => {
-        if (item.position) return item;
-        // Si pas de position, on les place en cercle au centre
-        const angle = (index / i.length) * Math.PI * 2;
-        const radius = 200 + Math.random() * 50;
-        return {
-          ...item,
-          position: { 
-            x: 2000 + Math.cos(angle) * radius, 
-            y: 2000 + Math.sin(angle) * radius 
-          }
-        };
+      const processedItems = fetchedItems.map((item, idx) => {
+          if (item.position) return item;
+          const angle = idx * 0.5;
+          const radius = 100 + (idx * 50);
+          return {
+              ...item,
+              position: {
+                  x: 2000 + Math.cos(angle) * radius,
+                  y: 2000 + Math.sin(angle) * radius
+              }
+          };
       });
-      
+
       setItems(processedItems);
-      setLinks(l);
-    } catch (err) {
-      console.error("MindMap Load Error:", err);
+      setLinks(fetchedLinks);
+    } catch (e) {
+      console.error("MindMap Load Error:", e);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-    // Centrage forcé du container
-    if (containerRef.current) {
-        containerRef.current.scrollLeft = 1750;
-        containerRef.current.scrollTop = 1750;
-    }
-  }, []);
+    // Center view on mount
+    setTimeout(() => {
+        if (containerRef.current) {
+            containerRef.current.scrollTo({ left: INITIAL_SCROLL, top: INITIAL_SCROLL, behavior: 'auto' });
+        }
+    }, 100);
+  }, [loadData]);
 
-  const handlePointerDown = useCallback((e: React.PointerEvent, id: string) => {
-    e.stopPropagation();
-    if (linkingFromId) {
-      completeLink(id);
-      return;
-    }
-    const target = e.currentTarget as HTMLElement;
-    const rect = target.getBoundingClientRect();
-    setOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-    setDraggingId(id);
-    target.setPointerCapture(e.pointerId);
-  }, [linkingFromId]);
+  // --- KEYBOARD SHORTCUTS ---
+  useEffect(() => {
+    const handleKeyDown = async (e: KeyboardEvent) => {
+        if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+            const isLink = links.find(l => l.id === selectedId);
+            if (isLink) {
+                setLinks(prev => prev.filter(l => l.id !== selectedId));
+                await db.deleteLink(selectedId);
+                setSelectedId(null);
+            } else {
+                setItems(prev => prev.filter(i => i.id !== selectedId));
+                setLinks(prev => prev.filter(l => l.sourceId !== selectedId && l.targetId !== selectedId));
+                await db.deleteItem(selectedId);
+                setSelectedId(null);
+            }
+        }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedId, links]);
 
-  const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    if (!draggingId || !containerRef.current) return;
-    const containerRect = containerRef.current.getBoundingClientRect();
-    
-    // Calcul de la position relative au container scrollable
-    const x = e.clientX - containerRect.left + containerRef.current.scrollLeft - offset.x;
-    const y = e.clientY - containerRect.top + containerRef.current.scrollTop - offset.y;
-    
-    setItems(prev => prev.map(item => 
-      item.id === draggingId ? { ...item, position: { x, y } } : item
-    ));
-  }, [draggingId, offset]);
 
-  const handlePointerUp = async () => {
-    if (!draggingId) return;
-    const item = items.find(i => i.id === draggingId);
-    if (item?.position) {
-        await db.updateItem(item.id, { position: item.position });
-    }
-    setDraggingId(null);
+  // --- INTERACTION HANDLERS ---
+
+  const handleCanvasClick = (e: React.MouseEvent) => {
+      setSelectedId(null);
+      setLinkingSourceId(null);
   };
 
-  const completeLink = async (targetId: string) => {
-    if (!linkingFromId || linkingFromId === targetId) { setLinkingFromId(null); return; }
-    try {
-      const newLink = await db.createLink(linkingFromId, targetId);
+  const createNodeAt = async (x: number, y: number) => {
+      try {
+          const newItem = await db.createItem({
+              title: 'Nouvelle idée',
+              description: '',
+              type: ItemType.IDEA,
+              projectId: null,
+              position: { x, y }
+          });
+          setItems(prev => [...prev, newItem]);
+          setSelectedId(newItem.id);
+      } catch (e) {
+          console.error("Failed to create node", e);
+      }
+  };
+
+  const handleCanvasDoubleClick = (e: React.MouseEvent) => {
+      // Important: prevent default to avoid selecting text etc.
+      e.preventDefault();
+      
+      const rect = e.currentTarget.getBoundingClientRect();
+      
+      // CALCULE CORRECT DES COORDONNÉES :
+      // rect.left est déjà décalé par le scroll (devient négatif quand on scroll vers la droite).
+      // Donc (clientX - rect.left) donne la coordonnée locale exacte dans le conteneur géant.
+      const x = e.clientX - rect.left - (NODE_WIDTH / 2);
+      const y = e.clientY - rect.top - (NODE_HEIGHT / 2);
+
+      createNodeAt(x, y);
+  };
+
+  const handleAddCenterNode = () => {
+      if (!containerRef.current) return;
+      const scrollLeft = containerRef.current.scrollLeft;
+      const scrollTop = containerRef.current.scrollTop;
+      const viewportW = containerRef.current.clientWidth;
+      const viewportH = containerRef.current.clientHeight;
+
+      const x = scrollLeft + (viewportW / 2) - (NODE_WIDTH / 2);
+      const y = scrollTop + (viewportH / 2) - (NODE_HEIGHT / 2);
+
+      createNodeAt(x, y);
+  };
+
+  const handleNodeDown = (e: React.PointerEvent, id: string) => {
+      e.stopPropagation();
+      if (linkingSourceId) {
+          if (linkingSourceId !== id) {
+              createLink(linkingSourceId, id);
+          }
+          setLinkingSourceId(null);
+          return;
+      }
+      
+      setSelectedId(id);
+      const target = e.currentTarget as HTMLElement;
+      const rect = target.getBoundingClientRect();
+      setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+      setDraggingId(id);
+      target.setPointerCapture(e.pointerId);
+  };
+
+  const handleNodeMove = (e: React.PointerEvent) => {
+      if (!containerRef.current) return;
+      
+      const containerRect = containerRef.current.getBoundingClientRect();
+      const absoluteX = e.clientX - containerRect.left + containerRef.current.scrollLeft;
+      const absoluteY = e.clientY - containerRect.top + containerRef.current.scrollTop;
+      
+      setMousePos({ x: absoluteX, y: absoluteY });
+
+      if (draggingId) {
+        const x = absoluteX - dragOffset.x;
+        const y = absoluteY - dragOffset.y;
+        setItems(prev => prev.map(i => i.id === draggingId ? { ...i, position: { x, y } } : i));
+      }
+  };
+
+  const handleNodeUp = async (e: React.PointerEvent) => {
+      if (draggingId) {
+          const item = items.find(i => i.id === draggingId);
+          if (item && item.position) {
+              await db.updateItem(item.id, { position: item.position });
+          }
+          setDraggingId(null);
+      }
+  };
+
+  const startLinking = (e: React.MouseEvent, id: string) => {
+      e.stopPropagation();
+      setLinkingSourceId(id);
+      setSelectedId(id);
+  };
+
+  const createLink = async (sourceId: string, targetId: string) => {
+      if (links.some(l => (l.sourceId === sourceId && l.targetId === targetId) || (l.sourceId === targetId && l.targetId === sourceId))) return;
+      const newLink = await db.createLink(sourceId, targetId);
       setLinks(prev => [...prev, newLink]);
-    } catch (e) {
-      console.error("Link creation error", e);
-    } finally {
-      setLinkingFromId(null);
-    }
   };
 
-  const handleAddQuickIdea = async () => {
-    const newItem = await db.createItem({
-        title: 'Nouvelle idée',
-        description: '',
-        type: ItemType.IDEA,
-        projectId: null,
-        priority: 'MEDIUM',
-        dueDate: null,
-        position: { x: 2000 + (Math.random() - 0.5) * 100, y: 2000 + (Math.random() - 0.5) * 100 }
-    });
-    setItems(prev => [...prev, newItem]);
+  const getNodeCenter = (id: string) => {
+      const item = items.find(i => i.id === id);
+      if (!item || !item.position) return { x: 0, y: 0 };
+      return {
+          x: item.position.x + (NODE_WIDTH / 2),
+          y: item.position.y + 45
+      };
   };
 
-  const centerMap = () => {
-    if (containerRef.current) {
-        containerRef.current.scrollTo({ left: 1750, top: 1750, behavior: 'smooth' });
-    }
+  const getPath = (start: {x: number, y: number}, end: {x: number, y: number}) => {
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      const controlOffset = Math.min(dist * 0.5, 150);
+      return `M ${start.x} ${start.y} C ${start.x} ${start.y + controlOffset}, ${end.x} ${end.y - controlOffset}, ${end.x} ${end.y}`;
   };
 
   if (loading) return (
-    <div className="h-full w-full bg-slate-950 flex flex-col items-center justify-center space-y-4">
-        <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-        <p className="text-slate-500 font-mono text-[10px] uppercase tracking-widest">Initialisation de la carte...</p>
-    </div>
+      <div className="h-full w-full bg-[#020617] flex items-center justify-center">
+          <div className="animate-pulse text-slate-500 font-mono text-xs uppercase tracking-widest">Initialisation de l'espace...</div>
+      </div>
   );
 
   return (
-    <div className="h-full w-full bg-[#020617] relative overflow-hidden flex flex-col">
-      {/* HUD Bar */}
-      <div className="absolute top-6 left-6 right-6 z-40 flex items-center justify-between pointer-events-none">
-          <div className="flex items-center gap-4 pointer-events-auto">
-              <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-3 bg-slate-900/80 backdrop-blur-xl px-5 py-3 rounded-2xl border border-white/10 shadow-2xl">
-                <IconSparkles className="text-primary w-5 h-5" /> Mind Map
-              </h2>
-              <button 
-                onClick={handleAddQuickIdea}
-                className="bg-white text-black px-5 py-3 rounded-2xl text-xs font-bold flex items-center gap-2 hover:bg-slate-200 transition-all shadow-xl active:scale-95"
-              >
-                <IconPlus className="w-4 h-4" /> Idée
-              </button>
-          </div>
-          
-          <button 
-            onClick={centerMap}
-            className="pointer-events-auto bg-slate-900/80 text-white px-4 py-3 rounded-2xl text-[10px] font-bold uppercase tracking-widest border border-white/10 hover:bg-slate-800 transition-all"
-          >
-            Recentrer
-          </button>
-      </div>
-
-      <div ref={containerRef} className="flex-1 relative overflow-auto custom-scrollbar select-none cursor-grab active:cursor-grabbing">
-        <div className="relative" style={{ width: '4000px', height: '4000px', background: 'radial-gradient(circle, rgba(255,255,255,0.02) 1px, transparent 1px)', backgroundSize: '50px 50px' }}>
-          
-          {/* Couche des Liens (SVG) */}
-          <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
-            {links.map(link => {
-              const s = itemMap[link.sourceId]?.position;
-              const t = itemMap[link.targetId]?.position;
-              if (!s || !t) return null;
-              return (
-                <line 
-                    key={link.id} 
-                    x1={s.x + 110} y1={s.y + 35} 
-                    x2={t.x + 110} y2={t.y + 35} 
-                    stroke="rgba(139, 92, 246, 0.4)" 
-                    strokeWidth="1.5"
-                    strokeDasharray="5 5"
-                />
-              );
-            })}
-            {linkingFromId && itemMap[linkingFromId] && (
-                <line 
-                    x1={itemMap[linkingFromId].position!.x + 110} 
-                    y1={itemMap[linkingFromId].position!.y + 35}
-                    x2={containerRef.current ? 2000 : 0} // Visual feedback needed here ideally with mouse tracking
-                    y2={containerRef.current ? 2000 : 0}
-                    stroke="rgba(139, 92, 246, 0.8)"
-                    strokeWidth="2"
-                />
-            )}
-          </svg>
-
-          {/* Couche des Éléments (Nodes) */}
-          {items.map(item => (
-            <div
-              key={item.id}
-              onPointerDown={(e) => handlePointerDown(e, item.id)}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              className={`absolute w-[220px] rounded-2xl border bg-slate-900/95 backdrop-blur-xl p-4 shadow-2xl cursor-grab active:cursor-grabbing transition-shadow ${draggingId === item.id ? 'z-50 border-primary ring-4 ring-primary/20 shadow-primary/20' : 'z-30 border-white/10 hover:border-white/30'}`}
-              style={{ transform: `translate3d(${item.position?.x || 0}px, ${item.position?.y || 0}px, 0)` }}
-            >
-              <div className="flex justify-between items-center mb-2">
-                <span className={`text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded ${item.type === ItemType.IDEA ? 'bg-fuchsia-500/10 text-fuchsia-400' : 'bg-blue-500/10 text-blue-400'}`}>
-                    {item.type}
-                </span>
-                <button 
-                    onPointerDown={(e) => { e.stopPropagation(); setLinkingFromId(item.id); }} 
-                    className={`p-1.5 rounded-lg transition-all ${linkingFromId === item.id ? 'bg-primary text-white scale-110 shadow-lg shadow-primary/50' : 'text-slate-600 hover:text-white hover:bg-white/5'}`}
-                    title="Créer un lien"
-                >
-                    <IconLink className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <textarea 
-                rows={2}
-                className="bg-transparent border-none text-[13px] font-bold w-full focus:outline-none text-white resize-none leading-tight placeholder-slate-700"
-                value={item.title}
-                placeholder="Sans titre..."
-                onChange={(e) => setItems(prev => prev.map(i => i.id === item.id ? {...i, title: e.target.value} : i))}
-                onBlur={() => db.updateItem(item.id, { title: item.title })}
-                onPointerDown={(e) => e.stopPropagation()}
-              />
+    <div className="h-full w-full bg-[#020617] relative flex flex-col overflow-hidden">
+        
+        {/* TOP BAR */}
+        <div className="absolute top-6 left-6 z-50 flex items-center gap-4 pointer-events-none">
+            <div className="bg-slate-900/90 backdrop-blur-md border border-white/10 rounded-2xl p-2 px-4 shadow-2xl flex items-center gap-3 pointer-events-auto">
+                <IconSparkles className="text-primary w-5 h-5" />
+                <span className="text-sm font-bold text-white tracking-wide">Mind Map</span>
             </div>
-          ))}
-          
-          {items.length === 0 && !loading && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="text-center bg-slate-900/50 backdrop-blur-md p-10 rounded-3xl border border-dashed border-white/10">
-                      <p className="text-slate-500 text-sm mb-4">Votre carte est vide.</p>
-                      <button onClick={handleAddQuickIdea} className="text-primary font-bold text-xs uppercase tracking-widest hover:underline">
-                          Créer ma première idée
-                      </button>
-                  </div>
-              </div>
-          )}
+            
+            <button 
+                onClick={handleAddCenterNode}
+                className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto transition-transform active:scale-95 border border-white/10"
+            >
+                <IconPlus className="w-4 h-4" />
+                <span className="text-xs font-bold uppercase tracking-wider">Ajouter</span>
+            </button>
         </div>
-      </div>
+
+        <div className="absolute top-6 right-6 z-50 text-[10px] text-slate-500 bg-slate-900/50 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/5 pointer-events-none">
+             <span className="font-bold text-slate-300">Double-clic</span> pour créer • <span className="font-bold text-slate-300">Suppr</span> pour effacer
+        </div>
+
+        {/* RECENTER BUTTON */}
+        <button 
+            onClick={() => containerRef.current?.scrollTo({ left: INITIAL_SCROLL, top: INITIAL_SCROLL, behavior: 'smooth' })}
+            className="absolute bottom-6 right-6 z-50 bg-slate-800 hover:bg-slate-700 text-white p-3 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
+            title="Recentrer la vue"
+        >
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+
+        {/* MAIN CANVAS */}
+        <div 
+            ref={containerRef}
+            className="flex-1 overflow-auto custom-scrollbar relative cursor-grab active:cursor-grabbing"
+            onPointerMove={handleNodeMove}
+            onPointerUp={handleNodeUp}
+        >
+            <div 
+                className="relative"
+                style={{ width: `${CANVAS_SIZE}px`, height: `${CANVAS_SIZE}px` }}
+                onPointerDown={handleCanvasClick}
+                onDoubleClick={handleCanvasDoubleClick}
+            >
+                {/* GRID BACKGROUND */}
+                <div className="absolute inset-0 pointer-events-none opacity-20" 
+                     style={{ 
+                         backgroundImage: 'radial-gradient(circle, #475569 1px, transparent 1px)', 
+                         backgroundSize: '40px 40px' 
+                     }} 
+                />
+
+                {/* SVG LAYER FOR LINKS */}
+                <svg className="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible">
+                    <defs>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#475569" />
+                        </marker>
+                    </defs>
+                    
+                    {links.map(link => {
+                        const start = getNodeCenter(link.sourceId);
+                        const end = getNodeCenter(link.targetId);
+                        const isSelected = selectedId === link.id;
+                        if (start.x === 0 || end.x === 0) return null;
+
+                        return (
+                            <g key={link.id} onClick={(e) => { e.stopPropagation(); setSelectedId(link.id); }} className="pointer-events-auto cursor-pointer group">
+                                <path d={getPath(start, end)} stroke="transparent" strokeWidth="15" fill="none" />
+                                <path 
+                                    d={getPath(start, end)}
+                                    stroke={isSelected ? "#8b5cf6" : "#475569"} 
+                                    strokeWidth={isSelected ? "3" : "2"} 
+                                    fill="none"
+                                    strokeDasharray={isSelected ? "none" : "5 5"}
+                                    markerEnd="url(#arrowhead)"
+                                    className="transition-colors duration-300"
+                                />
+                            </g>
+                        );
+                    })}
+
+                    {linkingSourceId && (
+                        <path 
+                            d={getPath(getNodeCenter(linkingSourceId), mousePos)}
+                            stroke="#8b5cf6" strokeWidth="2" strokeDasharray="4 4" fill="none" className="animate-pulse"
+                        />
+                    )}
+                </svg>
+
+                {/* NODES LAYER */}
+                {items.map(item => item.position && (
+                    <div
+                        key={item.id}
+                        onPointerDown={(e) => handleNodeDown(e, item.id)}
+                        className={`absolute flex flex-col bg-slate-900/95 backdrop-blur-xl border rounded-2xl shadow-2xl transition-shadow duration-200 group ${
+                            selectedId === item.id ? 'border-primary ring-2 ring-primary/30 z-50' : 'border-white/10 hover:border-white/30 z-20'
+                        }`}
+                        style={{ 
+                            width: `${NODE_WIDTH}px`,
+                            transform: `translate3d(${item.position.x}px, ${item.position.y}px, 0)`,
+                            cursor: 'grab'
+                        }}
+                    >
+                        <div className="flex items-center justify-between p-3 border-b border-white/5">
+                            <div className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${
+                                item.type === ItemType.IDEA ? 'bg-fuchsia-500/20 text-fuchsia-300' : 'bg-slate-700 text-slate-300'
+                            }`}>
+                                {item.type}
+                            </div>
+                            <button
+                                onPointerDown={(e) => startLinking(e, item.id)}
+                                className={`p-1.5 rounded-lg hover:bg-white/10 transition-colors ${linkingSourceId === item.id ? 'text-primary bg-primary/10' : 'text-slate-500 hover:text-white'}`}
+                                title="Créer un lien"
+                            >
+                                <IconLink className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                        <div className="p-3">
+                            <textarea 
+                                rows={2}
+                                className="w-full bg-transparent border-none text-sm font-bold text-slate-200 focus:text-white focus:outline-none resize-none placeholder-slate-600"
+                                value={item.title}
+                                placeholder="Titre..."
+                                onChange={(e) => setItems(prev => prev.map(i => i.id === item.id ? {...i, title: e.target.value} : i))}
+                                onBlur={() => db.updateItem(item.id, { title: item.title })}
+                                onPointerDown={(e) => e.stopPropagation()}
+                            />
+                        </div>
+                    </div>
+                ))}
+
+                {items.length === 0 && (
+                    <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none opacity-50">
+                        <div className="text-6xl mb-4">🧠</div>
+                        <h3 className="text-2xl font-bold text-white mb-2">Espace Vide</h3>
+                        <p className="text-slate-400">Double-cliquez pour ajouter une idée.</p>
+                    </div>
+                )}
+            </div>
+        </div>
     </div>
   );
 };
