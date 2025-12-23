@@ -1,8 +1,8 @@
 
 import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { db } from '../services/storage';
-import { Item, ItemType, Link } from '../types';
-import { IconSparkles, IconLink, IconPlus } from '../components/ui/Icons';
+import { Item, ItemState, ItemType, Link } from '../types';
+import { IconSparkles, IconLink } from '../components/ui/Icons';
 
 // --- CONFIGURATION ---
 const CANVAS_SIZE = 4000;
@@ -93,46 +93,50 @@ const MindMapView: React.FC = () => {
   };
 
   const createNodeAt = async (x: number, y: number) => {
+      // 1. CREATION OPTIMISTE (Feedback immédiat)
+      const tempId = `temp-${Date.now()}`;
+      const tempItem: Item = {
+          id: tempId,
+          title: 'Nouvelle idée',
+          description: '',
+          type: ItemType.IDEA,
+          state: ItemState.BACKLOG,
+          projectId: null,
+          priority: 'MEDIUM',
+          dueDate: null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          position: { x, y }
+      };
+
+      setItems(prev => [...prev, tempItem]);
+      setSelectedId(tempId);
+
       try {
-          const newItem = await db.createItem({
-              title: 'Nouvelle idée',
-              description: '',
-              type: ItemType.IDEA,
-              projectId: null,
-              position: { x, y }
+          // 2. PERSISTANCE
+          const createdItem = await db.createItem({
+              title: tempItem.title,
+              description: tempItem.description,
+              type: tempItem.type,
+              projectId: tempItem.projectId,
+              position: tempItem.position
           });
-          setItems(prev => [...prev, newItem]);
-          setSelectedId(newItem.id);
+
+          // 3. REMPLACEMENT ID TEMPORAIRE PAR ID RÉEL
+          setItems(prev => prev.map(i => i.id === tempId ? createdItem : i));
+          setSelectedId(createdItem.id);
       } catch (e) {
           console.error("Failed to create node", e);
+          // Rollback en cas d'erreur
+          setItems(prev => prev.filter(i => i.id !== tempId));
       }
   };
 
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
-      // Important: prevent default to avoid selecting text etc.
       e.preventDefault();
-      
       const rect = e.currentTarget.getBoundingClientRect();
-      
-      // CALCULE CORRECT DES COORDONNÉES :
-      // rect.left est déjà décalé par le scroll (devient négatif quand on scroll vers la droite).
-      // Donc (clientX - rect.left) donne la coordonnée locale exacte dans le conteneur géant.
       const x = e.clientX - rect.left - (NODE_WIDTH / 2);
       const y = e.clientY - rect.top - (NODE_HEIGHT / 2);
-
-      createNodeAt(x, y);
-  };
-
-  const handleAddCenterNode = () => {
-      if (!containerRef.current) return;
-      const scrollLeft = containerRef.current.scrollLeft;
-      const scrollTop = containerRef.current.scrollTop;
-      const viewportW = containerRef.current.clientWidth;
-      const viewportH = containerRef.current.clientHeight;
-
-      const x = scrollLeft + (viewportW / 2) - (NODE_WIDTH / 2);
-      const y = scrollTop + (viewportH / 2) - (NODE_HEIGHT / 2);
-
       createNodeAt(x, y);
   };
 
@@ -173,7 +177,7 @@ const MindMapView: React.FC = () => {
   const handleNodeUp = async (e: React.PointerEvent) => {
       if (draggingId) {
           const item = items.find(i => i.id === draggingId);
-          if (item && item.position) {
+          if (item && item.position && !item.id.startsWith('temp-')) {
               await db.updateItem(item.id, { position: item.position });
           }
           setDraggingId(null);
@@ -218,30 +222,22 @@ const MindMapView: React.FC = () => {
   return (
     <div className="h-full w-full bg-[#020617] relative flex flex-col overflow-hidden">
         
-        {/* TOP BAR */}
-        <div className="absolute top-6 left-6 z-50 flex items-center gap-4 pointer-events-none">
+        {/* TOP BAR - Z-Index 100 pour être au-dessus de tout */}
+        <div className="absolute top-6 left-6 z-[100] flex items-center gap-4 pointer-events-none">
             <div className="bg-slate-900/90 backdrop-blur-md border border-white/10 rounded-2xl p-2 px-4 shadow-2xl flex items-center gap-3 pointer-events-auto">
                 <IconSparkles className="text-primary w-5 h-5" />
                 <span className="text-sm font-bold text-white tracking-wide">Mind Map</span>
             </div>
-            
-            <button 
-                onClick={handleAddCenterNode}
-                className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto transition-transform active:scale-95 border border-white/10"
-            >
-                <IconPlus className="w-4 h-4" />
-                <span className="text-xs font-bold uppercase tracking-wider">Ajouter</span>
-            </button>
         </div>
 
-        <div className="absolute top-6 right-6 z-50 text-[10px] text-slate-500 bg-slate-900/50 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/5 pointer-events-none">
+        <div className="absolute top-6 right-6 z-[100] text-[10px] text-slate-500 bg-slate-900/50 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/5 pointer-events-none">
              <span className="font-bold text-slate-300">Double-clic</span> pour créer • <span className="font-bold text-slate-300">Suppr</span> pour effacer
         </div>
 
         {/* RECENTER BUTTON */}
         <button 
             onClick={() => containerRef.current?.scrollTo({ left: INITIAL_SCROLL, top: INITIAL_SCROLL, behavior: 'smooth' })}
-            className="absolute bottom-6 right-6 z-50 bg-slate-800 hover:bg-slate-700 text-white p-3 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
+            className="absolute bottom-6 right-6 z-[100] bg-slate-800 hover:bg-slate-700 text-white p-3 rounded-full shadow-lg border border-white/10 transition-transform active:scale-95"
             title="Recentrer la vue"
         >
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
