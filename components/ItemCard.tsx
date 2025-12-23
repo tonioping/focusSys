@@ -1,6 +1,7 @@
+
 import React, { useState } from 'react';
 import { Item, ItemState, ItemType } from '../types';
-import { IconCheckCircle, IconCircle, IconSparkles } from './ui/Icons';
+import { IconCheckCircle, IconCircle, IconSparkles, IconTrash } from './ui/Icons';
 import { refineItemWithGemini } from '../services/geminiService';
 
 interface ItemCardProps {
@@ -8,9 +9,10 @@ interface ItemCardProps {
   projectName?: string;
   onUpdateState: (id: string, newState: ItemState) => void;
   onUpdateDetails: (id: string, details: Partial<Item>) => void;
+  onDelete?: (id: string) => void;
 }
 
-const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, onUpdateDetails }) => {
+const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, onUpdateDetails, onDelete }) => {
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
 
@@ -89,7 +91,18 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projectName, onUpdateState, o
             </p>
           </div>
 
-          <div className="flex items-center pl-2">
+          <div className="flex items-center gap-3 pl-2">
+            {/* Delete Button - Only visible on hover if onDelete provided */}
+            {onDelete && (
+                <button
+                    onClick={(e) => { e.stopPropagation(); onDelete(item.id); }}
+                    className="text-slate-600 hover:text-red-400 transition-all opacity-0 group-hover:opacity-100 transform hover:scale-110"
+                    title="Supprimer"
+                >
+                    <IconTrash className="w-4 h-4" />
+                </button>
+            )}
+
             {item.state !== ItemState.DONE && (
               <button
                 onClick={() => onUpdateState(item.id, ItemState.DONE)}

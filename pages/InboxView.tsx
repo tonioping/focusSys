@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { db } from '../services/storage.ts';
 import { Item, ItemState, ItemType } from '../types.ts';
@@ -56,6 +57,19 @@ const InboxView: React.FC = () => {
     } finally {
       setIsResearching(false);
     }
+  };
+
+  const handleDelete = async (id: string) => {
+      if (window.confirm("Voulez-vous vraiment supprimer cette idée ?")) {
+          try {
+              await db.deleteItem(id);
+              // Optimistic UI update
+              setItems(prev => prev.filter(i => i.id !== id));
+          } catch (err: any) {
+              setError("Erreur suppression: " + err.message);
+              refreshItems(); // Revert in case of error
+          }
+      }
   };
 
   return (
@@ -127,6 +141,7 @@ const InboxView: React.FC = () => {
                         item={item} 
                         onUpdateState={async (id, s) => { await db.updateItem(id, { state: s }); refreshItems(); }}
                         onUpdateDetails={async (id, d) => { await db.updateItem(id, d); refreshItems(); }}
+                        onDelete={handleDelete}
                     />
                 </div>
             ))}
