@@ -1,6 +1,6 @@
 
 import React, { ReactNode, useState, useEffect } from 'react';
-import { IconLayout, IconTarget, IconLightbulb, IconMap, IconSettings } from './ui/Icons.tsx';
+import { IconLayout, IconTarget, IconLightbulb, IconMap, IconSettings, IconSun, IconMoon } from './ui/Icons.tsx';
 import { supabase, resetConfig } from '../services/supabaseClient.ts';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP' | 'SETTINGS';
@@ -13,22 +13,47 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) => {
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [isDark, setIsDark] = useState(true);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
         setUserEmail(user?.email || null);
     });
+
+    // Theme Logic initialization
+    const saved = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const shouldBeDark = saved === 'dark' || (!saved && prefersDark);
+    
+    setIsDark(shouldBeDark);
+    // Note: 'dark' class is already on html by default in index.html, this ensures sync
+    if (shouldBeDark) {
+        document.documentElement.classList.add('dark');
+    } else {
+        document.documentElement.classList.remove('dark');
+    }
   }, []);
+
+  const toggleTheme = () => {
+    const newMode = !isDark;
+    setIsDark(newMode);
+    localStorage.setItem('theme', newMode ? 'dark' : 'light');
+    if (newMode) {
+        document.documentElement.classList.add('dark');
+    } else {
+        document.documentElement.classList.remove('dark');
+    }
+  };
 
   const handleSignOut = async () => {
       await supabase.auth.signOut();
   };
 
   return (
-    <div className="h-screen flex flex-col md:flex-row bg-transparent">
+    <div className="h-screen flex flex-col md:flex-row bg-background text-slate-900 dark:text-white transition-colors duration-300">
       
       {/* --- MOBILE TOP BAR --- */}
-      <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 z-50">
+      <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200 dark:border-white/5 flex items-center justify-between px-4 z-50 transition-colors">
          <div 
             onClick={() => onNavigate('TODAY')}
             className="flex items-center space-x-2 cursor-pointer"
@@ -36,15 +61,20 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center text-white font-bold text-xs">
               FS
             </div>
-            <span className="font-bold text-lg tracking-tight text-white">FocusSys</span>
+            <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">FocusSys</span>
          </div>
-         <button onClick={() => onNavigate('SETTINGS')} className="text-slate-500 p-2 hover:text-white transition-colors">
-            <IconSettings className="w-5 h-5" />
-         </button>
+         <div className="flex items-center gap-2">
+             <button onClick={toggleTheme} className="p-2 text-slate-500 hover:text-primary transition-colors rounded-full hover:bg-slate-100 dark:hover:bg-white/5">
+                {isDark ? <IconSun className="w-5 h-5" /> : <IconMoon className="w-5 h-5" />}
+             </button>
+             <button onClick={() => onNavigate('SETTINGS')} className="text-slate-500 p-2 hover:text-primary transition-colors">
+                <IconSettings className="w-5 h-5" />
+             </button>
+         </div>
       </header>
 
       {/* --- DESKTOP SIDEBAR --- */}
-      <aside className="hidden md:flex w-20 lg:w-64 border-r border-white/5 bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full">
+      <aside className="hidden md:flex w-20 lg:w-64 border-r border-slate-200 dark:border-white/5 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full transition-colors">
         <div 
             onClick={() => onNavigate('TODAY')}
             className="mb-10 px-2 flex items-center justify-center lg:justify-start space-x-3 mt-2 cursor-pointer group"
@@ -52,7 +82,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg shadow-[0_0_15px_rgba(139,92,246,0.5)] flex items-center justify-center text-white font-bold text-xs group-hover:scale-110 transition-transform duration-300">
               FS
             </div>
-            <h1 className="hidden lg:block text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400 tracking-tight">FocusSys</h1>
+            <h1 className="hidden lg:block text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-400 tracking-tight">FocusSys</h1>
         </div>
 
         <nav className="flex-1 space-y-2 w-full">
@@ -82,7 +112,17 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
           />
         </nav>
         
-        <div className="hidden lg:block mt-auto pt-6 border-t border-white/5 space-y-4">
+        <div className="hidden lg:block mt-auto pt-6 border-t border-slate-200 dark:border-white/5 space-y-4">
+            <button 
+                onClick={toggleTheme}
+                className="w-full flex items-center space-x-3 p-3 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors group"
+            >
+                <span className="group-hover:scale-110 transition-transform">
+                    {isDark ? <IconSun className="w-5 h-5" /> : <IconMoon className="w-5 h-5" />}
+                </span>
+                <span className="text-sm font-medium">{isDark ? 'Mode Clair' : 'Mode Sombre'}</span>
+            </button>
+
             <NavButton 
                 active={currentView === 'SETTINGS'} 
                 onClick={() => onNavigate('SETTINGS')}
@@ -92,13 +132,13 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
 
             {userEmail && (
                 <div className="px-2 mb-2 pt-2">
-                    <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1">Session active</p>
-                    <p className="text-xs text-slate-300 truncate font-mono">{userEmail}</p>
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Session active</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate font-mono">{userEmail}</p>
                 </div>
             )}
             <button 
                 onClick={handleSignOut}
-                className="w-full flex items-center space-x-3 p-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+                className="w-full flex items-center space-x-3 p-3 rounded-xl text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-white hover:bg-red-50 dark:hover:bg-white/5 transition-colors"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                 <span className="text-sm font-medium">Déconnexion</span>
@@ -118,7 +158,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       </main>
 
       {/* --- MOBILE BOTTOM NAV --- */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900/90 backdrop-blur-lg border-t border-white/10 px-4 py-2 flex justify-between items-center z-50 pb-safe">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200 dark:border-white/10 px-4 py-2 flex justify-between items-center z-50 pb-safe transition-colors">
           <MobileNavButton 
             active={currentView === 'TODAY'}
             onClick={() => onNavigate('TODAY')}
@@ -161,15 +201,15 @@ const NavButton: React.FC<NavButtonProps> = ({ active, onClick, icon, label }) =
     onClick={onClick}
     className={`group w-full flex items-center lg:space-x-3 p-3 rounded-xl transition-all duration-300 relative overflow-hidden ${
       active
-        ? 'text-white shadow-[0_0_20px_rgba(139,92,246,0.15)]'
-        : 'text-slate-400 hover:text-white hover:bg-white/5'
+        ? 'text-primary dark:text-white shadow-[0_0_20px_rgba(139,92,246,0.15)] bg-primary/5 dark:bg-transparent'
+        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
     }`}
   >
     {active && (
-        <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-transparent border-l-2 border-primary opacity-100" />
+        <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent border-l-2 border-primary opacity-100" />
     )}
     
-    <span className={`relative z-10 transition-transform duration-300 ${active ? 'text-primary scale-110' : 'group-hover:text-slate-200'}`}>
+    <span className={`relative z-10 transition-transform duration-300 ${active ? 'text-primary scale-110' : 'group-hover:text-slate-900 dark:group-hover:text-slate-200'}`}>
         {icon}
     </span>
     <span className="hidden lg:block relative z-10 font-medium text-sm">{label}</span>
@@ -179,7 +219,7 @@ const NavButton: React.FC<NavButtonProps> = ({ active, onClick, icon, label }) =
 const MobileNavButton: React.FC<NavButtonProps> = ({ active, onClick, icon, label }) => (
     <button 
         onClick={onClick}
-        className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all duration-300 ${active ? 'text-primary' : 'text-slate-500 hover:text-slate-300'}`}
+        className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all duration-300 ${active ? 'text-primary' : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'}`}
     >
         <div className={`transition-all duration-300 ${active ? 'transform -translate-y-1 drop-shadow-[0_0_8px_rgba(139,92,246,0.6)]' : ''}`}>
             {icon}

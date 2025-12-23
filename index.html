@@ -17,8 +17,8 @@
       theme: {
         extend: {
           colors: {
-            background: '#0B1120', // Légèrement plus clair que l'original #020617
-            surface: '#1e293b',    // Ajustement léger de la surface pour garder le contraste
+            background: 'rgb(var(--color-background) / <alpha-value>)',
+            surface: 'rgb(var(--color-surface) / <alpha-value>)',
             primary: '#8b5cf6',
             secondary: '#06b6d4',
           }
@@ -30,16 +30,36 @@
     /* Augmentation légère de la taille de base (+1px, soit ~6.25%) */
     html { font-size: 17px; }
     
-    body { background-color: #0B1120; color: #e2e8f0; margin: 0; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+    :root {
+        --color-background: 241 245 249; /* Slate 100 - Light */
+        --color-surface: 255 255 255;    /* White - Light */
+        --color-text: 15 23 42;          /* Slate 900 - Light */
+    }
+
+    .dark {
+        --color-background: 11 17 32;    /* Custom Dark */
+        --color-surface: 30 41 59;       /* Slate 800 - Dark */
+        --color-text: 226 232 240;       /* Slate 200 - Dark */
+    }
+    
+    body { 
+        background-color: rgb(var(--color-background)); 
+        color: rgb(var(--color-text)); 
+        margin: 0; 
+        font-family: system-ui, -apple-system, sans-serif; 
+        overflow: hidden; 
+        transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    
     #root { height: 100vh; overflow: hidden; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .loader { width: 32px; height: 32px; border: 2px solid rgba(139,92,246,0.1); border-top-color: #8b5cf6; border-radius: 50%; animation: spin 0.8s linear infinite; }
     
     /* Scrollbar améliorée pour meilleure visibilité */
-    ::-webkit-scrollbar { width: 8px; } /* Largeur augmentée de 4px à 8px */
-    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.02); }
-    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; border: 2px solid #0B1120; } /* Contraste augmenté */
-    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.25); }
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.2); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(139,92,246,0.4); border: 2px solid transparent; background-clip: content-box; }
     
     .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
   </style>

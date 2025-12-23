@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { db } from '../services/storage';
 import { Item, ItemState, ItemType, Link, Project } from '../types';
-import { IconSparkles, IconLink, IconPlus, IconMinus, IconUndo, IconRedo, IconMap, IconLayout, IconLightbulb } from '../components/ui/Icons';
+import { IconSparkles, IconLink, IconPlus, IconMinus, IconUndo, IconRedo, IconMap, IconLayout, IconLightbulb, IconCheckCircle, IconTarget } from '../components/ui/Icons';
 
 // --- CONFIGURATION ---
 const CANVAS_SIZE = 4000;
@@ -164,10 +164,6 @@ const MindMapView: React.FC = () => {
       setItems(snapshot.items);
       setLinks(snapshot.links);
       setHistoryIndex(prevIndex);
-      
-      // Note: In a real app, we would need to sync these reverts to DB.
-      // Here we assume UI state takes precedence during the session.
-      // Ideally, we would re-save the reverted state to DB here.
   }, [history, historyIndex]);
 
   // --- KEYBOARD SHORTCUTS ---
@@ -222,7 +218,8 @@ const MindMapView: React.FC = () => {
           id: tempId,
           title: 'Nouvelle idée',
           description: '',
-          type: ItemType.IDEA,
+          // NOUVEAU: On crée un type MINDMAP_NODE par défaut pour ne pas polluer les listes de tâches
+          type: ItemType.MINDMAP_NODE,
           state: ItemState.BACKLOG,
           projectId: activeMap.type === 'PROJECT' ? activeMap.id : null,
           priority: 'MEDIUM',
@@ -249,6 +246,14 @@ const MindMapView: React.FC = () => {
           console.error("Failed to create node", e);
           setItems(prev => prev.filter(i => i.id !== tempId));
       }
+  };
+
+  const handleConvertToTask = async (id: string) => {
+      saveToHistory();
+      // Optimistic Update
+      setItems(prev => prev.map(i => i.id === id ? { ...i, type: ItemType.TASK } : i));
+      // DB Update
+      await db.updateItem(id, { type: ItemType.TASK });
   };
 
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
@@ -355,6 +360,19 @@ const MindMapView: React.FC = () => {
       const dist = Math.sqrt(dx*dx + dy*dy);
       const controlOffset = Math.min(dist * 0.5, 150);
       return `M ${start.x} ${start.y} C ${start.x} ${start.y + controlOffset}, ${end.x} ${end.y - controlOffset}, ${end.x} ${end.y}`;
+  };
+
+  // --- STYLES UTILS ---
+  const getNodeStyle = (type: ItemType) => {
+      if (type === ItemType.MINDMAP_NODE) return 'bg-slate-800 border-slate-600 text-slate-400';
+      if (type === ItemType.IDEA) return 'bg-fuchsia-500/10 border-fuchsia-500/30 text-fuchsia-300';
+      return 'bg-slate-900 border-blue-500/30 text-blue-300'; // TASK etc.
+  };
+
+  const getNodeBadge = (type: ItemType) => {
+      if (type === ItemType.MINDMAP_NODE) return 'bg-slate-700 text-slate-400';
+      if (type === ItemType.IDEA) return 'bg-fuchsia-500/20 text-fuchsia-300';
+      return 'bg-blue-500/20 text-blue-300';
   };
 
 
@@ -550,8 +568,8 @@ const MindMapView: React.FC = () => {
                     <div
                         key={item.id}
                         onPointerDown={(e) => handleNodeDown(e, item.id)}
-                        className={`absolute flex flex-col bg-slate-900/95 backdrop-blur-xl border rounded-2xl shadow-2xl transition-shadow duration-200 group ${
-                            selectedId === item.id ? 'border-primary ring-2 ring-primary/30 z-50' : 'border-white/10 hover:border-white/30 z-20'
+                        className={`absolute flex flex-col backdrop-blur-xl border rounded-2xl shadow-2xl transition-all duration-200 group ${getNodeStyle(item.type)} ${
+                            selectedId === item.id ? 'border-primary ring-2 ring-primary/30 z-50' : 'hover:border-white/30 z-20'
                         }`}
                         style={{ 
                             width: `${NODE_WIDTH}px`,
@@ -561,10 +579,20 @@ const MindMapView: React.FC = () => {
                         }}
                     >
                         <div className="flex items-center justify-between p-3 border-b border-white/5">
-                            <div className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${
-                                item.type === ItemType.IDEA ? 'bg-fuchsia-500/20 text-fuchsia-300' : 'bg-slate-700 text-slate-300'
-                            }`}>
-                                {item.type}
+                            <div className="flex items-center gap-2">
+                                <div className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${getNodeBadge(item.type)}`}>
+                                    {item.type === ItemType.MINDMAP_NODE ? 'NOTE' : item.type}
+                                </div>
+                                {/* Convert Button - Only for MindMap Nodes */}
+                                {item.type === ItemType.MINDMAP_NODE && (
+                                    <button
+                                        onPointerDown={(e) => { e.stopPropagation(); handleConvertToTask(item.id); }}
+                                        className="text-slate-500 hover:text-emerald-400 transition-colors p-1"
+                                        title="Transformer en Tâche"
+                                    >
+                                        <IconTarget className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
                             </div>
                             <button
                                 onPointerDown={(e) => startLinking(e, item.id)}
@@ -577,7 +605,7 @@ const MindMapView: React.FC = () => {
                         <div className="p-3">
                             <textarea 
                                 rows={2}
-                                className="w-full bg-transparent border-none text-sm font-bold text-slate-200 focus:text-white focus:outline-none resize-none placeholder-slate-600"
+                                className={`w-full bg-transparent border-none text-sm font-bold focus:outline-none resize-none placeholder-slate-600 ${item.type === ItemType.MINDMAP_NODE ? 'text-slate-300' : 'text-slate-200'}`}
                                 value={item.title}
                                 placeholder="Titre..."
                                 onFocus={() => saveToHistory()}
@@ -593,7 +621,7 @@ const MindMapView: React.FC = () => {
                     <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none opacity-50">
                         <div className="text-6xl mb-4">🧠</div>
                         <h3 className="text-2xl font-bold text-white mb-2">Espace Vide</h3>
-                        <p className="text-slate-400">Double-cliquez pour ajouter une idée.</p>
+                        <p className="text-slate-400">Double-cliquez pour ajouter une note.</p>
                     </div>
                 )}
             </div>

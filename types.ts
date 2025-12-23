@@ -1,3 +1,4 @@
+
 export enum ProjectType {
   PROFESSIONAL = 'PROFESSIONAL',
   PERSONAL = 'PERSONAL',
@@ -16,6 +17,7 @@ export enum ItemType {
   DECISION = 'DECISION',
   MEETING = 'MEETING',
   BLOCKER = 'BLOCKER',
+  MINDMAP_NODE = 'MINDMAP_NODE', // Nouveau type pour les nœuds graphiques uniquement
 }
 
 export enum ItemState {
