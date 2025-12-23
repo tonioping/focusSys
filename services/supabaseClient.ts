@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.1';
 const STORAGE_KEY_PREFIX = 'focus_local_db_';
 const CONFIG_KEY = STORAGE_KEY_PREFIX + 'config';
 
-// --- MOCK IMPLEMENTATION ---
+// --- MOCK IMPLEMENTATION (Fallback) ---
 const getLocalData = (table: string) => {
     try {
         const data = localStorage.getItem(STORAGE_KEY_PREFIX + table);
@@ -44,12 +44,12 @@ const createMockBuilder = (table: string, currentData: any[]) => {
 
 const mockSupabase: any = {
     auth: {
-        getSession: async () => ({ data: { session: { user: { email: 'dev@focus.sys', id: 'dev-123' } } }, error: null }),
-        getUser: async () => ({ data: { user: { email: 'dev@focus.sys', id: 'dev-123' } }, error: null }),
-        signInWithPassword: async () => ({ data: { user: {}, session: {} }, error: null }),
-        signUp: async () => ({ data: { user: {} }, error: null }),
+        getSession: async () => ({ data: { session: null }, error: null }),
+        getUser: async () => ({ data: { user: null }, error: null }),
+        signInWithPassword: async () => ({ data: { user: null, session: null }, error: new Error("Mode Mock : Authentification désactivée. Veuillez configurer Supabase.") }),
+        signUp: async () => ({ data: { user: null }, error: new Error("Mode Mock : Authentification désactivée.") }),
         signOut: async () => { localStorage.clear(); window.location.reload(); return { error: null }; },
-        onAuthStateChange: (cb: any) => { cb('SIGNED_IN', { user: { email: 'dev@focus.sys' } }); return { data: { subscription: { unsubscribe: () => {} } } }; }
+        onAuthStateChange: (cb: any) => { return { data: { subscription: { unsubscribe: () => {} } } }; }
     },
     from: (table: string) => ({
         select: () => createMockBuilder(table, getLocalData(table)),
@@ -91,21 +91,44 @@ const mockSupabase: any = {
     })
 };
 
-// --- CLIENT EXPORT ---
+// --- CLIENT CONFIGURATION ---
 let clientInstance: any = null;
+
+const getEnvConfig = () => {
+    // Check various common naming conventions for Supabase env vars
+    const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL;
+    const key = process.env.SUPABASE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.REACT_APP_SUPABASE_ANON_KEY;
+    return { url, key };
+}
 
 const getClient = () => {
     if (clientInstance) return clientInstance;
+
     try {
+        // 1. Try Environment Variables First
+        const { url: envUrl, key: envKey } = getEnvConfig();
+        if (envUrl && envKey) {
+            console.log("✅ Supabase configuré via variables d'environnement.");
+            clientInstance = createClient(envUrl, envKey);
+            return clientInstance;
+        }
+
+        // 2. Try LocalStorage (Manual Setup via UI)
         const configStr = localStorage.getItem(CONFIG_KEY);
         if (configStr) {
             const { url, key } = JSON.parse(configStr);
             if (url && key) {
+                console.log("✅ Supabase configuré via LocalStorage.");
                 clientInstance = createClient(url, key);
                 return clientInstance;
             }
         }
-    } catch (e) { console.error("Config load error", e); }
+    } catch (e) { 
+        console.error("Erreur chargement config Supabase", e); 
+    }
+
+    // 3. Fallback to Mock
+    console.warn("⚠️ Aucune configuration Supabase trouvée (Env ou LocalStorage). Utilisation du Mock.");
     return mockSupabase;
 };
 
@@ -114,7 +137,14 @@ export const supabase: any = new Proxy({}, {
     get: (target, prop) => getClient()[prop]
 });
 
-export const isConfigured = () => !!localStorage.getItem(CONFIG_KEY);
+export const isConfigured = () => {
+    // Check Env
+    const { url, key } = getEnvConfig();
+    if (url && key) return true;
+
+    // Check LocalStorage
+    return !!localStorage.getItem(CONFIG_KEY);
+};
 
 export const configureSupabase = (url: string, key: string) => {
     if (url && key) {
