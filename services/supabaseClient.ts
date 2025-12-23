@@ -46,8 +46,8 @@ const mockSupabase: any = {
     auth: {
         getSession: async () => ({ data: { session: null }, error: null }),
         getUser: async () => ({ data: { user: null }, error: null }),
-        signInWithPassword: async () => ({ data: { user: null, session: null }, error: new Error("Mode Mock : Authentification désactivée. Veuillez configurer Supabase.") }),
-        signUp: async () => ({ data: { user: null }, error: new Error("Mode Mock : Authentification désactivée.") }),
+        signInWithPassword: async () => ({ data: { user: null, session: null }, error: new Error("Mode Mock : Authentification impossible car Supabase n'est pas connecté. Vérifiez vos variables d'environnement (VITE_SUPABASE_URL) ou la configuration dans l'interface.") }),
+        signUp: async () => ({ data: { user: null }, error: new Error("Mode Mock : Inscription désactivée.") }),
         signOut: async () => { localStorage.clear(); window.location.reload(); return { error: null }; },
         onAuthStateChange: (cb: any) => { return { data: { subscription: { unsubscribe: () => {} } } }; }
     },
@@ -95,9 +95,25 @@ const mockSupabase: any = {
 let clientInstance: any = null;
 
 const getEnvConfig = () => {
-    // Check various common naming conventions for Supabase env vars
-    const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL;
-    const key = process.env.SUPABASE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.REACT_APP_SUPABASE_ANON_KEY;
+    // 1. Process Env (Standard / Create React App / Cloud Environments)
+    let url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+    let key = process.env.SUPABASE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.REACT_APP_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    // 2. Import Meta Env (Vite native support)
+    if (!url || !key) {
+        try {
+            // @ts-ignore
+            if (typeof import.meta !== 'undefined' && import.meta.env) {
+                // @ts-ignore
+                url = url || import.meta.env.VITE_SUPABASE_URL || import.meta.env.SUPABASE_URL;
+                // @ts-ignore
+                key = key || import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.SUPABASE_ANON_KEY;
+            }
+        } catch (e) {
+            // Ignore errors if import.meta is not supported
+        }
+    }
+    
     return { url, key };
 }
 
@@ -129,6 +145,7 @@ const getClient = () => {
 
     // 3. Fallback to Mock
     console.warn("⚠️ Aucune configuration Supabase trouvée (Env ou LocalStorage). Utilisation du Mock.");
+    console.log("Détails Env détectés:", getEnvConfig()); // Pour le débogage
     return mockSupabase;
 };
 
