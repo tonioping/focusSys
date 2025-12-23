@@ -17,26 +17,36 @@ const App: React.FC = () => {
   const [isSetup, setIsSetup] = useState<boolean | null>(null);
   const [session, setSession] = useState<any>(null);
 
+  // Nettoyage de l'URL si on vient d'une redirection Auth (hash avec access_token)
+  const clearAuthHash = useCallback(() => {
+    if (window.location.hash && window.location.hash.includes('access_token')) {
+        // On remplace l'état de l'historique pour enlever le hash sans recharger la page
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        console.log("🛡️ Hash d'authentification nettoyé");
+    }
+  }, []);
+
   // Vérification initiale et écouteur de session
   useEffect(() => {
-    // 1. Vérifier si l'URL Supabase est configurée
     const configured = isConfigured();
     setIsSetup(configured);
 
     if (configured) {
-        // 2. Récupérer la session actuelle
+        // 1. Récupérer la session actuelle (le SDK gère le hash automatiquement)
         supabase.auth.getSession().then(({ data: { session } }) => {
           setSession(session);
+          if (session) clearAuthHash();
         });
 
-        // 3. Écouter les changements (login/logout)
+        // 2. Écouter les changements (login/logout)
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
           setSession(session);
+          if (session) clearAuthHash();
         });
 
         return () => subscription.unsubscribe();
     }
-  }, []);
+  }, [clearAuthHash]);
 
   const handleNavigate = useCallback((view: View) => {
     setCurrentView(view);

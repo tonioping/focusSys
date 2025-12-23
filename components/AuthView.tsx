@@ -19,9 +19,13 @@ const AuthView: React.FC = () => {
         const { error: signUpError } = await supabase.auth.signUp({
           email,
           password,
+          options: {
+            // Force la redirection vers l'URL actuelle du site (utile en dev cloud)
+            emailRedirectTo: window.location.origin,
+          }
         });
         if (signUpError) throw signUpError;
-        alert("Inscription réussie ! Vérifiez vos emails pour confirmer votre compte.");
+        alert("Inscription réussie ! Vérifiez vos emails pour confirmer votre compte. Une fois confirmé, vous serez redirigé ici.");
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email,
