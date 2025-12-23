@@ -14,15 +14,13 @@ interface State {
 /**
  * ErrorBoundary class to catch rendering errors in the component tree.
  */
-class ErrorBoundary extends Component<Props, State> {
-  // Use constructor to ensure props and state are correctly initialized for TypeScript
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      hasError: false,
-      error: null
-    };
-  }
+// Explicitly extending React.Component to ensure props and state are correctly typed within the class
+class ErrorBoundary extends React.Component<Props, State> {
+  // Use class property initialization for state to resolve "Property 'state' does not exist" errors
+  public state: State = {
+    hasError: false,
+    error: null
+  };
 
   public static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
@@ -37,7 +35,7 @@ class ErrorBoundary extends Component<Props, State> {
   };
 
   public render() {
-    // Access state via this.state
+    // Correctly accessing state via this.state
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-[#0B1120] flex items-center justify-center p-6 font-sans">
@@ -66,7 +64,7 @@ class ErrorBoundary extends Component<Props, State> {
       );
     }
 
-    // Access props via this.props
+    // Accessing props via this.props which is now correctly identified through React.Component
     return this.props.children;
   }
 }

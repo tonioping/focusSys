@@ -1,8 +1,8 @@
 
 import React from 'react';
-import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
+import { ItemState, ItemType, Item } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconPlus, IconSparkles, IconTarget } from '../components/ui/Icons';
+import { IconTarget, IconClock, IconSparkles } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface TodayViewProps {
@@ -25,90 +25,113 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
       return projects.find(p => p.id === id)?.name || null;
   }
 
-  const inProgressItems = items
-    .filter(i => i.state === ItemState.IN_PROGRESS && i.type !== ItemType.MINDMAP_NODE)
-    .slice(0, MAX_IN_PROGRESS);
+  const inProgressItems = items.filter(
+    i => i.state === ItemState.IN_PROGRESS && i.type !== ItemType.MINDMAP_NODE
+  );
 
-  const slots = Array(MAX_IN_PROGRESS).fill(null).map((_, index) => inProgressItems[index] || null);
+  const upcomingItems = items.filter(
+    i => (i.state === ItemState.READY || i.state === ItemState.BACKLOG) && 
+    i.type !== ItemType.MINDMAP_NODE
+  ).slice(0, 5);
 
   if (loading && items.length === 0) return (
-    <div className="flex flex-col items-center justify-center h-[60vh]">
-        <div className="w-6 h-6 border border-slate-300 dark:border-white/10 border-t-primary rounded-full animate-spin mb-4"></div>
-        <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-slate-400">Système en attente</p>
+    <div className="flex flex-col items-center justify-center h-96">
+        <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
+        <p className="text-xs font-mono uppercase tracking-widest text-slate-500">Chargement du flux...</p>
     </div>
   );
 
   return (
-    <div className="max-w-3xl mx-auto animate-fade-in pb-20">
-        <header className="mb-16 pt-12">
-            <div className="flex flex-col items-start">
-                <div className="flex items-center gap-3 mb-2">
-                    <span className="text-[9px] font-black uppercase tracking-[0.4em] text-primary/60">Focus 3taches</span>
-                    <div className="h-[1px] w-8 bg-primary/20"></div>
-                </div>
-                <h2 className="text-3xl font-light text-slate-900 dark:text-white tracking-tight">
-                    Votre horizon <span className="font-semibold">immédiat.</span>
-                </h2>
-            </div>
+    <div className="animate-fade-in max-w-4xl mx-auto pb-20">
+        <header className="mb-12">
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Tableau de bord</h2>
+            <p className="text-slate-500 dark:text-slate-400">Gérez vos priorités et avancez sur vos missions.</p>
         </header>
 
-        {/* --- LE TRIPTYQUE MINIMALISTE --- */}
-        <section className="space-y-6 mb-24">
-            {slots.map((item, index) => (
-                <div key={index} className="relative">
-                    <div className="absolute -left-12 top-1/2 -translate-y-1/2 hidden lg:block">
-                        <span className="font-mono text-[10px] text-slate-300 dark:text-white/10 tracking-widest">0{index + 1}</span>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+            {/* Section Gauche : Flux de travail */}
+            <div className="lg:col-span-2 space-y-10">
+                <section>
+                    <div className="flex items-center justify-between mb-6">
+                        <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                            <IconTarget className="w-4 h-4 text-primary" />
+                            Actions en cours
+                        </h3>
+                        <span className="text-[10px] font-mono bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                            {inProgressItems.length} active{inProgressItems.length > 1 ? 's' : ''}
+                        </span>
                     </div>
 
-                    {item ? (
-                        <ItemCard 
-                            item={item} 
-                            projectName={getProjectName(item.projectId)} 
-                            onUpdateState={handleStateUpdate}
-                            onUpdateDetails={handleDetailUpdate}
-                            onDelete={(id) => deleteItem(id)}
-                        />
-                    ) : (
-                        <div 
-                            onClick={() => onSelectProject('PROJECTS')}
-                            className="group cursor-pointer py-6 border-b border-slate-100 dark:border-white/5 flex items-center justify-between hover:border-primary/20 transition-colors"
-                        >
-                            <div className="flex items-center gap-6">
-                                <span className="lg:hidden font-mono text-[10px] text-slate-300 dark:text-white/10">0{index + 1}</span>
-                                <span className="text-sm font-light text-slate-400 dark:text-slate-600 group-hover:text-primary/40 transition-colors tracking-wide italic">
-                                    Emplacement disponible pour un nouvel objectif...
-                                </span>
+                    <div className="space-y-4">
+                        {inProgressItems.length > 0 ? (
+                            inProgressItems.map(item => (
+                                <ItemCard 
+                                    key={item.id} 
+                                    item={item} 
+                                    projectName={getProjectName(item.projectId)} 
+                                    onUpdateState={handleStateUpdate}
+                                    onUpdateDetails={handleDetailUpdate}
+                                    onDelete={deleteItem}
+                                />
+                            ))
+                        ) : (
+                            <div className="p-10 border-2 border-dashed border-slate-200 dark:border-white/5 rounded-2xl text-center">
+                                <p className="text-sm text-slate-400 italic">Aucune action en cours. Sélectionnez une tâche du backlog pour commencer.</p>
                             </div>
-                            <IconPlus className="w-4 h-4 text-slate-200 dark:text-white/5 group-hover:text-primary/40 transition-colors" />
-                        </div>
-                    )}
-                </div>
-            ))}
-        </section>
-
-        {/* --- MISSIONS (DISCRET) --- */}
-        <section className="pt-12 border-t border-slate-100 dark:border-white/5 opacity-60 hover:opacity-100 transition-opacity">
-            <h3 className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.3em] mb-8">
-                Contextes Actifs
-            </h3>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
-                {projects.slice(0, 3).map((project) => (
-                    <div 
-                        key={project.id}
-                        onClick={() => onSelectProject(project.id)}
-                        className="group cursor-pointer"
-                    >
-                        <h4 className="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-hover:text-primary transition-colors mb-2 truncate uppercase tracking-wider">
-                            {project.name}
-                        </h4>
-                        <div className="w-full bg-slate-100 dark:bg-white/5 h-[1px]">
-                             <div className="h-full bg-primary/40 w-1/4 transition-all group-hover:w-full duration-1000"></div>
-                        </div>
+                        )}
                     </div>
-                ))}
+                </section>
+
+                <section>
+                    <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-6">
+                        <IconClock className="w-4 h-4 text-slate-400" />
+                        Prochainement
+                    </h3>
+                    <div className="space-y-3 opacity-80 hover:opacity-100 transition-opacity">
+                        {upcomingItems.map(item => (
+                            <ItemCard 
+                                key={item.id} 
+                                item={item} 
+                                projectName={getProjectName(item.projectId)} 
+                                onUpdateState={handleStateUpdate}
+                                onUpdateDetails={handleDetailUpdate}
+                            />
+                        ))}
+                    </div>
+                </section>
             </div>
-        </section>
+
+            {/* Section Droite : Projets / Contexte */}
+            <div className="space-y-8">
+                <section className="bg-white/50 dark:bg-slate-900/40 border border-slate-200 dark:border-white/5 rounded-2xl p-6">
+                    <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-6">Missions Actives</h3>
+                    <div className="space-y-4">
+                        {projects.slice(0, 5).map(project => (
+                            <div 
+                                key={project.id}
+                                onClick={() => onSelectProject(project.id)}
+                                className="group cursor-pointer p-3 rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 transition-all"
+                            >
+                                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-primary truncate transition-colors">{project.name}</h4>
+                                <div className="mt-2 w-full bg-slate-200 dark:bg-slate-800 h-1 rounded-full overflow-hidden">
+                                    <div className="bg-primary h-full w-1/3"></div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
+                <div className="bg-gradient-to-br from-primary/10 to-secondary/10 border border-primary/20 rounded-2xl p-6">
+                    <div className="flex items-center gap-2 mb-3 text-primary">
+                        <IconSparkles className="w-4 h-4" />
+                        <span className="text-xs font-bold uppercase tracking-wider">Astuce Focus</span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Limitez vos tâches "En cours" à 3 maximum pour maintenir une productivité optimale et réduire la charge mentale.
+                    </p>
+                </div>
+            </div>
+        </div>
     </div>
   );
 };
