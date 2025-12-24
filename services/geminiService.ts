@@ -2,40 +2,47 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { Item, ItemType } from "../types.ts";
 
-// Models constants
 const GEMINI_FLASH = "gemini-3-flash-preview";
 const GEMINI_PRO = "gemini-3-pro-preview";
 
 /**
- * Crée une nouvelle instance de GoogleGenAI.
- * On crée une nouvelle instance à chaque appel pour s'assurer d'utiliser 
- * la clé la plus récente injectée par le sélecteur.
+ * Initialise le client GenAI.
+ * Recréé à chaque appel pour garantir l'utilisation de la clé la plus récente du dialogue.
  */
 const getAiClient = () => {
   const apiKey = process.env.API_KEY;
-  if (!apiKey || apiKey.trim() === "") {
-    throw new Error("API_KEY_MISSING");
-  }
+  if (!apiKey) throw new Error("API_KEY_MISSING");
   return new GoogleGenAI({ apiKey });
+};
+
+/**
+ * Gère les erreurs d'API et déclenche une nouvelle sélection de clé si nécessaire.
+ */
+const handleAiError = async (error: any) => {
+    console.error("Gemini Error:", error);
+    if (error.message?.includes("Requested entity was not found")) {
+        // @ts-ignore - On force la réouverture du sélecteur si la clé est invalide
+        if (window.aistudio && window.aistudio.openSelectKey) {
+            await window.aistudio.openSelectKey();
+        }
+    }
+    throw error;
 };
 
 export const refineItemWithGemini = async (item: Item): Promise<string> => {
   try {
     const ai = getAiClient();
-    let prompt = item.type === ItemType.IDEA 
-      ? `Affiner l'idée courte suivante pour en faire un concept clair et actionnable en 2 phrases max: "${item.title}". Contexte additionnel: "${item.description || 'Aucun'}".`
-      : `Optimise ce titre de tâche pour qu'il soit plus orienté action et précis (max 10 mots) : "${item.title}".`;
+    const prompt = item.type === ItemType.IDEA 
+      ? `Affiner : "${item.title}". Contexte: "${item.description || ''}". 2 phrases max.`
+      : `Optimise ce titre de tâche : "${item.title}".`;
 
     const response = await ai.models.generateContent({ 
       model: GEMINI_FLASH, 
       contents: prompt 
     });
-
-    return response.text || "Pas de suggestion.";
-  } catch (error: any) {
-    console.error("Gemini Refine Error:", error);
-    if (error.message === "API_KEY_MISSING") throw error;
-    return "IA indisponible.";
+    return response.text || "";
+  } catch (error) {
+    return handleAiError(error);
   }
 };
 
@@ -44,7 +51,7 @@ export const decomposeTaskWithGemini = async (title: string, description: string
     const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_FLASH,
-      contents: `Agis comme un expert en productivité. Décompose cette tâche ou idée complexe en 3 à 5 sous-tâches concrètes, atomiques et immédiatement réalisables : "${title}". Contexte additionnel : "${description || 'Aucun'}". Réponds uniquement avec un tableau JSON d'objets contenant 'title' (string court) et 'description' (string courte).`,
+      contents: `Décompose en 3 à 5 sous-tâches : "${title}". Contexte: "${description || ''}".`,
       config: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -61,13 +68,9 @@ export const decomposeTaskWithGemini = async (title: string, description: string
       }
     });
 
-    if (response.text) {
-      return JSON.parse(response.text);
-    }
-    return [];
-  } catch (error: any) {
-    console.error("Gemini Decompose Error:", error);
-    throw error;
+    return response.text ? JSON.parse(response.text) : [];
+  } catch (error) {
+    return handleAiError(error);
   }
 };
 
@@ -81,7 +84,7 @@ export const researchIdeaWithSearch = async (query: string): Promise<ResearchRes
     const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_PRO,
-      contents: `Effectue une recherche experte sur : "${query}". Synthétise 3 points clés stratégiques et actionnables.`,
+      contents: `Recherche experte sur : "${query}".`,
       config: { tools: [{ googleSearch: {} }] },
     });
     
@@ -90,9 +93,8 @@ export const researchIdeaWithSearch = async (query: string): Promise<ResearchRes
       uri: chunk.web?.uri || ""
     })).filter((s: any) => s.uri) || [];
     
-    return { text: response.text || "Résultats non disponibles.", sources };
-  } catch (error: any) {
-    console.error("Gemini Research Error:", error);
-    throw error;
+    return { text: response.text || "", sources };
+  } catch (error) {
+    return handleAiError(error);
   }
 };
