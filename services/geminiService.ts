@@ -7,25 +7,26 @@ const GEMINI_PRO = "gemini-3-pro-preview";
 
 /**
  * Initialise le client GenAI.
- * Recréé à chaque appel pour garantir l'utilisation de la clé la plus récente du dialogue.
+ * Utilise la clé injectée via l'environnement.
  */
 const getAiClient = () => {
   const apiKey = process.env.API_KEY;
-  if (!apiKey) throw new Error("API_KEY_MISSING");
+  if (!apiKey) {
+      throw new Error("L'intelligence artificielle n'est pas configurée. Ajoutez une clé API Gemini dans les paramètres ou les variables d'environnement.");
+  }
   return new GoogleGenAI({ apiKey });
 };
 
 /**
- * Gère les erreurs d'API et déclenche une nouvelle sélection de clé si nécessaire.
+ * Gère les erreurs d'API.
  */
 const handleAiError = async (error: any) => {
-    console.error("Gemini Error:", error);
-    if (error.message?.includes("Requested entity was not found")) {
-        // @ts-ignore - On ne tente l'ouverture que si window.aistudio existe
-        const aiStudio = window.aistudio;
-        if (aiStudio && typeof aiStudio.openSelectKey === 'function') {
-            await aiStudio.openSelectKey();
-        }
+    console.error("Gemini Service Error:", error);
+    // On ne tente l'ouverture automatique que si on est sûr d'être dans AI Studio
+    // @ts-ignore
+    const aiStudio = window.aistudio;
+    if (error.message?.includes("Requested entity was not found") && aiStudio?.openSelectKey) {
+        await aiStudio.openSelectKey();
     }
     throw error;
 };

@@ -14,9 +14,6 @@
   <title>Focus System | Powered by Supabase</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    window.process = window.process || {};
-    window.process.env = window.process.env || {};
-    
     tailwind.config = {
       darkMode: 'class',
       theme: {
@@ -58,7 +55,6 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.2); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(139,92,246,0.4); border: 2px solid transparent; background-clip: content-box; }
-    .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
   </style>
   <script type="importmap">
 {
@@ -78,7 +74,7 @@
   <div id="root">
     <div style="background:#0B1120;color:white;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
       <div class="loader"></div>
-      <p style="color:#64748b;font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-top:20px;font-family:monospace">Focus System Cloud...</p>
+      <p style="color:#64748b;font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-top:20px;font-family:monospace">Focus System Initialisation...</p>
     </div>
   </div>
   <script type="module" src="index.tsx"></script>
