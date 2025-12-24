@@ -80,28 +80,33 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
     setIsMenuOpen(false); // Retrait automatique du menu mobile
   };
 
+  // On ne montre pas les menus globaux en mode MindMap pour laisser place aux contrôles spécifiques
+  const isMindMap = currentView === 'MINDMAP';
+
   return (
     <div className="h-screen flex flex-col md:flex-row bg-background text-slate-900 dark:text-white transition-colors duration-300 overflow-hidden">
       
-      {/* --- MOBILE TOP BAR (Rétractable) --- */}
-      <header className={`md:hidden fixed top-0 left-0 right-0 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200 dark:border-white/5 flex items-center justify-between px-4 z-[100] transition-transform duration-500 ${isNavVisible ? 'translate-y-0' : '-translate-y-full'}`}>
-         <div 
-            onClick={() => navigateAndClose('TODAY')}
-            className="flex items-center space-x-2 cursor-pointer"
-         >
-            <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center text-white font-bold text-xs shadow-lg shadow-primary/20">
-              FS
-            </div>
-            <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">Focus</span>
-         </div>
-         <div className="flex items-center gap-2">
-             <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2 text-slate-500 hover:text-primary transition-colors bg-slate-100 dark:bg-white/5 rounded-xl">
-                {isMenuOpen ? <IconX className="w-6 h-6" /> : <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>}
-             </button>
-         </div>
-      </header>
+      {/* --- MOBILE TOP BAR --- */}
+      {!isMindMap && (
+        <header className={`md:hidden fixed top-0 left-0 right-0 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200 dark:border-white/5 flex items-center justify-between px-4 z-[100] transition-transform duration-500 ${isNavVisible ? 'translate-y-0' : '-translate-y-full'}`}>
+           <div 
+              onClick={() => navigateAndClose('TODAY')}
+              className="flex items-center space-x-2 cursor-pointer"
+           >
+              <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center text-white font-bold text-xs shadow-lg shadow-primary/20">
+                FS
+              </div>
+              <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">Focus</span>
+           </div>
+           <div className="flex items-center gap-2">
+               <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2 text-slate-500 hover:text-primary transition-colors bg-slate-100 dark:bg-white/5 rounded-xl">
+                  {isMenuOpen ? <IconX className="w-6 h-6" /> : <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>}
+               </button>
+           </div>
+        </header>
+      )}
 
-      {/* --- MOBILE DRAWER (Menu rétractable automatiquement) --- */}
+      {/* --- MOBILE DRAWER --- */}
       <div className={`fixed inset-0 z-[150] md:hidden transition-all duration-500 ${isMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsMenuOpen(false)} />
           <div className={`absolute right-0 top-0 bottom-0 w-4/5 max-w-sm bg-white dark:bg-slate-900 shadow-2xl transition-transform duration-500 transform ${isMenuOpen ? 'translate-x-0' : 'translate-x-full'} p-6 flex flex-col`}>
@@ -133,7 +138,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       </div>
 
       {/* --- DESKTOP SIDEBAR --- */}
-      <aside className={`hidden md:flex border-r border-slate-200 dark:border-white/5 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full transition-all duration-500 ${isSidebarCollapsed ? 'w-20' : 'w-20 lg:w-64'}`}>
+      <aside className={`hidden md:flex border-r border-slate-200 dark:border-white/5 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full transition-all duration-500 ${isSidebarCollapsed ? 'w-20' : 'w-20 lg:w-64'} ${isMindMap ? 'hidden' : ''}`}>
         <div 
             onClick={() => onNavigate('TODAY')}
             className={`mb-10 px-2 flex items-center mt-2 cursor-pointer group ${isSidebarCollapsed ? 'justify-center' : 'justify-center lg:justify-start space-x-3'}`}
@@ -175,14 +180,16 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         </div>
       </main>
 
-      {/* --- MOBILE BOTTOM NAV (Rétractable) --- */}
-      <nav className={`md:hidden fixed bottom-6 left-6 right-6 bg-slate-900/90 backdrop-blur-xl border border-white/10 px-2 py-2 flex justify-around items-center z-[100] rounded-2xl shadow-2xl transition-all duration-500 ${isNavVisible ? 'translate-y-0 opacity-100' : 'translate-y-20 opacity-0 pointer-events-none'}`}>
-          <MobileNavButton active={currentView === 'TODAY'} onClick={() => navigateAndClose('TODAY')} icon={<IconTarget className="w-6 h-6" />} label="Focus" />
-          <MobileNavButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-6 h-6" />} label="Missions" />
-          <div className="w-[1px] h-6 bg-white/10" />
-          <MobileNavButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-6 h-6" />} label="Map" />
-          <MobileNavButton active={currentView === 'SETTINGS'} onClick={() => navigateAndClose('SETTINGS')} icon={<IconSettings className="w-6 h-6" />} label="Plus" />
-      </nav>
+      {/* --- MOBILE BOTTOM NAV --- */}
+      {!isMindMap && (
+        <nav className={`md:hidden fixed bottom-6 left-6 right-6 bg-slate-900/90 backdrop-blur-xl border border-white/10 px-2 py-2 flex justify-around items-center z-[100] rounded-2xl shadow-2xl transition-all duration-500 ${isNavVisible ? 'translate-y-0 opacity-100' : 'translate-y-20 opacity-0 pointer-events-none'}`}>
+            <MobileNavButton active={currentView === 'TODAY'} onClick={() => navigateAndClose('TODAY')} icon={<IconTarget className="w-6 h-6" />} label="Focus" />
+            <MobileNavButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-6 h-6" />} label="Missions" />
+            <div className="w-[1px] h-6 bg-white/10" />
+            <MobileNavButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-6 h-6" />} label="Map" />
+            <MobileNavButton active={currentView === 'SETTINGS'} onClick={() => navigateAndClose('SETTINGS')} icon={<IconSettings className="w-6 h-6" />} label="Plus" />
+        </nav>
+      )}
 
     </div>
   );

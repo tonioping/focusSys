@@ -1,5 +1,5 @@
 
-import React, { useState, useRef, useCallback, useMemo, memo } from 'react';
+import React, { useState, useRef, useCallback, useMemo, memo, useEffect } from 'react';
 import { Item, ItemState, ItemType, Link } from '../types';
 import { IconUndo, IconPlus, IconMinus, IconMap, IconLayout, IconLightbulb, IconTarget, IconLink, IconCheckCircle, IconMoreHorizontal } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
@@ -153,9 +153,11 @@ const MindMapView: React.FC = () => {
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [isExporting, setIsExporting] = useState(false);
+  const [isUIHidden, setIsUIHidden] = useState(false);
   
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const hideUITimeoutRef = useRef<number | null>(null);
 
   const itemCounts = useMemo(() => {
       const counts: Record<string, number> = { 'INBOX': 0 };
@@ -220,8 +222,21 @@ const MindMapView: React.FC = () => {
       });
   }, [mapItems, zoom]);
 
+  const showUI = useCallback(() => {
+    setIsUIHidden(false);
+    if (hideUITimeoutRef.current) clearTimeout(hideUITimeoutRef.current);
+  }, []);
+
+  const hideUIWithDelay = useCallback(() => {
+    if (hideUITimeoutRef.current) clearTimeout(hideUITimeoutRef.current);
+    hideUITimeoutRef.current = window.setTimeout(() => {
+        setIsUIHidden(true);
+    }, 2000);
+  }, []);
+
   const handleNodeDown = useCallback((e: React.PointerEvent, id: string) => {
       e.stopPropagation();
+      showUI();
       if (linkingSourceId) {
           if (linkingSourceId !== id) {
               addLink(linkingSourceId, id);
@@ -236,7 +251,8 @@ const MindMapView: React.FC = () => {
       setDragOffset({ x: (e.clientX - rect.left) / zoom, y: (e.clientY - rect.top) / zoom });
       setDraggingId(id);
       target.setPointerCapture(e.pointerId);
-  }, [linkingSourceId, addLink, zoom, notify]);
+      setIsUIHidden(true); // Cacher l'UI dès qu'on commence à glisser
+  }, [linkingSourceId, addLink, zoom, notify, showUI]);
 
   const handleNodeMove = useCallback((e: React.PointerEvent) => {
       if (!containerRef.current) return;
@@ -252,7 +268,11 @@ const MindMapView: React.FC = () => {
       }
   }, [draggingId, zoom, dragOffset, updateItem]);
 
-  const handleNodeUp = () => setDraggingId(null);
+  const handleNodeUp = () => {
+    setDraggingId(null);
+    showUI();
+    hideUIWithDelay();
+  };
 
   const getPath = (start: {x: number, y: number}, end: {x: number, y: number}) => {
       return `M ${start.x} ${start.y} C ${start.x + 100} ${start.y}, ${end.x - 100} ${end.y}, ${end.x} ${end.y}`;
@@ -319,9 +339,17 @@ const MindMapView: React.FC = () => {
     finally { setIsExporting(false); }
   };
 
+  useEffect(() => {
+    if (activeMap) {
+        // Initial center on load
+        setTimeout(handleRecenter, 100);
+        hideUIWithDelay();
+    }
+  }, [activeMap, handleRecenter, hideUIWithDelay]);
+
   if (!activeMap) {
       return (
-          <div className="h-full w-full p-8 animate-fade-in overflow-y-auto">
+          <div className="h-full w-full p-8 animate-fade-in overflow-y-auto bg-slate-50 dark:bg-[#0B1120]">
               <header className="mb-12 text-center">
                   <div className="w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-3xl mx-auto flex items-center justify-center shadow-xl shadow-primary/20 mb-6">
                       <IconMap className="w-10 h-10 text-white" />
@@ -354,45 +382,46 @@ const MindMapView: React.FC = () => {
   }
 
   return (
-    <div className="h-full w-full bg-[#0B1120] relative flex flex-col overflow-hidden animate-fade-in">
+    <div className="h-full w-full bg-[#0B1120] relative flex flex-col overflow-hidden animate-fade-in" onPointerDown={() => { showUI(); hideUIWithDelay(); }}>
         {/* --- GRID BACKGROUND --- */}
         <div className="absolute inset-0 opacity-10 pointer-events-none" 
             style={{ backgroundImage: `radial-gradient(circle at 2px 2px, #4f46e5 1px, transparent 0)`, backgroundSize: '40px 40px' }} 
         />
 
-        {/* --- TOP BAR --- */}
-        <div className="absolute top-6 left-6 right-6 z-[100] flex items-center justify-between pointer-events-none">
+        {/* --- TOP BAR (Auto-hide) --- */}
+        <div className={`absolute top-6 left-6 right-6 z-[200] flex items-center justify-between pointer-events-none transition-all duration-500 ${isUIHidden ? '-translate-y-24 opacity-0' : 'translate-y-0 opacity-100'}`}>
             <div className="flex items-center gap-4 pointer-events-auto">
-                <button onClick={() => setActiveMap(null)} className="bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl p-2 px-4 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-widest text-white hover:bg-slate-800 transition-all">← Retour</button>
+                <button onPointerDown={(e) => { e.stopPropagation(); setActiveMap(null); }} className="bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl p-2 px-4 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-widest text-white hover:bg-slate-800 transition-all">← Retour</button>
                 <div className="bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl px-6 py-2.5 shadow-2xl">
-                    <h4 className="text-xs font-black uppercase tracking-[0.2em] text-primary">{activeMap.name}</h4>
+                    <h4 className="text-xs font-black uppercase tracking-[0.2em] text-primary truncate max-w-[120px] md:max-w-none">{activeMap.name}</h4>
                 </div>
             </div>
 
             <div className="flex items-center gap-3 pointer-events-auto">
-                <button onClick={handleExportPDF} disabled={isExporting} className="bg-white text-slate-950 px-5 py-2.5 rounded-2xl shadow-2xl text-xs font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all flex items-center gap-2">
+                <button onPointerDown={(e) => { e.stopPropagation(); handleExportPDF(); }} disabled={isExporting} className="bg-white text-slate-950 px-5 py-2.5 rounded-2xl shadow-2xl text-xs font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all flex items-center gap-2">
                     {isExporting ? <div className="w-3 h-3 border-2 border-slate-950/20 border-t-slate-950 rounded-full animate-spin" /> : <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>}
-                    {isExporting ? "Export..." : "PDF"}
+                    <span className="hidden sm:inline">{isExporting ? "Export..." : "PDF"}</span>
                 </button>
             </div>
         </div>
 
-        {/* --- ZOOM & VIEW CONTROLS --- */}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-1 bg-slate-900/80 backdrop-blur-xl border border-white/10 p-1.5 rounded-2xl shadow-2xl pointer-events-auto">
-            <button onClick={handleZoomOut} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Arrière"><IconMinus className="w-5 h-5" /></button>
+        {/* --- ZOOM & VIEW CONTROLS (Auto-hide) --- */}
+        <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-1 bg-slate-900/80 backdrop-blur-xl border border-white/10 p-1.5 rounded-2xl shadow-2xl pointer-events-auto transition-all duration-500 ${isUIHidden ? 'translate-y-24 opacity-0' : 'translate-y-0 opacity-100'}`}>
+            <button onPointerDown={(e) => { e.stopPropagation(); handleZoomOut(); }} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Arrière"><IconMinus className="w-5 h-5" /></button>
             <span className="w-16 text-center text-[10px] font-mono font-bold text-slate-400">{(zoom * 100).toFixed(0)}%</span>
-            <button onClick={handleZoomIn} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Avant"><IconPlus className="w-5 h-5" /></button>
+            <button onPointerDown={(e) => { e.stopPropagation(); handleZoomIn(); }} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Avant"><IconPlus className="w-5 h-5" /></button>
             <div className="w-[1px] h-6 bg-white/10 mx-1" />
-            <button onClick={handleRecenter} className="p-2 text-primary hover:text-white transition-colors" title="Recentrer la vue"><IconTarget className="w-5 h-5" /></button>
+            <button onPointerDown={(e) => { e.stopPropagation(); handleRecenter(); }} className="p-2 text-primary hover:text-white transition-colors" title="Recentrer la vue"><IconTarget className="w-5 h-5" /></button>
         </div>
 
-        {/* --- QUICK ADD TYPES TOOLBAR --- */}
-        <div className="absolute bottom-6 right-6 z-[100] flex flex-col gap-2 pointer-events-auto">
+        {/* --- QUICK ADD TYPES TOOLBAR (Auto-hide) --- */}
+        <div className={`absolute bottom-6 right-6 z-[200] flex flex-col gap-2 pointer-events-auto transition-all duration-500 ${isUIHidden ? 'translate-x-24 opacity-0' : 'translate-x-0 opacity-100'}`}>
             <div className="flex flex-col gap-1 p-2 bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
                 {Object.entries(NODE_TYPES_CONFIG).map(([type, cfg]) => (
                     <button 
                         key={type}
-                        onClick={async () => {
+                        onPointerDown={async (e) => {
+                            e.stopPropagation();
                             const scrollX = containerRef.current?.scrollLeft || 0;
                             const scrollY = containerRef.current?.scrollTop || 0;
                             await addItem({
@@ -414,7 +443,7 @@ const MindMapView: React.FC = () => {
         </div>
 
         {/* --- CANVAS --- */}
-        <div ref={containerRef} className="flex-1 overflow-auto relative custom-scrollbar bg-transparent scroll-smooth" onPointerMove={handleNodeMove} onPointerUp={handleNodeUp}>
+        <div ref={containerRef} className="flex-1 overflow-auto relative custom-scrollbar bg-transparent scroll-smooth" onPointerMove={handleNodeMove} onPointerUp={handleNodeUp} onScroll={() => { if(!isUIHidden) hideUIWithDelay(); }}>
             <div 
                 ref={canvasRef}
                 className="relative origin-top-left" 
@@ -445,7 +474,7 @@ const MindMapView: React.FC = () => {
                         const end = getNodeCenter(link.targetId);
                         const pathData = getPath(start, end);
                         return (
-                            <g key={link.id} className="group/link cursor-pointer pointer-events-auto" onClick={() => handleLinkDelete(link.id)}>
+                            <g key={link.id} className="group/link cursor-pointer pointer-events-auto" onClick={(e) => { e.stopPropagation(); handleLinkDelete(link.id); }}>
                                 {/* Hit area invisible pour faciliter le clic */}
                                 <path d={pathData} stroke="transparent" strokeWidth="15" fill="none" />
                                 {/* Ligne visible */}
