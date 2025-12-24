@@ -17,6 +17,7 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
   // Create Item State
   const [isCreating, setIsCreating] = useState(false);
   const [newItemTitle, setNewItemTitle] = useState('');
+  const [newItemPriority, setNewItemPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
   
   // Ref for auto-scroll to input
   const inputRef = useRef<HTMLInputElement>(null);
@@ -63,11 +64,12 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
           description: '',
           type: ItemType.TASK,
           projectId: projectId,
-          priority: 'MEDIUM',
+          priority: newItemPriority,
           dueDate: null
       });
 
       setNewItemTitle('');
+      setNewItemPriority('MEDIUM');
       setIsCreating(false);
   };
 
@@ -152,9 +154,28 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
                             value={newItemTitle}
                             onChange={(e) => setNewItemTitle(e.target.value)}
                         />
+                        
+                        <div className="flex items-center gap-2 mb-4">
+                            <span className="text-[8px] font-bold uppercase tracking-widest text-slate-400 mr-1">Priorité:</span>
+                            {(['LOW', 'MEDIUM', 'HIGH'] as const).map((p) => (
+                                <button
+                                    key={p}
+                                    type="button"
+                                    onClick={() => setNewItemPriority(p)}
+                                    className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider transition-all ${
+                                        newItemPriority === p 
+                                        ? (p === 'HIGH' ? 'bg-red-500 text-white shadow-lg shadow-red-500/30' : p === 'MEDIUM' ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/30' : 'bg-slate-500 text-white')
+                                        : 'bg-slate-100 dark:bg-white/5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                                    }`}
+                                >
+                                    {p}
+                                </button>
+                            ))}
+                        </div>
+
                         <div className="flex justify-end gap-2">
                             <button type="button" onClick={() => setIsCreating(false)} className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white px-3 py-1.5 transition-colors">Annuler</button>
-                            <button type="submit" className="text-xs text-white bg-primary hover:bg-primary/90 font-bold px-3 py-1.5 rounded-lg transition-colors">Ajouter</button>
+                            <button type="submit" className="text-xs text-white bg-primary hover:bg-primary/90 font-bold px-3 py-1.5 rounded-lg transition-all shadow-md active:scale-95">Ajouter</button>
                         </div>
                     </form>
                 )}

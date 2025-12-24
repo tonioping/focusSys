@@ -9,6 +9,7 @@ const InboxView: React.FC = () => {
   const { items: allItems, addItem, updateItem, deleteItem, projects, notify } = useData();
   const [error, setError] = useState<string | null>(null);
   const [ideaText, setIdeaText] = useState('');
+  const [ideaPriority, setIdeaPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('LOW');
 
   const items = allItems.filter(i => !i.projectId && i.type === ItemType.IDEA);
 
@@ -23,10 +24,11 @@ const InboxView: React.FC = () => {
               description: '',
               type: ItemType.IDEA,
               projectId: null,
-              priority: 'LOW',
+              priority: ideaPriority,
               dueDate: null
           });
           setIdeaText('');
+          setIdeaPriority('LOW');
       } catch (err: any) {
           console.error(err);
           setError("Impossible d'enregistrer : " + (err.message || "Erreur inconnue"));
@@ -68,18 +70,38 @@ const InboxView: React.FC = () => {
 
         <div className="relative mb-12 group">
             <div className="absolute -inset-1 bg-gradient-to-r from-secondary to-primary rounded-2xl opacity-10 group-focus-within:opacity-30 blur transition duration-500"></div>
-            <form onSubmit={handleAddIdea} className="relative">
-                <input 
-                    type="text" 
-                    className="w-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 rounded-xl py-5 px-6 text-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none shadow-xl dark:shadow-none"
-                    placeholder="Une nouvelle idée ?"
-                    value={ideaText}
-                    onChange={(e) => setIdeaText(e.target.value)}
-                />
-                <div className="absolute right-4 top-4">
-                     <button type="submit" className="text-xs font-bold text-slate-500 border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-lg hover:text-slate-900 dark:hover:text-white transition-all uppercase tracking-widest">
+            <form onSubmit={handleAddIdea} className="relative bg-white dark:bg-slate-900/90 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-xl">
+                <div className="flex items-center px-6 py-4">
+                    <input 
+                        type="text" 
+                        className="flex-1 bg-transparent text-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none"
+                        placeholder="Une nouvelle idée ?"
+                        value={ideaText}
+                        onChange={(e) => setIdeaText(e.target.value)}
+                    />
+                    <button type="submit" className="ml-4 text-xs font-bold text-slate-500 border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-lg hover:text-slate-900 dark:hover:text-white transition-all uppercase tracking-widest shadow-sm active:scale-95">
                         Ajouter
-                     </button>
+                    </button>
+                </div>
+                
+                <div className="px-6 py-3 border-t border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.02] flex items-center gap-4">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Priorité:</span>
+                    <div className="flex gap-2">
+                        {(['LOW', 'MEDIUM', 'HIGH'] as const).map((p) => (
+                            <button
+                                key={p}
+                                type="button"
+                                onClick={() => setIdeaPriority(p)}
+                                className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider transition-all ${
+                                    ideaPriority === p 
+                                    ? (p === 'HIGH' ? 'bg-red-500 text-white' : p === 'MEDIUM' ? 'bg-orange-500 text-white' : 'bg-slate-500 text-white')
+                                    : 'bg-slate-200 dark:bg-white/5 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                                }`}
+                            >
+                                {p}
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </form>
         </div>

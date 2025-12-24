@@ -8,6 +8,7 @@ import ItemCard from '../components/ItemCard';
 const PersonalTasksView: React.FC = () => {
   const { items, addItem, updateItem, deleteItem, projects } = useData();
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
 
   // Filtrer pour obtenir les tâches personnelles
   const personalTasks = useMemo(() => {
@@ -38,11 +39,12 @@ const PersonalTasksView: React.FC = () => {
       title: newTaskTitle,
       type: ItemType.TASK,
       projectId: null,
-      priority: 'MEDIUM',
+      priority: newTaskPriority,
       state: ItemState.BACKLOG
     });
 
     setNewTaskTitle('');
+    setNewTaskPriority('MEDIUM');
   };
 
   return (
@@ -69,20 +71,42 @@ const PersonalTasksView: React.FC = () => {
 
       <form onSubmit={handleAddTask} className="mb-10 relative group">
         <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-2xl opacity-10 group-focus-within:opacity-25 blur transition duration-500"></div>
-        <div className="relative flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden shadow-sm">
-          <input 
-            type="text" 
-            placeholder="Nouvelle tâche perso..."
-            className="flex-1 bg-transparent px-6 py-4 text-slate-900 dark:text-white focus:outline-none placeholder-slate-400"
-            value={newTaskTitle}
-            onChange={(e) => setNewTaskTitle(e.target.value)}
-          />
-          <button 
-            type="submit"
-            className="p-4 text-emerald-500 hover:text-emerald-400 transition-colors"
-          >
-            <IconPlus className="w-6 h-6" />
-          </button>
+        <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden shadow-sm">
+          <div className="flex items-center">
+            <input 
+                type="text" 
+                placeholder="Nouvelle tâche perso..."
+                className="flex-1 bg-transparent px-6 py-4 text-slate-900 dark:text-white focus:outline-none placeholder-slate-400"
+                value={newTaskTitle}
+                onChange={(e) => setNewTaskTitle(e.target.value)}
+            />
+            <button 
+                type="submit"
+                className="p-4 text-emerald-500 hover:text-emerald-400 transition-colors"
+            >
+                <IconPlus className="w-6 h-6" />
+            </button>
+          </div>
+          
+          <div className="px-6 py-2 border-t border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.01] flex items-center gap-3">
+            <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Priorité:</span>
+            <div className="flex gap-1.5">
+                {(['LOW', 'MEDIUM', 'HIGH'] as const).map((p) => (
+                    <button
+                        key={p}
+                        type="button"
+                        onClick={() => setNewTaskPriority(p)}
+                        className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider transition-all ${
+                            newTaskPriority === p 
+                            ? (p === 'HIGH' ? 'bg-red-500 text-white' : p === 'MEDIUM' ? 'bg-orange-500 text-white' : 'bg-slate-500 text-white')
+                            : 'bg-slate-100 dark:bg-white/5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                        }`}
+                    >
+                        {p}
+                    </button>
+                ))}
+            </div>
+          </div>
         </div>
       </form>
 
@@ -90,6 +114,7 @@ const PersonalTasksView: React.FC = () => {
         {sortedTasks.map((task) => (
           <div key={task.id} className="animate-fade-in">
              <ItemCard 
+                isCompact={true}
                 item={task}
                 projects={projects}
                 onUpdateState={(id, s) => updateItem(id, { state: s })}
