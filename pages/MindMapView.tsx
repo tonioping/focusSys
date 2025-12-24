@@ -144,7 +144,7 @@ const NodeComponent = memo(({ item, isSelected, onDown, onUpdate, onDelete, onLi
 });
 
 const MindMapView: React.FC = () => {
-  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, notify } = useData();
+  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, notify, setIsImmersive } = useData();
   const [activeMap, setActiveMap] = useState<MapContext | null>(null);
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -339,17 +339,20 @@ const MindMapView: React.FC = () => {
     finally { setIsExporting(false); }
   };
 
+  // Gestion de l'état d'immersion globale
   useEffect(() => {
+    setIsImmersive(!!activeMap);
     if (activeMap) {
-        // Initial center on load
         setTimeout(handleRecenter, 100);
         hideUIWithDelay();
     }
-  }, [activeMap, handleRecenter, hideUIWithDelay]);
+    // Cleanup : désactiver l'immersion quand on quitte la page
+    return () => setIsImmersive(false);
+  }, [activeMap, handleRecenter, hideUIWithDelay, setIsImmersive]);
 
   if (!activeMap) {
       return (
-          <div className="h-full w-full p-8 animate-fade-in overflow-y-auto bg-slate-50 dark:bg-[#0B1120]">
+          <div className="h-full w-full p-8 animate-fade-in overflow-y-auto bg-slate-50 dark:bg-[#0B1120]/50">
               <header className="mb-12 text-center">
                   <div className="w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-3xl mx-auto flex items-center justify-center shadow-xl shadow-primary/20 mb-6">
                       <IconMap className="w-10 h-10 text-white" />

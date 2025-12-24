@@ -18,7 +18,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNavVisible, setIsNavVisible] = useState(true);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const { isConnected } = useData();
+  const { isConnected, isImmersive } = useData();
   const lastScrollY = useRef(0);
   const mainContentRef = useRef<HTMLElement>(null);
 
@@ -80,14 +80,11 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
     setIsMenuOpen(false); // Retrait automatique du menu mobile
   };
 
-  // On ne montre pas les menus globaux en mode MindMap pour laisser place aux contrôles spécifiques
-  const isMindMap = currentView === 'MINDMAP';
-
   return (
     <div className="h-screen flex flex-col md:flex-row bg-background text-slate-900 dark:text-white transition-colors duration-300 overflow-hidden">
       
       {/* --- MOBILE TOP BAR --- */}
-      {!isMindMap && (
+      {!isImmersive && (
         <header className={`md:hidden fixed top-0 left-0 right-0 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200 dark:border-white/5 flex items-center justify-between px-4 z-[100] transition-transform duration-500 ${isNavVisible ? 'translate-y-0' : '-translate-y-full'}`}>
            <div 
               onClick={() => navigateAndClose('TODAY')}
@@ -138,7 +135,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       </div>
 
       {/* --- DESKTOP SIDEBAR --- */}
-      <aside className={`hidden md:flex border-r border-slate-200 dark:border-white/5 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full transition-all duration-500 ${isSidebarCollapsed ? 'w-20' : 'w-20 lg:w-64'} ${isMindMap ? 'hidden' : ''}`}>
+      <aside className={`hidden md:flex border-r border-slate-200 dark:border-white/5 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full transition-all duration-500 ${isSidebarCollapsed ? 'w-20' : 'w-20 lg:w-64'} ${isImmersive ? 'hidden' : ''}`}>
         <div 
             onClick={() => onNavigate('TODAY')}
             className={`mb-10 px-2 flex items-center mt-2 cursor-pointer group ${isSidebarCollapsed ? 'justify-center' : 'justify-center lg:justify-start space-x-3'}`}
@@ -174,14 +171,14 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       </aside>
 
       {/* --- MAIN CONTENT --- */}
-      <main ref={mainContentRef} className={`flex-1 overflow-y-auto relative ${currentView === 'MINDMAP' ? 'p-0' : 'p-4 md:p-8 lg:p-12 pt-20 pb-24 md:pt-8 md:pb-8'}`}>
-        <div className={currentView === 'MINDMAP' ? "h-full w-full" : "max-w-5xl mx-auto z-10 relative"}>
+      <main ref={mainContentRef} className={`flex-1 overflow-y-auto relative ${isImmersive ? 'p-0' : 'p-4 md:p-8 lg:p-12 pt-20 pb-24 md:pt-8 md:pb-8'}`}>
+        <div className={isImmersive ? "h-full w-full" : "max-w-5xl mx-auto z-10 relative"}>
             {children}
         </div>
       </main>
 
       {/* --- MOBILE BOTTOM NAV --- */}
-      {!isMindMap && (
+      {!isImmersive && (
         <nav className={`md:hidden fixed bottom-6 left-6 right-6 bg-slate-900/90 backdrop-blur-xl border border-white/10 px-2 py-2 flex justify-around items-center z-[100] rounded-2xl shadow-2xl transition-all duration-500 ${isNavVisible ? 'translate-y-0 opacity-100' : 'translate-y-20 opacity-0 pointer-events-none'}`}>
             <MobileNavButton active={currentView === 'TODAY'} onClick={() => navigateAndClose('TODAY')} icon={<IconTarget className="w-6 h-6" />} label="Focus" />
             <MobileNavButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-6 h-6" />} label="Missions" />

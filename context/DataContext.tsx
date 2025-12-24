@@ -16,6 +16,8 @@ interface DataContextType {
   links: Link[];
   loading: boolean;
   isConnected: boolean;
+  isImmersive: boolean;
+  setIsImmersive: (value: boolean) => void;
   error: string | null;
   refreshData: () => Promise<void>;
   notify: (message: string, type?: ToastType) => void;
@@ -42,6 +44,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [links, setLinks] = useState<Link[]>([]);
   const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(true);
+  const [isImmersive, setIsImmersive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -170,11 +173,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [notify, refreshData]);
 
   const contextValue = useMemo(() => ({
-    items, projects, links, loading, isConnected, error, refreshData, notify,
+    items, projects, links, loading, isConnected, isImmersive, setIsImmersive, error, refreshData, notify,
     addItem, updateItem, deleteItem,
     addProject, deleteProject,
     addLink, deleteLink
-  }), [items, projects, links, loading, isConnected, error, refreshData, notify, addItem, updateItem, deleteItem, addProject, deleteProject, addLink, deleteLink]);
+  }), [items, projects, links, loading, isConnected, isImmersive, setIsImmersive, error, refreshData, notify, addItem, updateItem, deleteItem, addProject, deleteProject, addLink, deleteLink]);
 
   return (
     <DataContext.Provider value={contextValue}>
