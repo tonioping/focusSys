@@ -52,7 +52,7 @@ const InboxView: React.FC = () => {
   };
 
   return (
-    <div className="animate-fade-in max-w-2xl mx-auto pb-12">
+    <div className="animate-fade-in max-w-xl mx-auto pb-12">
         <header className="mb-12 text-center">
             <div className="w-16 h-16 bg-white dark:bg-slate-900 rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-[0_0_20px_rgba(100,100,100,0.1)] dark:shadow-[0_0_20px_rgba(255,255,255,0.05)] border border-slate-200 dark:border-white/10">
                 <IconLightbulb className="w-8 h-8 text-secondary" />
@@ -106,10 +106,11 @@ const InboxView: React.FC = () => {
             </form>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
             {items.map((item, idx) => (
                 <div key={item.id} className="animate-slide-up" style={{ animationDelay: `${idx * 0.05}s` }}>
                     <ItemCard 
+                        isCompact={true}
                         item={item} 
                         projects={projects}
                         onUpdateState={(id, s) => updateItem(id, { state: s })}
