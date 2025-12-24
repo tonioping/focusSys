@@ -144,8 +144,7 @@ const NodeComponent = memo(({ item, isSelected, onDown, onUpdate, onDelete, onLi
 });
 
 const MindMapView: React.FC = () => {
-  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, notify } = useData();
-  // Fix: MapContext was missing, defined it above.
+  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, notify } = useData();
   const [activeMap, setActiveMap] = useState<MapContext | null>(null);
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -233,6 +232,13 @@ const MindMapView: React.FC = () => {
       if (!item) return { x: 0, y: 0 };
       const config = NODE_TYPES_CONFIG[item.type] || NODE_TYPES_CONFIG[ItemType.MINDMAP_NODE];
       return { x: (item.position?.x || 0) + (config.width / 2), y: (item.position?.y || 0) + 40 };
+  };
+
+  const handleLinkDelete = (id: string) => {
+      if (window.confirm("Supprimer ce lien ?")) {
+          deleteLink(id);
+          notify("Lien supprimé", "info");
+      }
   };
 
   const handleExportPDF = async () => {
@@ -404,7 +410,22 @@ const MindMapView: React.FC = () => {
                     {mapLinks.map(link => {
                         const start = getNodeCenter(link.sourceId);
                         const end = getNodeCenter(link.targetId);
-                        return <path key={link.id} d={getPath(start, end)} stroke="url(#linkGradient)" strokeWidth="2.5" fill="none" strokeDasharray="8 4" className="animate-dash" />;
+                        const pathData = getPath(start, end);
+                        return (
+                            <g key={link.id} className="group/link cursor-pointer pointer-events-auto" onClick={() => handleLinkDelete(link.id)}>
+                                {/* Hit area invisible pour faciliter le clic */}
+                                <path d={pathData} stroke="transparent" strokeWidth="15" fill="none" />
+                                {/* Ligne visible */}
+                                <path 
+                                    d={pathData} 
+                                    stroke="url(#linkGradient)" 
+                                    strokeWidth="2.5" 
+                                    fill="none" 
+                                    strokeDasharray="8 4" 
+                                    className="animate-dash group-hover/link:stroke-red-500 group-hover/link:stroke-solid transition-colors duration-200" 
+                                />
+                            </g>
+                        );
                     })}
                     {linkingSourceId && <path d={getPath(getNodeCenter(linkingSourceId), mousePos)} stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeDasharray="4 4" fill="none" />}
                 </svg>
@@ -430,6 +451,9 @@ const MindMapView: React.FC = () => {
             }
             .animate-dash {
                 animation: dash 2s linear infinite;
+            }
+            .group-hover\/link\:stroke-solid {
+                stroke-dasharray: none !important;
             }
         `}</style>
     </div>
