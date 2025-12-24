@@ -17,7 +17,7 @@ export enum ItemType {
   DECISION = 'DECISION',
   MEETING = 'MEETING',
   BLOCKER = 'BLOCKER',
-  MINDMAP_NODE = 'MINDMAP_NODE', // Nouveau type pour les nœuds graphiques uniquement
+  MINDMAP_NODE = 'MINDMAP_NODE',
 }
 
 export enum ItemState {
@@ -34,7 +34,7 @@ export interface Project {
   objective: string;
   type: ProjectType;
   status: ProjectStatus;
-  createdAt: string; // ISO String from DB
+  createdAt: string;
 }
 
 export interface Link {
@@ -51,10 +51,13 @@ export interface Item {
   state: ItemState;
   projectId: string | null;
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
-  dueDate: string | null; // ISO String from DB
-  createdAt: string;      // ISO String from DB
-  updatedAt: string;      // ISO String from DB
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
   position?: { x: number; y: number };
+  // Nouveaux champs pour le tracking de performance
+  focusTime?: number; // en secondes
+  pomodoroCount?: number;
 }
 
 export interface CreateItemDTO {

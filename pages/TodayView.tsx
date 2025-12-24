@@ -1,15 +1,18 @@
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useCallback } from 'react';
 import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconPlus, IconTarget, IconLayout, IconSparkles, IconCheckCircle } from '../components/ui/Icons';
+import FocusTimer from '../components/FocusTimer';
+import FocusStats from '../components/FocusStats';
+import { IconPlus, IconTarget, IconLayout, IconSparkles } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface TodayViewProps {
     onSelectProject: (id: string) => void;
+    onNavigate: (view: string) => void;
 }
 
-const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
+const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) => {
   const { items, projects, loading, updateItem, deleteItem } = useData();
 
   const handleStateUpdate = (id: string, newState: ItemState) => {
@@ -20,12 +23,15 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
       updateItem(id, details);
   };
 
+  const handleTimerUpdate = useCallback((id: string, seconds: number, pomodoros: number) => {
+    updateItem(id, { focusTime: seconds, pomodoroCount: pomodoros });
+  }, [updateItem]);
+
   const getProjectName = (id: string | null) => {
       if (!id) return null;
       return projects.find(p => p.id === id)?.name || null;
   }
 
-  // Calcul du Focus Score (Tâches terminées AUJOURD'HUI)
   const focusStats = useMemo(() => {
     const today = new Date().toDateString();
     const completedToday = items.filter(item => {
@@ -35,17 +41,13 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
     }).length;
 
     const target = 3;
-    const progress = Math.min((completedToday / target) * 100, 100);
-    
     return {
         completedToday,
         target,
-        progress,
         isGoalReached: completedToday >= target
     };
   }, [items]);
 
-  // On récupère les 3 premières tâches en cours
   const inProgressItems = items
     .filter(i => i.state === ItemState.IN_PROGRESS && i.type !== ItemType.MINDMAP_NODE)
     .slice(0, MAX_IN_PROGRESS);
@@ -89,7 +91,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
                     </span>
                 </div>
 
-                {/* Progress Bar with Segments */}
                 <div className="h-2 w-full bg-slate-100 dark:bg-white/5 rounded-full flex gap-1 overflow-hidden p-0.5">
                     {[0, 1, 2].map((i) => (
                         <div 
@@ -119,29 +120,37 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
                 <div className="h-[1px] flex-1 bg-slate-100 dark:bg-white/5"></div>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-6">
                 {slots.map((item, index) => (
                     <div key={index} className="relative group">
-                        <div className="absolute -left-8 top-1/2 -translate-y-1/2 hidden md:block">
+                        <div className="absolute -left-8 top-12 -translate-y-1/2 hidden md:block">
                             <span className="font-mono text-[10px] text-slate-300 dark:text-white/10">0{index + 1}</span>
                         </div>
                         {item ? (
-                            <ItemCard 
-                                item={item} 
-                                projects={projects}
-                                projectName={getProjectName(item.projectId)} 
-                                onUpdateState={handleStateUpdate}
-                                onUpdateDetails={handleDetailUpdate}
-                                onDelete={deleteItem}
-                            />
+                            <div className="space-y-2">
+                                <ItemCard 
+                                    item={item} 
+                                    projects={projects}
+                                    projectName={getProjectName(item.projectId)} 
+                                    onUpdateState={handleStateUpdate}
+                                    onUpdateDetails={handleDetailUpdate}
+                                    onDelete={deleteItem}
+                                />
+                                <FocusTimer 
+                                    itemId={item.id} 
+                                    initialTime={item.focusTime}
+                                    initialPomodoros={item.pomodoroCount}
+                                    onUpdate={(s, p) => handleTimerUpdate(item.id, s, p)}
+                                />
+                            </div>
                         ) : (
                             <div 
-                                onClick={() => onSelectProject('PROJECTS')}
-                                className="cursor-pointer py-8 px-6 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl flex items-center justify-center hover:border-primary/20 hover:bg-primary/[0.01] transition-all group"
+                                onClick={() => onNavigate('PROJECTS')}
+                                className="cursor-pointer py-10 px-6 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl flex items-center justify-center hover:border-primary/20 hover:bg-primary/[0.01] transition-all group"
                             >
                                 <div className="flex items-center gap-3">
                                     <IconPlus className="w-4 h-4 text-slate-300 group-hover:text-primary/40" />
-                                    <span className="text-xs font-medium text-slate-400 group-hover:text-primary/40 tracking-wide">Assigner une tâche prioritaire</span>
+                                    <span className="text-xs font-medium text-slate-400 group-hover:text-primary/40 tracking-wide uppercase tracking-[0.1em]">Assigner une mission prioritaire</span>
                                 </div>
                             </div>
                         )}
@@ -177,15 +186,17 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject }) => {
                     </div>
                 ))}
                 
-                {/* Bouton Voir tout */}
                 <div 
-                    onClick={() => onSelectProject('PROJECTS')}
+                    onClick={() => onNavigate('PROJECTS')}
                     className="border border-slate-200 dark:border-white/5 rounded-2xl p-6 flex items-center justify-center cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5 transition-colors group"
                 >
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 group-hover:text-primary transition-colors">Voir tous les projets</span>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 group-hover:text-primary transition-colors">Tous les projets</span>
                 </div>
             </div>
         </section>
+
+        {/* --- STATS DASHBOARD --- */}
+        <FocusStats items={items} />
     </div>
   );
 };

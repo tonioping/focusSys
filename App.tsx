@@ -40,14 +40,14 @@ const AppContent: React.FC = () => {
 
   const viewContent = useMemo(() => {
     switch (currentView) {
-        case 'TODAY': return <TodayView onSelectProject={handleSelectProject} />;
+        case 'TODAY': return <TodayView onSelectProject={handleSelectProject} onNavigate={handleNavigate} />;
         case 'PROJECTS': return <ProjectsView onSelectProject={handleSelectProject} />;
         case 'PROJECT_DETAIL': return selectedProjectId ? <ProjectDetailView projectId={selectedProjectId} onBack={() => handleNavigate('PROJECTS')} /> : null;
         case 'PERSONAL_TASKS': return <PersonalTasksView />;
         case 'INBOX': return <InboxView />;
         case 'MINDMAP': return <MindMapView />;
         case 'SETTINGS': return <SettingsView />;
-        default: return <TodayView onSelectProject={handleSelectProject} />;
+        default: return <TodayView onSelectProject={handleSelectProject} onNavigate={handleNavigate} />;
     }
   }, [currentView, selectedProjectId, handleSelectProject, handleNavigate]);
 
