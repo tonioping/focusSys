@@ -1,6 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
-import { IconSettings, IconAlertTriangle, IconTrash, IconSparkles, IconCheckCircle, IconTarget } from '../components/ui/Icons';
+import React, { useState, useEffect, useCallback } from 'react';
+import { IconSettings, IconAlertTriangle, IconTrash, IconSparkles, IconTarget } from '../components/ui/Icons';
 import { resetConfig } from '../services/supabaseClient';
 import { useData } from '../context/DataContext';
 
@@ -8,28 +8,41 @@ const SettingsView: React.FC = () => {
     const { notify } = useData();
     const [hasAiKey, setHasAiKey] = useState<boolean>(false);
     const [isAiStudio, setIsAiStudio] = useState<boolean>(false);
+    const [isChecking, setIsChecking] = useState<boolean>(false);
 
-    useEffect(() => {
-        const checkEnv = async () => {
-            // @ts-ignore - Vérification sécurisée
+    const checkAiStatus = useCallback(async () => {
+        setIsChecking(true);
+        try {
+            // @ts-ignore
             const studio = window.aistudio;
-            const keyInEnv = !!process.env.API_KEY;
+            
+            // On vérifie la présence de la clé dans toutes les sources possibles
+            let keyInEnv = false;
+            try {
+                // @ts-ignore
+                keyInEnv = !!(process.env.API_KEY || window.process?.env?.API_KEY);
+            } catch (e) {
+                keyInEnv = false;
+            }
 
             if (studio && typeof studio.hasSelectedApiKey === 'function') {
                 setIsAiStudio(true);
-                try {
-                    const selected = await studio.hasSelectedApiKey();
-                    setHasAiKey(selected || keyInEnv);
-                } catch (e) {
-                    setHasAiKey(keyInEnv);
-                }
+                const selected = await studio.hasSelectedApiKey();
+                setHasAiKey(selected || keyInEnv);
             } else {
                 setIsAiStudio(false);
                 setHasAiKey(keyInEnv);
             }
-        };
-        checkEnv();
+        } catch (e) {
+            console.warn("Échec de la vérification du statut IA:", e);
+        } finally {
+            setTimeout(() => setIsChecking(false), 500);
+        }
     }, []);
+
+    useEffect(() => {
+        checkAiStatus();
+    }, [checkAiStatus]);
 
     const handleResetSystem = () => {
         if (window.confirm("Réinitialiser TOUTE la configuration ?")) {
@@ -42,17 +55,17 @@ const SettingsView: React.FC = () => {
         const studio = window.aistudio;
 
         if (!studio || typeof studio.openSelectKey !== 'function') {
-            notify("Sélecteur non disponible dans ce navigateur.", "info");
+            notify("Sélecteur non disponible. La clé doit être configurée dans vos variables d'environnement.", "info");
             return;
         }
 
         try {
             await studio.openSelectKey();
-            setHasAiKey(true);
-            notify("Clé sélectionnée avec succès !", "success");
+            // On force une nouvelle vérification après l'ouverture du sélecteur
+            await checkAiStatus();
+            notify("Clé vérifiée !", "success");
         } catch (err) {
-            console.error("Sélecteur error:", err);
-            notify("Action annulée ou erreur sélecteur.", "error");
+            notify("Action annulée.", "info");
         }
     };
 
@@ -99,26 +112,36 @@ const SettingsView: React.FC = () => {
                                     Action requise
                                 </div>
                                 <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-normal">
-                                    Si vous êtes sur Vercel, ajoutez <strong>API_KEY</strong> dans vos <em>Environment Variables</em> sur votre dashboard Vercel pour activer Gemini.
+                                    Si vous avez ajouté la clé sur Vercel : n'oubliez pas de <strong>redéployer</strong> le projet. Si vous l'avez déjà fait, cliquez sur le bouton de vérification à droite.
                                 </p>
                             </div>
                         )}
                     </div>
 
-                    {isAiStudio ? (
+                    <div className="flex gap-3">
+                        {isAiStudio ? (
+                            <button 
+                                onClick={handleConnectAI}
+                                className="flex-1 flex items-center justify-center gap-3 bg-primary text-white font-bold py-4 rounded-2xl hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-primary/20"
+                            >
+                                <IconSparkles className="w-5 h-5" />
+                                {hasAiKey ? 'Changer de Clé' : 'Sélectionner une Clé'}
+                            </button>
+                        ) : (
+                            <div className="flex-1 text-center p-4 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50/50 dark:bg-black/20">
+                                 <p className="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em]">Variables d'environnement utilisées</p>
+                            </div>
+                        )}
+                        
                         <button 
-                            onClick={handleConnectAI}
-                            className="w-full flex items-center justify-center gap-3 bg-primary text-white font-bold py-4 rounded-2xl hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-primary/20"
+                            onClick={checkAiStatus}
+                            disabled={isChecking}
+                            className={`p-4 bg-slate-100 dark:bg-white/5 rounded-2xl hover:bg-slate-200 dark:hover:bg-white/10 transition-all ${isChecking ? 'animate-spin' : ''}`}
+                            title="Vérifier le statut"
                         >
-                            <IconSparkles className="w-5 h-5" />
-                            {hasAiKey ? 'Changer de Clé API' : 'Sélectionner une Clé Gemini'}
+                            <IconTarget className="w-5 h-5 text-slate-500" />
                         </button>
-                    ) : (
-                        <div className="text-center p-6 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50/50 dark:bg-black/20">
-                             <p className="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em] mb-2">Sélecteur externe non détecté</p>
-                             <p className="text-[11px] text-slate-500">Utilisez les variables d'environnement de votre hébergeur.</p>
-                        </div>
-                    )}
+                    </div>
                 </div>
             </div>
 

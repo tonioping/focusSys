@@ -14,6 +14,9 @@
   <title>Focus System | Powered by Supabase</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
+    // Initialisation sécurisée de l'objet process pour le navigateur
+    window.process = window.process || { env: {} };
+    
     tailwind.config = {
       darkMode: 'class',
       theme: {
