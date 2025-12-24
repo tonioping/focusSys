@@ -1,9 +1,8 @@
 
 import React, { useState } from 'react';
 import { Item, ItemState, ItemType, Project } from '../types';
-import { IconCheckCircle, IconTrash, IconEdit, IconX, IconFolderPlus, IconSparkles } from './ui/Icons';
+import { IconCheckCircle, IconTrash, IconEdit, IconX, IconFolderPlus } from './ui/Icons';
 import { useData } from '../context/DataContext';
-import { decomposeTaskWithGemini } from '../services/geminiService';
 
 interface ItemCardProps {
   item: Item;
@@ -16,10 +15,8 @@ interface ItemCardProps {
 }
 
 const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, isCompact = false, onUpdateState, onUpdateDetails, onDelete }) => {
-  const { addItem, notify } = useData();
   const [isEditing, setIsEditing] = useState(false);
   const [isAttaching, setIsAttaching] = useState(false);
-  const [isDecomposing, setIsDecomposing] = useState(false);
   
   const [editTitle, setEditTitle] = useState(item.title);
   const [editDesc, setEditDesc] = useState(item.description || '');
@@ -33,37 +30,6 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, i
         priority: editPriority 
       });
       setIsEditing(false);
-  };
-
-  const handleSmartDecompose = async (e: React.MouseEvent) => {
-      e.stopPropagation();
-      if (isDecomposing) return;
-      
-      setIsDecomposing(true);
-      try {
-          const subTasks = await decomposeTaskWithGemini(item.title, item.description);
-          
-          if (subTasks && subTasks.length > 0) {
-              for (const sub of subTasks) {
-                  await addItem({
-                      title: sub.title,
-                      description: sub.description,
-                      type: item.type, // Garder le même type (Idée ou Tâche)
-                      projectId: item.projectId,
-                      priority: item.priority,
-                      state: ItemState.BACKLOG
-                  });
-              }
-              notify(`${subTasks.length} sous-étapes générées par l'IA.`, "success");
-          } else {
-              notify("Gemini n'a pas pu diviser cette tâche.", "info");
-          }
-      } catch (err: any) {
-          console.error(err);
-          notify("Échec de la décomposition IA. Vérifiez votre clé API.", "error");
-      } finally {
-          setIsDecomposing(false);
-      }
   };
 
   const handleAttachProject = (projectId: string) => {
@@ -189,17 +155,6 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, i
                                     <IconEdit className="w-3.5 h-3.5" />
                                 </button>
                                 
-                                {item.state !== ItemState.DONE && (
-                                    <button 
-                                        onClick={handleSmartDecompose} 
-                                        disabled={isDecomposing}
-                                        className={`p-1 transition-all ${isDecomposing ? 'text-primary animate-pulse' : 'text-slate-400 hover:text-primary hover:scale-125'}`}
-                                        title="Décomposer avec l'IA"
-                                    >
-                                        <IconSparkles className="w-3.5 h-3.5" />
-                                    </button>
-                                )}
-
                                 {!item.projectId && projects.length > 0 && (
                                     <div className="relative">
                                         <button 
@@ -247,17 +202,6 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, i
                             <IconEdit className="w-4 h-4" />
                         </button>
                         
-                        {item.state !== ItemState.DONE && (
-                            <button 
-                                onClick={handleSmartDecompose} 
-                                disabled={isDecomposing}
-                                className={`p-2 transition-all ${isDecomposing ? 'text-primary animate-pulse' : 'text-slate-400 hover:text-primary hover:scale-125'}`}
-                                title="Décomposer avec l'IA"
-                            >
-                                <IconSparkles className="w-4 h-4" />
-                            </button>
-                        )}
-
                         {!item.projectId && projects.length > 0 && (
                             <div className="relative">
                                 <button 
