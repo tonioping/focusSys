@@ -189,6 +189,37 @@ const MindMapView: React.FC = () => {
   const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.1, MAX_ZOOM));
   const handleZoomOut = () => setZoom(prev => Math.max(prev - 0.1, MIN_ZOOM));
   
+  const handleRecenter = useCallback(() => {
+      if (!containerRef.current || mapItems.length === 0) {
+          if (containerRef.current) {
+              containerRef.current.scrollTo({
+                  left: (CANVAS_SIZE * zoom) / 2 - containerRef.current.clientWidth / 2,
+                  top: (CANVAS_SIZE * zoom) / 2 - containerRef.current.clientHeight / 2,
+                  behavior: 'smooth'
+              });
+          }
+          return;
+      }
+
+      let minX = CANVAS_SIZE, minY = CANVAS_SIZE, maxX = 0, maxY = 0;
+      mapItems.forEach(item => {
+          const config = NODE_TYPES_CONFIG[item.type] || NODE_TYPES_CONFIG[ItemType.MINDMAP_NODE];
+          minX = Math.min(minX, item.position?.x || 0);
+          minY = Math.min(minY, item.position?.y || 0);
+          maxX = Math.max(maxX, (item.position?.x || 0) + config.width);
+          maxY = Math.max(maxY, (item.position?.y || 0) + 120);
+      });
+
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+
+      containerRef.current.scrollTo({
+          left: (centerX * zoom) - containerRef.current.clientWidth / 2,
+          top: (centerY * zoom) - containerRef.current.clientHeight / 2,
+          behavior: 'smooth'
+      });
+  }, [mapItems, zoom]);
+
   const handleNodeDown = useCallback((e: React.PointerEvent, id: string) => {
       e.stopPropagation();
       if (linkingSourceId) {
@@ -346,11 +377,13 @@ const MindMapView: React.FC = () => {
             </div>
         </div>
 
-        {/* --- ZOOM CONTROLS --- */}
+        {/* --- ZOOM & VIEW CONTROLS --- */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-1 bg-slate-900/80 backdrop-blur-xl border border-white/10 p-1.5 rounded-2xl shadow-2xl pointer-events-auto">
-            <button onClick={handleZoomOut} className="p-2 text-slate-400 hover:text-white transition-colors"><IconMinus className="w-5 h-5" /></button>
+            <button onClick={handleZoomOut} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Arrière"><IconMinus className="w-5 h-5" /></button>
             <span className="w-16 text-center text-[10px] font-mono font-bold text-slate-400">{(zoom * 100).toFixed(0)}%</span>
-            <button onClick={handleZoomIn} className="p-2 text-slate-400 hover:text-white transition-colors"><IconPlus className="w-5 h-5" /></button>
+            <button onClick={handleZoomIn} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Avant"><IconPlus className="w-5 h-5" /></button>
+            <div className="w-[1px] h-6 bg-white/10 mx-1" />
+            <button onClick={handleRecenter} className="p-2 text-primary hover:text-white transition-colors" title="Recentrer la vue"><IconTarget className="w-5 h-5" /></button>
         </div>
 
         {/* --- QUICK ADD TYPES TOOLBAR --- */}
@@ -381,7 +414,7 @@ const MindMapView: React.FC = () => {
         </div>
 
         {/* --- CANVAS --- */}
-        <div ref={containerRef} className="flex-1 overflow-auto relative custom-scrollbar bg-transparent" onPointerMove={handleNodeMove} onPointerUp={handleNodeUp}>
+        <div ref={containerRef} className="flex-1 overflow-auto relative custom-scrollbar bg-transparent scroll-smooth" onPointerMove={handleNodeMove} onPointerUp={handleNodeUp}>
             <div 
                 ref={canvasRef}
                 className="relative origin-top-left" 
