@@ -2,33 +2,33 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { Item, ItemType } from "../types.ts";
 
+// Directives : Modèles Gemini 3 pour les tâches textuelles
 const GEMINI_FLASH = "gemini-3-flash-preview";
 const GEMINI_PRO = "gemini-3-pro-preview";
 
 /**
  * Initialise le client GenAI.
- * Recréé l'instance à chaque fois pour garantir l'utilisation de la clé actuelle.
+ * La clé est récupérée exclusivement depuis process.env.API_KEY.
  */
 const getAiClient = () => {
-  // Use process.env.API_KEY directly as per guidelines
   const apiKey = process.env.API_KEY;
   if (!apiKey) {
-      throw new Error("L'intelligence artificielle n'est pas configurée. Ajoutez une clé API Gemini (API_KEY) dans vos variables d'environnement.");
+    throw new Error("Clé API manquante. Veuillez configurer API_KEY dans vos variables d'environnement.");
   }
   return new GoogleGenAI({ apiKey });
 };
 
 /**
- * Gère les erreurs d'API.
+ * Gère les erreurs d'API et demande une nouvelle clé si nécessaire via le bridge aistudio.
  */
 const handleAiError = async (error: any) => {
-    console.error("Gemini Service Error:", error);
-    // @ts-ignore
-    const aiStudio = window.aistudio;
-    if (error.message?.includes("Requested entity was not found") && aiStudio?.openSelectKey) {
-        await aiStudio.openSelectKey();
-    }
-    throw error;
+  console.error("Erreur Gemini Service:", error);
+  // @ts-ignore
+  const aiStudio = window.aistudio;
+  if (error.message?.includes("Requested entity was not found") && aiStudio?.openSelectKey) {
+    await aiStudio.openSelectKey();
+  }
+  throw error;
 };
 
 export const refineItemWithGemini = async (item: Item): Promise<string> => {
@@ -42,6 +42,8 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
       model: GEMINI_FLASH, 
       contents: prompt 
     });
+    
+    // Directive : Utiliser .text (propriété) et non .text() (méthode)
     return response.text || "";
   } catch (error) {
     return handleAiError(error);
@@ -86,8 +88,11 @@ export const researchIdeaWithSearch = async (query: string): Promise<ResearchRes
     const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_PRO,
-      contents: `Recherche experte sur : "${query}".`,
-      config: { tools: [{ googleSearch: {} }] },
+      contents: `Effectue une recherche approfondie sur : "${query}".`,
+      config: { 
+        tools: [{ googleSearch: {} }],
+        systemInstruction: "Tu es un analyste expert. Fournis une synthèse claire avec des sources vérifiables."
+      },
     });
     
     const sources = response.candidates?.[0]?.groundingMetadata?.groundingChunks?.map((chunk: any) => ({

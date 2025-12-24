@@ -14,15 +14,13 @@
   <title>Focus System | Powered by Supabase</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    // Initialisation ultra-robuste de l'objet process
-    window.process = window.process || {};
-    window.process.env = window.process.env || {};
+    // Initialisation ultra-robuste de l'objet process pour le navigateur
+    window.process = window.process || { env: {} };
     
-    // Si Vercel ou l'outil de build a injecté des variables ailleurs, on les récupère
-    if (typeof process !== 'undefined' && process.env) {
-      Object.assign(window.process.env, process.env);
-    }
-
+    // On essaie de récupérer API_KEY si elle est injectée par le système de build
+    // @ts-ignore
+    if (typeof API_KEY !== 'undefined') window.process.env.API_KEY = API_KEY;
+    
     tailwind.config = {
       darkMode: 'class',
       theme: {
