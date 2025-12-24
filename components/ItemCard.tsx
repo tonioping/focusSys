@@ -1,8 +1,7 @@
 
-import React, { useState } from 'react';
+import React, { useState, memo } from 'react';
 import { Item, ItemState, ItemType, Project } from '../types';
 import { IconCheckCircle, IconTrash, IconEdit, IconX, IconFolderPlus } from './ui/Icons';
-import { useData } from '../context/DataContext';
 
 interface ItemCardProps {
   item: Item;
@@ -14,7 +13,7 @@ interface ItemCardProps {
   onDelete?: (id: string) => void;
 }
 
-const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, isCompact = false, onUpdateState, onUpdateDetails, onDelete }) => {
+const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, onUpdateState, onUpdateDetails, onDelete }: ItemCardProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [isAttaching, setIsAttaching] = useState(false);
   
@@ -60,7 +59,6 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, i
                     <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Édition</span>
                     <button type="button" onClick={() => setIsEditing(false)} className="text-slate-400 hover:text-white transition-colors"><IconX className="w-4 h-4" /></button>
                 </div>
-                
                 <input 
                     type="text" 
                     value={editTitle}
@@ -68,7 +66,6 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, i
                     className="w-full bg-transparent border-b border-slate-200 dark:border-white/10 pb-2 text-lg font-bold text-slate-900 dark:text-white focus:outline-none mb-4"
                     autoFocus
                 />
-
                 <div className="flex items-center gap-2 mb-6">
                     <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mr-2">Priorité:</span>
                     {(['LOW', 'MEDIUM', 'HIGH'] as const).map((p) => (
@@ -86,14 +83,12 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, i
                         </button>
                     ))}
                 </div>
-
                 <textarea 
                     value={editDesc}
                     onChange={(e) => setEditDesc(e.target.value)}
-                    placeholder="Notes additionnelles..."
+                    placeholder="Notes..."
                     className="w-full bg-slate-50 dark:bg-white/5 rounded-xl p-4 text-sm text-slate-600 dark:text-slate-300 focus:outline-none min-h-[100px] mb-6"
                 />
-                
                 <div className="flex justify-end gap-3">
                     <button type="button" onClick={() => setIsEditing(false)} className="px-4 py-2 text-xs font-bold text-slate-500 uppercase tracking-widest hover:text-slate-700 transition-colors">Annuler</button>
                     <button type="submit" className="px-6 py-2 bg-primary text-white text-xs font-bold uppercase tracking-widest rounded-xl shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all">Enregistrer</button>
@@ -107,10 +102,10 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, i
     <div 
         draggable 
         onDragStart={handleDragStart}
-        className="group relative cursor-grab active:cursor-grabbing"
+        className="group relative cursor-grab active:cursor-grabbing transition-transform"
     >
         <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-2xl opacity-0 group-hover:opacity-100 transition duration-500 blur-sm"></div>
-        <div className={`relative bg-white dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-white/5 rounded-2xl transition-all group-active:scale-[0.98] ${isCompact ? 'p-3' : 'p-5'}`}>
+        <div className={`relative bg-white dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-white/5 rounded-2xl transition-all ${isCompact ? 'p-3' : 'p-5'} group-active:scale-[0.98]`}>
             <div className="flex items-start gap-3">
                 <button
                     onClick={() => onUpdateState(item.id, item.state === ItemState.DONE ? ItemState.IN_PROGRESS : ItemState.DONE)}
@@ -122,139 +117,59 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, projects = [], projectName, i
                 >
                     <IconCheckCircle className="w-4 h-4" />
                 </button>
-
                 <div className="flex-1 min-w-0">
                     {!isCompact && (
                         <div className="flex items-center gap-3 mb-1.5 flex-wrap pointer-events-none">
-                            {projectName && (
-                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest truncate max-w-[150px]">
-                                    {projectName}
-                                </span>
-                            )}
-                            <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-widest ${priorityColors[item.priority] || priorityColors.MEDIUM}`}>
-                                {item.priority}
-                            </span>
+                            {projectName && <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest truncate max-w-[150px]">{projectName}</span>}
+                            <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-widest ${priorityColors[item.priority] || priorityColors.MEDIUM}`}>{item.priority}</span>
                         </div>
                     )}
-                    
-                    <h3 className={`text-base font-bold transition-colors pointer-events-none ${item.state === ItemState.DONE ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200'}`}>
-                        {item.title}
-                    </h3>
-                    
-                    {item.description && !isCompact && (
-                        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 italic font-light leading-relaxed pointer-events-none">
-                            {item.description}
-                        </p>
-                    )}
-
-                    {/* ACTIONS HORIZONTALES (Mode Compact) */}
+                    <h3 className={`text-base font-bold transition-colors pointer-events-none ${item.state === ItemState.DONE ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200'}`}>{item.title}</h3>
+                    {item.description && !isCompact && <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 italic font-light pointer-events-none">{item.description}</p>}
                     {isCompact && (
                         <div className="flex items-center justify-between mt-2">
                             <div className="flex items-center gap-2 opacity-40 group-hover:opacity-100 transition-opacity">
-                                <button onClick={() => setIsEditing(true)} className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors" title="Éditer">
-                                    <IconEdit className="w-3.5 h-3.5" />
-                                </button>
-                                
+                                <button onClick={() => setIsEditing(true)} className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors"><IconEdit className="w-3.5 h-3.5" /></button>
                                 {!item.projectId && projects.length > 0 && (
                                     <div className="relative">
-                                        <button 
-                                            onClick={() => setIsAttaching(!isAttaching)} 
-                                            className={`p-1 transition-colors ${isAttaching ? 'text-primary' : 'text-slate-400 hover:text-primary'}`}
-                                            title="Rattacher à un projet"
-                                        >
-                                            <IconFolderPlus className="w-3.5 h-3.5" />
-                                        </button>
+                                        <button onClick={() => setIsAttaching(!isAttaching)} className={`p-1 transition-colors ${isAttaching ? 'text-primary' : 'text-slate-400 hover:text-primary'}`}><IconFolderPlus className="w-3.5 h-3.5" /></button>
                                         {isAttaching && (
                                             <div className="absolute left-0 top-6 w-48 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden animate-slide-up">
                                                 <div className="max-h-40 overflow-y-auto">
                                                     {projects.map(p => (
-                                                        <button 
-                                                            key={p.id}
-                                                            onClick={() => handleAttachProject(p.id)}
-                                                            className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-colors truncate"
-                                                        >
-                                                            {p.name}
-                                                        </button>
+                                                        <button key={p.id} onClick={() => handleAttachProject(p.id)} className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-colors truncate">{p.name}</button>
                                                     ))}
                                                 </div>
                                             </div>
                                         )}
                                     </div>
                                 )}
-
-                                {onDelete && (
-                                    <button onClick={() => onDelete(item.id)} className="p-1 text-slate-400 hover:text-red-500 transition-colors" title="Supprimer">
-                                        <IconTrash className="w-3.5 h-3.5" />
-                                    </button>
-                                )}
+                                {onDelete && <button onClick={() => onDelete(item.id)} className="p-1 text-slate-400 hover:text-red-500 transition-colors"><IconTrash className="w-3.5 h-3.5" /></button>}
                             </div>
-                            <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase tracking-widest ${priorityColors[item.priority] || priorityColors.MEDIUM}`}>
-                                {item.priority}
-                            </span>
+                            <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase tracking-widest ${priorityColors[item.priority] || priorityColors.MEDIUM}`}>{item.priority}</span>
                         </div>
                     )}
                 </div>
-
-                {/* ACTIONS VERTICALES (Mode Standard) */}
                 {!isCompact && (
                     <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => setIsEditing(true)} className="p-2 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors" title="Éditer">
-                            <IconEdit className="w-4 h-4" />
-                        </button>
-                        
+                        <button onClick={() => setIsEditing(true)} className="p-2 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors"><IconEdit className="w-4 h-4" /></button>
                         {!item.projectId && projects.length > 0 && (
                             <div className="relative">
-                                <button 
-                                    onClick={() => setIsAttaching(!isAttaching)} 
-                                    className={`p-2 transition-colors ${isAttaching ? 'text-primary' : 'text-slate-400 hover:text-primary'}`}
-                                    title="Rattacher à un projet"
-                                >
-                                    <IconFolderPlus className="w-4 h-4" />
-                                </button>
+                                <button onClick={() => setIsAttaching(!isAttaching)} className={`p-2 transition-colors ${isAttaching ? 'text-primary' : 'text-slate-400 hover:text-primary'}`}><IconFolderPlus className="w-4 h-4" /></button>
                                 {isAttaching && (
                                     <div className="absolute right-0 top-10 w-48 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden animate-slide-up">
-                                        <div className="p-2 border-b border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-slate-900/50">
-                                            <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Choisir un projet</p>
-                                        </div>
-                                        <div className="max-h-40 overflow-y-auto">
-                                            {projects.map(p => (
-                                                <button 
-                                                    key={p.id}
-                                                    onClick={() => handleAttachProject(p.id)}
-                                                    className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-colors truncate"
-                                                >
-                                                    {p.name}
-                                                </button>
-                                            ))}
-                                        </div>
+                                        <div className="max-h-40 overflow-y-auto">{projects.map(p => (<button key={p.id} onClick={() => handleAttachProject(p.id)} className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-colors truncate">{p.name}</button>))}</div>
                                     </div>
                                 )}
                             </div>
                         )}
-                        {onDelete && (
-                            <button onClick={() => onDelete(item.id)} className="p-2 text-slate-400 hover:text-red-500 transition-colors" title="Supprimer">
-                                <IconTrash className="w-4 h-4" />
-                            </button>
-                        )}
+                        {onDelete && <button onClick={() => onDelete(item.id)} className="p-2 text-slate-400 hover:text-red-500 transition-colors"><IconTrash className="w-4 h-4" /></button>}
                     </div>
                 )}
             </div>
-
-            {!isCompact && (
-                <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-between pointer-events-none">
-                    <div className="flex gap-4">
-                        {item.state !== ItemState.IN_PROGRESS && item.state !== ItemState.DONE && (
-                            <span className="text-[10px] font-bold text-primary uppercase tracking-widest opacity-60">
-                                {item.projectId ? 'Prêt pour focus' : 'Hors projet'}
-                            </span>
-                        )}
-                    </div>
-                    <span className="text-[10px] font-mono text-slate-400">{item.type}</span>
-                </div>
-            )}
         </div>
     </div>
   );
-};
+}, (prev, next) => prev.item === next.item && prev.projectName === next.projectName && prev.isCompact === next.isCompact);
 
 export default ItemCard;

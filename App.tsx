@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import Layout from './components/Layout.tsx';
 import TodayView from './pages/TodayView.tsx';
 import ProjectsView from './pages/ProjectsView.tsx';
@@ -18,31 +18,47 @@ type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PER
 const AppContent: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
   const handleNavigate = useCallback((view: View) => {
-    setCurrentView(view);
-    setSelectedProjectId(null);
+    setIsTransitioning(true);
+    setTimeout(() => {
+      setCurrentView(view);
+      setSelectedProjectId(null);
+      setIsTransitioning(false);
+    }, 150);
   }, []);
 
   const handleSelectProject = useCallback((id: string) => {
-    setSelectedProjectId(id);
-    setCurrentView('PROJECT_DETAIL');
+    setIsTransitioning(true);
+    setTimeout(() => {
+        setSelectedProjectId(id);
+        setCurrentView('PROJECT_DETAIL');
+        setIsTransitioning(false);
+    }, 150);
   }, []);
+
+  const viewContent = useMemo(() => {
+    switch (currentView) {
+        case 'TODAY': return <TodayView onSelectProject={handleSelectProject} />;
+        case 'PROJECTS': return <ProjectsView onSelectProject={handleSelectProject} />;
+        case 'PROJECT_DETAIL': return selectedProjectId ? <ProjectDetailView projectId={selectedProjectId} onBack={() => handleNavigate('PROJECTS')} /> : null;
+        case 'PERSONAL_TASKS': return <PersonalTasksView />;
+        case 'INBOX': return <InboxView />;
+        case 'MINDMAP': return <MindMapView />;
+        case 'SETTINGS': return <SettingsView />;
+        default: return <TodayView onSelectProject={handleSelectProject} />;
+    }
+  }, [currentView, selectedProjectId, handleSelectProject, handleNavigate]);
 
   return (
     <Layout 
       currentView={(currentView === 'PROJECT_DETAIL' ? 'PROJECTS' : currentView) as any} 
       onNavigate={handleNavigate}
     >
-      {currentView === 'TODAY' && <TodayView onSelectProject={handleSelectProject} />}
-      {currentView === 'PROJECTS' && <ProjectsView onSelectProject={handleSelectProject} />}
-      {currentView === 'PROJECT_DETAIL' && selectedProjectId && (
-          <ProjectDetailView projectId={selectedProjectId} onBack={() => handleNavigate('PROJECTS')} />
-      )}
-      {currentView === 'PERSONAL_TASKS' && <PersonalTasksView />}
-      {currentView === 'INBOX' && <InboxView />}
-      {currentView === 'MINDMAP' && <MindMapView />}
-      {currentView === 'SETTINGS' && <SettingsView />}
+      <div className={`transition-all duration-300 h-full ${isTransitioning ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}>
+        {viewContent}
+      </div>
     </Layout>
   );
 };
@@ -52,42 +68,31 @@ const App: React.FC = () => {
   const [session, setSession] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   
-  // Gestion de l'authentification et de la session
   useEffect(() => {
     if (!isSetup) {
         setAuthLoading(false);
         return;
     }
-
     supabase.auth.getSession().then(({ data: { session } }: any) => {
       setSession(session);
       setAuthLoading(false);
     });
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: string, session: any) => {
       setSession(session);
       setAuthLoading(false);
     });
-
     return () => subscription.unsubscribe();
   }, [isSetup]);
 
-  if (authLoading) {
-      return (
-        <div className="h-screen bg-background flex items-center justify-center flex-col gap-4">
-            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-            <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest animate-pulse">Initialisation du système...</p>
-        </div>
-      );
-  }
+  if (authLoading) return (
+    <div className="h-screen bg-background flex items-center justify-center flex-col gap-4">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">FocusSys...</p>
+    </div>
+  );
 
-  if (!isSetup) {
-      return <SetupView onConfigured={() => setIsSetup(true)} />;
-  }
-
-  if (!session) {
-      return <AuthView />;
-  }
+  if (!isSetup) return <SetupView onConfigured={() => setIsSetup(true)} />;
+  if (!session) return <AuthView />;
 
   return (
     <DataProvider>

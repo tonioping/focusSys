@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo } from 'react';
 import { db } from '../services/storage.ts';
 import { Item, Project, ItemState, Link } from '../types.ts';
 import Toast, { ToastType } from '../components/Toast.tsx';
@@ -19,15 +19,11 @@ interface DataContextType {
   error: string | null;
   refreshData: () => Promise<void>;
   notify: (message: string, type?: ToastType) => void;
-  
-  // Optimistic Actions
   addItem: (item: any) => Promise<void>;
   updateItem: (id: string, updates: Partial<Item>) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
-  
   addProject: (project: Omit<Project, 'id' | 'createdAt'>) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
-  
   addLink: (sourceId: string, targetId: string) => Promise<void>;
   deleteLink: (id: string) => Promise<void>;
 }
@@ -69,12 +65,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setProjects(fetchedProjects);
       setLinks(fetchedLinks);
       setError(null);
-      setIsConnected(true);
     } catch (err: any) {
-      console.error("Fetch Error:", err);
       setError(err.message);
       setIsConnected(false);
-      notify("Synchronisation impossible", "error");
+      notify("Erreur de synchronisation", "error");
     } finally {
       setLoading(false);
     }
@@ -82,11 +76,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     refreshData();
-    
-    // Connectivity monitoring
-    const handleOnline = () => { setIsConnected(true); notify("Système reconnecté", "success"); };
+    const handleOnline = () => { setIsConnected(true); notify("Système en ligne", "success"); };
     const handleOffline = () => { setIsConnected(false); notify("Mode hors-ligne", "info"); };
-    
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => {
@@ -95,7 +86,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
   }, [refreshData, notify]);
 
-  const addItem = async (itemData: any) => {
+  const addItem = useCallback(async (itemData: any) => {
     const tempId = `temp-${Date.now()}`;
     const optimisticItem: Item = {
       ...itemData,
@@ -115,86 +106,79 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setItems(prev => prev.filter(i => i.id !== tempId));
       notify("Échec de la création", "error");
     }
-  };
+  }, [notify]);
 
-  const updateItem = async (id: string, updates: Partial<Item>) => {
-    const previousItems = [...items];
+  const updateItem = useCallback(async (id: string, updates: Partial<Item>) => {
     setItems(prev => prev.map(i => i.id === id ? { ...i, ...updates, updatedAt: new Date().toISOString() } : i));
-
     try {
       await db.updateItem(id, updates);
     } catch (err: any) {
-      setItems(previousItems);
+      refreshData();
       notify("Échec de la mise à jour", "error");
     }
-  };
+  }, [notify, refreshData]);
 
-  const deleteItem = async (id: string) => {
-    const previousItems = [...items];
+  const deleteItem = useCallback(async (id: string) => {
     setItems(prev => prev.filter(i => i.id !== id));
-
     try {
       await db.deleteItem(id);
     } catch (err: any) {
-      setItems(previousItems);
+      refreshData();
       notify("Suppression impossible", "error");
     }
-  };
+  }, [notify, refreshData]);
 
-  const addProject = async (projectData: Omit<Project, 'id' | 'createdAt'>) => {
+  const addProject = useCallback(async (projectData: Omit<Project, 'id' | 'createdAt'>) => {
     try {
       const newProject = await db.createProject(projectData);
       setProjects(prev => [newProject, ...prev]);
       notify(`Projet ${newProject.name} initialisé`, "success");
     } catch (err: any) {
-      notify("Erreur lors de la création du projet", "error");
+      notify("Erreur lors de la création", "error");
     }
-  };
+  }, [notify]);
 
-  const deleteProject = async (id: string) => {
-    const previousProjects = [...projects];
-    const previousItems = [...items];
+  const deleteProject = useCallback(async (id: string) => {
     setProjects(prev => prev.filter(p => p.id !== id));
     setItems(prev => prev.filter(i => i.projectId !== id));
-
     try {
       await db.deleteProject(id);
-      notify("Projet archivé et supprimé", "info");
+      notify("Projet supprimé", "info");
     } catch (err: any) {
-      setProjects(previousProjects);
-      setItems(previousItems);
+      refreshData();
       notify("Échec de la suppression", "error");
     }
-  };
+  }, [notify, refreshData]);
 
-  const addLink = async (sourceId: string, targetId: string) => {
+  const addLink = useCallback(async (sourceId: string, targetId: string) => {
     try {
       const newLink = await db.createLink(sourceId, targetId);
       setLinks(prev => [...prev, newLink]);
     } catch (err: any) {
-      notify("Erreur de liaison", "error");
+      notify("Liaison impossible", "error");
     }
-  };
+  }, [notify]);
 
-  const deleteLink = async (id: string) => {
+  const deleteLink = useCallback(async (id: string) => {
      setLinks(prev => prev.filter(l => l.id !== id));
      try {
        await db.deleteLink(id);
      } catch(err: any) {
-       notify("Impossible de supprimer le lien", "error");
+       refreshData();
+       notify("Erreur de suppression du lien", "error");
      }
-  };
+  }, [notify, refreshData]);
+
+  const contextValue = useMemo(() => ({
+    items, projects, links, loading, isConnected, error, refreshData, notify,
+    addItem, updateItem, deleteItem,
+    addProject, deleteProject,
+    addLink, deleteLink
+  }), [items, projects, links, loading, isConnected, error, refreshData, notify, addItem, updateItem, deleteItem, addProject, deleteProject, addLink, deleteLink]);
 
   return (
-    <DataContext.Provider value={{
-      items, projects, links, loading, isConnected, error, refreshData, notify,
-      addItem, updateItem, deleteItem,
-      addProject, deleteProject,
-      addLink, deleteLink
-    }}>
+    <DataContext.Provider value={contextValue}>
       {children}
-      
-      {/* Toast Portal */}
       <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 z-[1000] pointer-events-none">
           <div className="flex flex-col items-center md:items-end pointer-events-auto">
               {toasts.map(toast => (
