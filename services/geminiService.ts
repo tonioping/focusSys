@@ -6,19 +6,12 @@ const GEMINI_FLASH = "gemini-3-flash-preview";
 const GEMINI_PRO = "gemini-3-pro-preview";
 
 /**
- * Récupère la clé API de manière sécurisée et dynamique.
- */
-const getApiKey = () => {
-  // @ts-ignore
-  return process.env.API_KEY || window.process?.env?.API_KEY;
-};
-
-/**
  * Initialise le client GenAI.
  * Recréé l'instance à chaque fois pour garantir l'utilisation de la clé actuelle.
  */
 const getAiClient = () => {
-  const apiKey = getApiKey();
+  // Use process.env.API_KEY directly as per guidelines
+  const apiKey = process.env.API_KEY;
   if (!apiKey) {
       throw new Error("L'intelligence artificielle n'est pas configurée. Ajoutez une clé API Gemini (API_KEY) dans vos variables d'environnement.");
   }

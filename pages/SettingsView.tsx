@@ -12,31 +12,35 @@ const SettingsView: React.FC = () => {
 
     const checkAiStatus = useCallback(async () => {
         setIsChecking(true);
+        console.log("🔍 Vérification du statut de l'IA...");
+        
         try {
             // @ts-ignore
             const studio = window.aistudio;
             
-            // On vérifie la présence de la clé dans toutes les sources possibles
-            let keyInEnv = false;
+            // On vérifie de manière exhaustive
+            let foundKey = "";
+            
+            // Fix: Access process.env.API_KEY directly instead of window.process to avoid TypeScript errors
             try {
                 // @ts-ignore
-                keyInEnv = !!(process.env.API_KEY || window.process?.env?.API_KEY);
-            } catch (e) {
-                keyInEnv = false;
-            }
+                if (process.env?.API_KEY) foundKey = process.env.API_KEY;
+            } catch(e) {}
+
+            console.log(foundKey ? "✅ Clé API trouvée dans l'environnement." : "❌ Aucune clé API trouvée dans l'environnement.");
 
             if (studio && typeof studio.hasSelectedApiKey === 'function') {
                 setIsAiStudio(true);
                 const selected = await studio.hasSelectedApiKey();
-                setHasAiKey(selected || keyInEnv);
+                setHasAiKey(!!(selected || foundKey));
             } else {
                 setIsAiStudio(false);
-                setHasAiKey(keyInEnv);
+                setHasAiKey(!!foundKey);
             }
         } catch (e) {
             console.warn("Échec de la vérification du statut IA:", e);
         } finally {
-            setTimeout(() => setIsChecking(false), 500);
+            setTimeout(() => setIsChecking(false), 800);
         }
     }, []);
 
@@ -55,15 +59,14 @@ const SettingsView: React.FC = () => {
         const studio = window.aistudio;
 
         if (!studio || typeof studio.openSelectKey !== 'function') {
-            notify("Sélecteur non disponible. La clé doit être configurée dans vos variables d'environnement.", "info");
+            notify("Sélecteur non disponible. Utilisez les variables d'environnement Vercel.", "info");
             return;
         }
 
         try {
             await studio.openSelectKey();
-            // On force une nouvelle vérification après l'ouverture du sélecteur
             await checkAiStatus();
-            notify("Clé vérifiée !", "success");
+            notify("Vérification en cours...", "info");
         } catch (err) {
             notify("Action annulée.", "info");
         }
@@ -109,11 +112,13 @@ const SettingsView: React.FC = () => {
                             <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-3">
                                 <div className="flex items-center gap-2 text-amber-500 font-bold text-[10px] uppercase tracking-wider">
                                     <IconAlertTriangle className="w-3 h-3" />
-                                    Action requise
+                                    Diagnostic Vercel
                                 </div>
-                                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-normal">
-                                    Si vous avez ajouté la clé sur Vercel : n'oubliez pas de <strong>redéployer</strong> le projet. Si vous l'avez déjà fait, cliquez sur le bouton de vérification à droite.
-                                </p>
+                                <ul className="text-[11px] text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-4">
+                                    <li>Vérifiez que le nom est exactement <strong className="text-primary font-mono">API_KEY</strong>.</li>
+                                    <li>Assurez-vous d'avoir cliqué sur <strong>Redeploy</strong> après avoir ajouté la variable.</li>
+                                    <li>Si vous utilisez une version gratuite, Gemini 1.5 Flash est recommandé.</li>
+                                </ul>
                             </div>
                         )}
                     </div>
@@ -128,8 +133,9 @@ const SettingsView: React.FC = () => {
                                 {hasAiKey ? 'Changer de Clé' : 'Sélectionner une Clé'}
                             </button>
                         ) : (
-                            <div className="flex-1 text-center p-4 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50/50 dark:bg-black/20">
-                                 <p className="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em]">Variables d'environnement utilisées</p>
+                            <div className="flex-1 flex flex-col items-center justify-center p-4 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50/50 dark:bg-black/20">
+                                 <p className="text-[10px] text-slate-400 uppercase font-bold tracking-[0.2em]">Mode Production (Vercel)</p>
+                                 <p className="text-[9px] text-slate-500 mt-1 italic">La détection est automatique au déploiement.</p>
                             </div>
                         )}
                         
@@ -137,7 +143,7 @@ const SettingsView: React.FC = () => {
                             onClick={checkAiStatus}
                             disabled={isChecking}
                             className={`p-4 bg-slate-100 dark:bg-white/5 rounded-2xl hover:bg-slate-200 dark:hover:bg-white/10 transition-all ${isChecking ? 'animate-spin' : ''}`}
-                            title="Vérifier le statut"
+                            title="Re-vérifier maintenant"
                         >
                             <IconTarget className="w-5 h-5 text-slate-500" />
                         </button>
