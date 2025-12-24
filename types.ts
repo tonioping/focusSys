@@ -18,6 +18,7 @@ export enum ItemType {
   MEETING = 'MEETING',
   BLOCKER = 'BLOCKER',
   MINDMAP_NODE = 'MINDMAP_NODE',
+  NOTE = 'NOTE',
 }
 
 export enum ItemState {
@@ -55,8 +56,7 @@ export interface Item {
   createdAt: string;
   updatedAt: string;
   position?: { x: number; y: number };
-  // Nouveaux champs pour le tracking de performance
-  focusTime?: number; // en secondes
+  focusTime?: number;
   pomodoroCount?: number;
 }
 
