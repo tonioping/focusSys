@@ -38,6 +38,38 @@ export const refineItemWithGemini = async (item: Item): Promise<string> => {
   }
 };
 
+export const decomposeTaskWithGemini = async (title: string, description: string): Promise<{title: string, description: string}[]> => {
+  try {
+    const ai = getAiClient();
+    const response = await ai.models.generateContent({
+      model: GEMINI_FLASH,
+      contents: `Agis comme un expert en productivité. Décompose cette tâche ou idée complexe en 3 à 5 sous-tâches concrètes, atomiques et immédiatement réalisables : "${title}". Contexte additionnel : "${description || 'Aucun'}". Réponds uniquement avec un tableau JSON d'objets contenant 'title' (string court) et 'description' (string courte).`,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+           type: Type.ARRAY,
+           items: {
+             type: Type.OBJECT,
+             properties: {
+               title: { type: Type.STRING },
+               description: { type: Type.STRING }
+             },
+             required: ["title", "description"]
+           }
+        }
+      }
+    });
+
+    if (response.text) {
+      return JSON.parse(response.text);
+    }
+    return [];
+  } catch (error) {
+    console.error("Gemini Decompose Error:", error);
+    throw error;
+  }
+};
+
 export interface ResearchResult {
   text: string;
   sources: { title: string; uri: string }[];
