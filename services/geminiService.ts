@@ -21,9 +21,10 @@ const getAiClient = () => {
 const handleAiError = async (error: any) => {
     console.error("Gemini Error:", error);
     if (error.message?.includes("Requested entity was not found")) {
-        // @ts-ignore - On force la réouverture du sélecteur si la clé est invalide
-        if (window.aistudio && window.aistudio.openSelectKey) {
-            await window.aistudio.openSelectKey();
+        // @ts-ignore - On ne tente l'ouverture que si window.aistudio existe
+        const aiStudio = window.aistudio;
+        if (aiStudio && typeof aiStudio.openSelectKey === 'function') {
+            await aiStudio.openSelectKey();
         }
     }
     throw error;

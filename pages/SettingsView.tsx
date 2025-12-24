@@ -7,16 +7,25 @@ import { useData } from '../context/DataContext';
 const SettingsView: React.FC = () => {
     const { notify } = useData();
     const [hasAiKey, setHasAiKey] = useState<boolean>(false);
+    const [isAiSupported, setIsAiSupported] = useState<boolean>(true);
 
     useEffect(() => {
         const checkKey = async () => {
-            try {
-                // @ts-ignore - On suppose que la fonction est accessible selon les specs
-                const selected = await window.aistudio.hasSelectedApiKey();
-                setHasAiKey(selected);
-            } catch (e) {
-                // Fallback si la vérification échoue mais qu'on a une clé en env
+            // @ts-ignore
+            const aiStudio = window.aistudio;
+            
+            if (aiStudio && typeof aiStudio.hasSelectedApiKey === 'function') {
+                try {
+                    const selected = await aiStudio.hasSelectedApiKey();
+                    setHasAiKey(selected || !!process.env.API_KEY);
+                } catch (e) {
+                    setHasAiKey(!!process.env.API_KEY);
+                }
+            } else {
+                // Si l'objet n'existe pas, on vérifie simplement la variable d'env
                 setHasAiKey(!!process.env.API_KEY);
+                // On garde une trace que le sélecteur natif n'est pas là
+                if (!aiStudio) setIsAiSupported(false);
             }
         };
         checkKey();
@@ -29,16 +38,21 @@ const SettingsView: React.FC = () => {
     };
 
     const handleConnectAI = async () => {
+        // @ts-ignore
+        const aiStudio = window.aistudio;
+
+        if (!aiStudio || typeof aiStudio.openSelectKey !== 'function') {
+            notify("Le sélecteur de clé n'est pas supporté dans cet environnement. Vérifiez vos variables d'environnement.", "error");
+            return;
+        }
+
         try {
-            // @ts-ignore - Appel direct selon les specs : Assume accessible.
-            await window.aistudio.openSelectKey();
-            
-            // Race condition : on assume le succès après l'ouverture
+            await aiStudio.openSelectKey();
             setHasAiKey(true);
-            notify("Accès au sélecteur ouvert.", "info");
+            notify("Sélecteur de clé ouvert.", "info");
         } catch (err) {
             console.error("Erreur sélecteur:", err);
-            notify("Erreur lors de l'accès au sélecteur.", "error");
+            notify("Impossible d'ouvrir le sélecteur.", "error");
         }
     };
 
@@ -50,7 +64,7 @@ const SettingsView: React.FC = () => {
                 </div>
                 <div>
                     <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-1">Paramètres</h2>
-                    <p className="text-slate-500 text-sm">Configurez l'intelligence de votre système.</p>
+                    <p className="text-slate-500 text-sm">Gestion du système Focus.</p>
                 </div>
             </header>
 
@@ -68,28 +82,37 @@ const SettingsView: React.FC = () => {
                             : 'text-orange-500 bg-orange-500/10 border-orange-500/20'
                         }`}>
                             <div className={`w-1.5 h-1.5 rounded-full ${hasAiKey ? 'bg-emerald-500 animate-pulse' : 'bg-orange-500'}`}></div>
-                            {hasAiKey ? 'Gemini Prêt' : 'Configuration requise'}
+                            {hasAiKey ? 'Gemini Actif' : 'Non configuré'}
                         </div>
                     </div>
                     
                     <div className="bg-slate-50 dark:bg-white/5 rounded-2xl p-6 mb-8 border border-slate-100 dark:border-white/5">
-                        <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">
-                            Focus utilise <strong>Gemini 3 Flash</strong> pour décomposer vos tâches. 
-                            Vous devez sélectionner une clé API liée à un projet GCP avec facturation activée (même si vous restez dans le palier gratuit).
+                        <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed mb-4">
+                            L'IA permet de découper vos tâches et d'affiner vos idées automatiquement.
                         </p>
+                        {!isAiSupported && !hasAiKey && (
+                            <div className="flex items-start gap-3 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+                                <IconAlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                                <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-tight">
+                                    Attention : L'environnement actuel ne supporte pas la sélection manuelle de clé. 
+                                    Veuillez vous assurer qu'une <strong>API_KEY</strong> est présente dans vos secrets/env.
+                                </p>
+                            </div>
+                        )}
                     </div>
 
                     <button 
                         onClick={handleConnectAI}
-                        className="w-full flex items-center justify-center gap-3 bg-primary text-white font-bold py-4 rounded-2xl hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-primary/20"
+                        disabled={!isAiSupported && !hasAiKey}
+                        className={`w-full flex items-center justify-center gap-3 font-bold py-4 rounded-2xl transition-all shadow-lg ${
+                            !isAiSupported && !hasAiKey
+                            ? 'bg-slate-200 dark:bg-white/5 text-slate-400 cursor-not-allowed shadow-none'
+                            : 'bg-primary text-white hover:scale-[1.02] active:scale-95 shadow-primary/20'
+                        }`}
                     >
                         <IconSparkles className="w-5 h-5" />
-                        {hasAiKey ? 'Gérer ma clé Gemini' : 'Activer Gemini (via Google)'}
+                        {hasAiKey ? 'Gérer ma connexion Gemini' : 'Activer Gemini'}
                     </button>
-                    
-                    <p className="mt-6 text-[10px] text-center text-slate-400">
-                        <a href="https://ai.google.dev/gemini-api/docs/billing" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors underline">Documentation sur la facturation et le palier gratuit</a>
-                    </p>
                 </div>
             </div>
 
