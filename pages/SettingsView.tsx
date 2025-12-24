@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { IconSettings, IconAlertTriangle, IconTrash, IconSparkles, IconCheckCircle } from '../components/ui/Icons';
+import { IconSettings, IconAlertTriangle, IconTrash, IconSparkles, IconCheckCircle, IconTarget } from '../components/ui/Icons';
 import { resetConfig } from '../services/supabaseClient';
 import { useData } from '../context/DataContext';
 
@@ -52,7 +52,7 @@ const SettingsView: React.FC = () => {
                 </div>
                 <div>
                     <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-1">Paramètres</h2>
-                    <p className="text-slate-500 text-sm">Configurez vos préférences système.</p>
+                    <p className="text-slate-500 text-sm">Configurez l'intelligence de votre système.</p>
                 </div>
             </header>
 
@@ -71,14 +71,31 @@ const SettingsView: React.FC = () => {
                             : 'text-orange-500 bg-orange-500/10 border-orange-500/20'
                         }`}>
                             <div className={`w-1.5 h-1.5 rounded-full ${hasAiKey ? 'bg-emerald-500 animate-pulse' : 'bg-orange-500'}`}></div>
-                            {hasAiKey ? 'Gemini Actif' : 'Gemini Inactif'}
+                            {hasAiKey ? 'Gemini Actif' : 'Clé Requise'}
                         </div>
                     </div>
                     
-                    <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed mb-8">
-                        Activez Gemini pour décomposer vos tâches complexes, affiner vos idées et générer des plans de projet haute performance.
-                        <a href="https://ai.google.dev/gemini-api/docs/billing" target="_blank" rel="noopener noreferrer" className="ml-1 text-primary hover:underline italic">En savoir plus sur la facturation.</a>
-                    </p>
+                    <div className="bg-slate-50 dark:bg-white/5 rounded-2xl p-6 mb-8 border border-slate-100 dark:border-white/5">
+                        <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-widest mb-3 flex items-center gap-2">
+                            <IconTarget className="w-3 h-3 text-primary" />
+                            Pourquoi une clé API ?
+                        </h4>
+                        <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">
+                            Focus utilise <strong>Gemini 3 Flash</strong> pour décomposer vos tâches. 
+                            Google offre un <strong className="text-emerald-500">palier gratuit généreux</strong> via AI Studio. 
+                            En utilisant votre propre clé, vous gardez le contrôle total sur vos quotas et votre confidentialité.
+                        </p>
+                        {!hasAiKey && (
+                            <div className="mt-4 pt-4 border-t border-slate-200 dark:border-white/5">
+                                <p className="text-xs text-slate-500 mb-3">Comment obtenir une clé gratuite ?</p>
+                                <ol className="text-xs text-slate-400 space-y-2 list-decimal ml-4">
+                                    <li>Allez sur <a href="https://aistudio.google.com/" target="_blank" className="text-primary hover:underline font-bold">Google AI Studio</a>.</li>
+                                    <li>Cliquez sur "Get API Key".</li>
+                                    <li>Revenez ici et cliquez sur le bouton ci-dessous.</li>
+                                </ol>
+                            </div>
+                        )}
+                    </div>
 
                     {!hasAiKey ? (
                         <button 
@@ -86,7 +103,7 @@ const SettingsView: React.FC = () => {
                             className="w-full flex items-center justify-center gap-3 bg-primary text-white font-bold py-4 rounded-2xl hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-primary/20"
                         >
                             <IconSparkles className="w-5 h-5" />
-                            Connecter ma clé Google AI
+                            Activer Gemini (Gratuit)
                         </button>
                     ) : (
                         <div className="flex flex-col sm:flex-row gap-4">
@@ -98,17 +115,22 @@ const SettingsView: React.FC = () => {
                             </button>
                             <div className="flex-[2] flex items-center gap-3 px-4 py-3 bg-emerald-500/5 border border-emerald-500/10 rounded-xl">
                                 <IconCheckCircle className="w-5 h-5 text-emerald-500" />
-                                <span className="text-xs font-medium text-emerald-600/80 dark:text-emerald-400/80 tracking-tight">Le système est prêt pour le découpage intelligent.</span>
+                                <span className="text-xs font-medium text-emerald-600/80 dark:text-emerald-400/80 tracking-tight">Le système Focus est maintenant boosté par l'IA.</span>
                             </div>
                         </div>
                     )}
+                    
+                    <p className="mt-6 text-[10px] text-center text-slate-400">
+                        <a href="https://ai.google.dev/gemini-api/docs/billing" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Consulter la documentation officielle sur les tarifs et quotas.</a>
+                    </p>
                 </div>
             </div>
 
+            {/* DATABASE STATUS */}
             <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-white/5 p-8 rounded-3xl mb-8 shadow-sm">
                 <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-4">Base de données</h3>
                 <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed mb-4">
-                    Le système Focus est actuellement synchronisé avec votre instance Supabase.
+                    Synchronisation active avec Supabase Cloud. Vos données sont persistées en temps réel.
                 </p>
                 <div className="flex items-center gap-2 text-[10px] font-bold text-emerald-500 uppercase tracking-widest bg-emerald-500/10 px-3 py-1.5 rounded-lg w-fit border border-emerald-500/20">
                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
@@ -124,7 +146,7 @@ const SettingsView: React.FC = () => {
                 </div>
                 
                 <p className="text-slate-500 dark:text-slate-400 text-sm mb-8 leading-relaxed">
-                    Si vous souhaitez changer de base de données ou déconnecter votre session actuelle, vous pouvez réinitialiser la configuration locale.
+                    Réinitialiser la configuration déconnectera Supabase et effacera la clé IA du navigateur.
                 </p>
 
                 <button 
@@ -132,7 +154,7 @@ const SettingsView: React.FC = () => {
                     className="flex items-center gap-2 text-red-500 hover:text-red-600 font-bold text-xs uppercase tracking-widest border border-red-500/20 hover:border-red-500/50 bg-red-500/5 py-3 px-6 rounded-xl transition-all"
                 >
                     <IconTrash className="w-4 h-4" />
-                    Réinitialiser la session
+                    Réinitialiser Focus
                 </button>
             </div>
 
