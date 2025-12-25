@@ -23,10 +23,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
       updateItem(id, details);
   };
 
-  const handleTimerUpdate = useCallback((id: string, seconds: number, pomodoros: number) => {
-    updateItem(id, { focusTime: seconds, pomodoroCount: pomodoros });
-  }, [updateItem]);
-
   const getProjectName = (id: string | null) => {
       if (!id) return null;
       return projects.find(p => p.id === id)?.name || null;
@@ -140,7 +136,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                                     itemId={item.id} 
                                     initialTime={item.focusTime}
                                     initialPomodoros={item.pomodoroCount}
-                                    onUpdate={(s, p) => handleTimerUpdate(item.id, s, p)}
                                 />
                             </div>
                         ) : (

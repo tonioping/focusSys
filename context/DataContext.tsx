@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo, useRef } from 'react';
 import { db } from '../services/storage.ts';
 import { Item, Project, ItemState, Link } from '../types.ts';
 import Toast, { ToastType } from '../components/Toast.tsx';
@@ -8,6 +8,12 @@ interface ToastMessage {
     id: string;
     message: string;
     type: ToastType;
+}
+
+interface ActiveTimer {
+    itemId: string;
+    startTime: number; // Timestamp
+    baseSeconds: number; // Temps déjà accumulé avant ce démarrage
 }
 
 interface DataContextType {
@@ -28,6 +34,10 @@ interface DataContextType {
   deleteProject: (id: string) => Promise<void>;
   addLink: (sourceId: string, targetId: string) => Promise<void>;
   deleteLink: (id: string) => Promise<void>;
+  // Timer Actions
+  activeTimers: Record<string, ActiveTimer>;
+  startTimer: (itemId: string, currentSeconds: number) => void;
+  stopTimer: (itemId: string, totalSeconds: number, pomodoros: number) => void;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
@@ -47,6 +57,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [isImmersive, setIsImmersive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  
+  // Timers persistants
+  const [activeTimers, setActiveTimers] = useState<Record<string, ActiveTimer>>({});
+  const timerUpdateRef = useRef<number | null>(null);
 
   const notify = useCallback((message: string, type: ToastType = 'info') => {
       const id = Math.random().toString(36).substring(2, 9);
@@ -56,6 +70,23 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const removeToast = useCallback((id: string) => {
       setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
+
+  // Charger les timers du localStorage au démarrage
+  useEffect(() => {
+    const savedTimers = localStorage.getItem('focus_active_timers');
+    if (savedTimers) {
+        try {
+            setActiveTimers(JSON.parse(savedTimers));
+        } catch (e) {
+            console.error("Erreur chargement timers", e);
+        }
+    }
+  }, []);
+
+  // Sauvegarder les timers quand ils changent
+  useEffect(() => {
+    localStorage.setItem('focus_active_timers', JSON.stringify(activeTimers));
+  }, [activeTimers]);
 
   const refreshData = useCallback(async () => {
     try {
@@ -89,6 +120,36 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
   }, [refreshData, notify]);
 
+  const updateItem = useCallback(async (id: string, updates: Partial<Item>) => {
+    setItems(prev => prev.map(i => i.id === id ? { ...i, ...updates, updatedAt: new Date().toISOString() } : i));
+    try {
+      await db.updateItem(id, updates);
+    } catch (err: any) {
+      refreshData();
+      notify("Échec de la mise à jour", "error");
+    }
+  }, [notify, refreshData]);
+
+  const startTimer = useCallback((itemId: string, currentSeconds: number) => {
+      setActiveTimers(prev => ({
+          ...prev,
+          [itemId]: {
+              itemId,
+              startTime: Date.now(),
+              baseSeconds: currentSeconds
+          }
+      }));
+  }, []);
+
+  const stopTimer = useCallback(async (itemId: string, totalSeconds: number, pomodoros: number) => {
+      setActiveTimers(prev => {
+          const next = { ...prev };
+          delete next[itemId];
+          return next;
+      });
+      await updateItem(itemId, { focusTime: totalSeconds, pomodoroCount: pomodoros });
+  }, [updateItem]);
+
   const addItem = useCallback(async (itemData: any) => {
     const tempId = `temp-${Date.now()}`;
     const optimisticItem: Item = {
@@ -111,18 +172,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, [notify]);
 
-  const updateItem = useCallback(async (id: string, updates: Partial<Item>) => {
-    setItems(prev => prev.map(i => i.id === id ? { ...i, ...updates, updatedAt: new Date().toISOString() } : i));
-    try {
-      await db.updateItem(id, updates);
-    } catch (err: any) {
-      refreshData();
-      notify("Échec de la mise à jour", "error");
-    }
-  }, [notify, refreshData]);
-
   const deleteItem = useCallback(async (id: string) => {
     setItems(prev => prev.filter(i => i.id !== id));
+    setActiveTimers(prev => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+    });
     try {
       await db.deleteItem(id);
     } catch (err: any) {
@@ -176,8 +232,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     items, projects, links, loading, isConnected, isImmersive, setIsImmersive, error, refreshData, notify,
     addItem, updateItem, deleteItem,
     addProject, deleteProject,
-    addLink, deleteLink
-  }), [items, projects, links, loading, isConnected, isImmersive, setIsImmersive, error, refreshData, notify, addItem, updateItem, deleteItem, addProject, deleteProject, addLink, deleteLink]);
+    addLink, deleteLink,
+    activeTimers, startTimer, stopTimer
+  }), [items, projects, links, loading, isConnected, isImmersive, setIsImmersive, error, refreshData, notify, addItem, updateItem, deleteItem, addProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer]);
 
   return (
     <DataContext.Provider value={contextValue}>
