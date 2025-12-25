@@ -103,10 +103,10 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
               <nav className="flex-1 space-y-2">
                   <MobileDrawerButton active={currentView === 'TODAY'} onClick={() => navigateAndClose('TODAY')} icon={<IconTarget className="w-5 h-5" />} label="Focus" />
                   <MobileDrawerButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-5 h-5" />} label="Missions" />
-                  <MobileDrawerButton active={currentView === 'ANALYTICS'} onClick={() => navigateAndClose('ANALYTICS')} icon={<IconSparkles className="w-5 h-5" />} label="Analyse" />
-                  <MobileDrawerButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-5 h-5" />} label="Atelier Visuel" />
                   <MobileDrawerButton active={currentView === 'INBOX'} onClick={() => navigateAndClose('INBOX')} icon={<IconLightbulb className="w-5 h-5" />} label="Idées" />
-                  <MobileDrawerButton active={currentView === 'PERSONAL_TASKS'} onClick={() => navigateAndClose('PERSONAL_TASKS')} icon={<IconListCheck className="w-5 h-5" />} label="Checklist" />
+                  <MobileDrawerButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-5 h-5" />} label="Atelier Visuel" />
+                  <MobileDrawerButton active={currentView === 'PERSONAL_TASKS'} onClick={() => navigateAndClose('PERSONAL_TASKS')} icon={<IconListCheck className="w-5 h-5" />} label="Tâches Perso" />
+                  <MobileDrawerButton active={currentView === 'ANALYTICS'} onClick={() => navigateAndClose('ANALYTICS')} icon={<IconSparkles className="w-5 h-5" />} label="Analyse" />
               </nav>
               <div className="mt-auto pt-6 border-t border-slate-100 dark:border-white/5 space-y-4">
                   <button onClick={toggleTheme} className="w-full flex items-center justify-between p-4 bg-slate-100 dark:bg-white/5 rounded-2xl">
@@ -130,10 +130,10 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         <nav className="flex-1 space-y-2 w-full">
           <NavButton active={currentView === 'TODAY'} onClick={() => onNavigate('TODAY')} icon={<IconTarget className="w-5 h-5" />} label="Focus" collapsed={isSidebarCollapsed} />
           <NavButton active={currentView === 'PROJECTS'} onClick={() => onNavigate('PROJECTS')} icon={<IconLayout className="w-5 h-5" />} label="Missions" collapsed={isSidebarCollapsed} />
-          <NavButton active={currentView === 'ANALYTICS'} onClick={() => onNavigate('ANALYTICS')} icon={<IconSparkles className="w-5 h-5" />} label="Analyse" collapsed={isSidebarCollapsed} />
           <NavButton active={currentView === 'INBOX'} onClick={() => onNavigate('INBOX')} icon={<IconLightbulb className="w-5 h-5" />} label="Idées" collapsed={isSidebarCollapsed} />
           <NavButton active={currentView === 'MINDMAP'} onClick={() => onNavigate('MINDMAP')} icon={<IconMap className="w-5 h-5" />} label="Mind Map" collapsed={isSidebarCollapsed} />
-          <NavButton active={currentView === 'PERSONAL_TASKS'} onClick={() => onNavigate('PERSONAL_TASKS')} icon={<IconListCheck className="w-5 h-5" />} label="Tasks" collapsed={isSidebarCollapsed} />
+          <NavButton active={currentView === 'PERSONAL_TASKS'} onClick={() => onNavigate('PERSONAL_TASKS')} icon={<IconListCheck className="w-5 h-5" />} label="Tâches Perso" collapsed={isSidebarCollapsed} />
+          <NavButton active={currentView === 'ANALYTICS'} onClick={() => onNavigate('ANALYTICS')} icon={<IconSparkles className="w-5 h-5" />} label="Analyse" collapsed={isSidebarCollapsed} />
         </nav>
         <div className={`mt-auto pt-6 border-t border-slate-200 dark:border-white/5 space-y-2 ${isSidebarCollapsed ? 'items-center' : ''}`}>
             <button onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} className="w-full flex items-center justify-center p-2 text-slate-400 hover:text-primary transition-colors">
@@ -162,8 +162,8 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             <MobileNavButton active={currentView === 'TODAY'} onClick={() => navigateAndClose('TODAY')} icon={<IconTarget className="w-6 h-6" />} label="Focus" />
             <MobileNavButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-6 h-6" />} label="Missions" />
             <div className="w-[1px] h-6 bg-white/10" />
-            <MobileNavButton active={currentView === 'ANALYTICS'} onClick={() => navigateAndClose('ANALYTICS')} icon={<IconSparkles className="w-6 h-6" />} label="Perf" />
             <MobileNavButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-6 h-6" />} label="Map" />
+            <MobileNavButton active={currentView === 'ANALYTICS'} onClick={() => navigateAndClose('ANALYTICS')} icon={<IconSparkles className="w-6 h-6" />} label="Perf" />
         </nav>
       )}
     </div>

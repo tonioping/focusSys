@@ -53,7 +53,7 @@ const PersonalTasksView: React.FC = () => {
         <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-600 rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-lg shadow-emerald-500/20">
           <IconListCheck className="w-8 h-8 text-white" />
         </div>
-        <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Checklist Perso</h2>
+        <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Tâches Perso</h2>
         <p className="text-slate-500 text-sm">Libérez votre esprit des petites choses.</p>
         
         {personalTasks.length > 0 && (
