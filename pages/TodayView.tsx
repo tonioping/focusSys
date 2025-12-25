@@ -4,7 +4,7 @@ import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
 import FocusTimer from '../components/FocusTimer';
 import FocusStats from '../components/FocusStats';
-import { IconPlus, IconTarget, IconLayout, IconSparkles } from '../components/ui/Icons';
+import { IconPlus, IconTarget, IconLayout, IconSparkles, IconCalendar } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface TodayViewProps {
@@ -27,6 +27,31 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
       if (!id) return null;
       return projects.find(p => p.id === id)?.name || null;
   }
+
+  // Calcul du planning de la semaine
+  const weekPlanning = useMemo(() => {
+    const startOfWeek = new Date();
+    const day = startOfWeek.getDay();
+    const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
+    startOfWeek.setDate(diff);
+    startOfWeek.setHours(0,0,0,0);
+
+    const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+    
+    return Array.from({ length: 7 }).map((_, i) => {
+        const d = new Date(startOfWeek);
+        d.setDate(startOfWeek.getDate() + i);
+        const dateStr = d.toDateString();
+        const dayTasks = items.filter(item => item.dueDate && new Date(item.dueDate).toDateString() === dateStr);
+        return {
+            name: days[i],
+            date: d.getDate(),
+            fullDate: d,
+            isToday: new Date().toDateString() === dateStr,
+            tasks: dayTasks
+        };
+    });
+  }, [items]);
 
   const focusStats = useMemo(() => {
     const today = new Date().toDateString();
@@ -67,7 +92,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                 </h2>
             </div>
 
-            {/* FOCUS SCORE WIDGET */}
             <div className={`relative overflow-hidden min-w-[280px] bg-white dark:bg-slate-900/60 border rounded-2xl p-4 transition-all duration-500 ${
                 focusStats.isGoalReached 
                 ? 'border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.1)]' 
@@ -99,14 +123,46 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                         />
                     ))}
                 </div>
-
-                <p className="mt-3 text-[10px] text-slate-400 italic text-center">
-                    {focusStats.isGoalReached 
-                        ? "Objectif atteint ! Performance optimale." 
-                        : `Encore ${Math.max(0, focusStats.target - focusStats.completedToday)} tâche(s) pour valider votre journée.`}
-                </p>
             </div>
         </header>
+
+        {/* --- PROGRAMMATION HEBDOMADAIRE (NOUVEAU) --- */}
+        <section className="mb-16">
+            <div className="flex items-center gap-3 mb-6">
+                <IconCalendar className="w-4 h-4 text-primary/40" />
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Planning Hebdomadaire</h3>
+                <div className="h-[1px] flex-1 bg-slate-100 dark:bg-white/5"></div>
+            </div>
+
+            <div className="flex flex-nowrap md:grid md:grid-cols-7 gap-3 overflow-x-auto pb-4 scroll-smooth custom-scrollbar">
+                {weekPlanning.map((day, i) => (
+                    <div 
+                        key={i}
+                        className={`min-w-[100px] flex-1 rounded-2xl border p-3 flex flex-col items-center transition-all ${
+                            day.isToday ? 'bg-primary text-white border-primary shadow-lg shadow-primary/20 scale-105 z-10' : 'bg-white dark:bg-slate-900/60 border-slate-100 dark:border-white/5'
+                        }`}
+                    >
+                        <span className={`text-[10px] font-black uppercase tracking-widest mb-1 ${day.isToday ? 'text-white/80' : 'text-slate-400'}`}>{day.name}</span>
+                        <span className="text-xl font-bold mb-3">{day.date}</span>
+                        
+                        <div className="flex flex-wrap justify-center gap-1">
+                            {day.tasks.length > 0 ? (
+                                day.tasks.slice(0, 3).map(t => (
+                                    <div 
+                                        key={t.id} 
+                                        className={`w-1.5 h-1.5 rounded-full ${day.isToday ? 'bg-white' : 'bg-primary'}`} 
+                                        title={t.title}
+                                    />
+                                ))
+                            ) : (
+                                <div className={`w-1.5 h-1.5 rounded-full ${day.isToday ? 'bg-white/20' : 'bg-slate-200 dark:bg-white/5'}`} />
+                            )}
+                            {day.tasks.length > 3 && <span className="text-[8px] font-black">+</span>}
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </section>
 
         {/* --- SECTION DES 3 TACHES --- */}
         <section className="mb-20">
@@ -119,9 +175,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
             <div className="space-y-6">
                 {slots.map((item, index) => (
                     <div key={index} className="relative group">
-                        <div className="absolute -left-8 top-12 -translate-y-1/2 hidden md:block">
-                            <span className="font-mono text-[10px] text-slate-300 dark:text-white/10">0{index + 1}</span>
-                        </div>
                         {item ? (
                             <div className="space-y-2">
                                 <ItemCard 
@@ -132,21 +185,11 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                                     onUpdateDetails={handleDetailUpdate}
                                     onDelete={deleteItem}
                                 />
-                                <FocusTimer 
-                                    itemId={item.id} 
-                                    initialTime={item.focusTime}
-                                    initialPomodoros={item.pomodoroCount}
-                                />
+                                <FocusTimer itemId={item.id} initialTime={item.focusTime} initialPomodoros={item.pomodoroCount} />
                             </div>
                         ) : (
-                            <div 
-                                onClick={() => onNavigate('PROJECTS')}
-                                className="cursor-pointer py-10 px-6 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl flex items-center justify-center hover:border-primary/20 hover:bg-primary/[0.01] transition-all group"
-                            >
-                                <div className="flex items-center gap-3">
-                                    <IconPlus className="w-4 h-4 text-slate-300 group-hover:text-primary/40" />
-                                    <span className="text-xs font-medium text-slate-400 group-hover:text-primary/40 tracking-wide uppercase tracking-[0.1em]">Assigner un projet prioritaire</span>
-                                </div>
+                            <div onClick={() => onNavigate('PROJECTS')} className="cursor-pointer py-10 px-6 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl flex items-center justify-center hover:border-primary/20 hover:bg-primary/[0.01] transition-all">
+                                <span className="text-xs font-medium text-slate-400 uppercase tracking-widest">Assigner un projet prioritaire</span>
                             </div>
                         )}
                     </div>
@@ -154,7 +197,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
             </div>
         </section>
 
-        {/* --- SECTION PROJETS --- */}
         <section>
             <div className="flex items-center gap-3 mb-8">
                 <IconLayout className="w-4 h-4 text-primary/40" />
@@ -167,30 +209,15 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                     <div 
                         key={project.id}
                         onClick={() => onSelectProject(project.id)}
-                        className="group bg-white/50 dark:bg-slate-900/40 border border-slate-200 dark:border-white/5 rounded-2xl p-6 cursor-pointer hover:border-primary/40 transition-all shadow-sm hover:shadow-xl hover:shadow-primary/5"
+                        className="group bg-white/50 dark:bg-slate-900/40 border border-slate-200 dark:border-white/5 rounded-2xl p-6 cursor-pointer hover:border-primary/40 transition-all"
                     >
-                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-primary transition-colors truncate mb-3">
-                            {project.name}
-                        </h4>
-                        <div className="flex items-center justify-between">
-                            <span className="text-[9px] font-mono text-slate-400 uppercase tracking-widest">{project.type}</span>
-                            <div className="w-12 h-1 bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden">
-                                <div className="h-full bg-primary/40 w-1/3 group-hover:w-full transition-all duration-700"></div>
-                            </div>
-                        </div>
+                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-primary transition-colors truncate mb-3">{project.name}</h4>
+                        <span className="text-[9px] font-mono text-slate-400 uppercase tracking-widest">{project.type}</span>
                     </div>
                 ))}
-                
-                <div 
-                    onClick={() => onNavigate('PROJECTS')}
-                    className="border border-slate-200 dark:border-white/5 rounded-2xl p-6 flex items-center justify-center cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5 transition-colors group"
-                >
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 group-hover:text-primary transition-colors">Tous les projets</span>
-                </div>
             </div>
         </section>
 
-        {/* --- STATS DASHBOARD --- */}
         <FocusStats items={items} />
     </div>
   );
