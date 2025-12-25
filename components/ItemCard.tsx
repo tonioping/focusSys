@@ -33,6 +33,13 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
       setIsEditing(false);
   };
 
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onDelete && window.confirm("Supprimer définitivement cet élément ?")) {
+      onDelete(item.id);
+    }
+  };
+
   const handleAttachProject = (projectId: string) => {
       onUpdateDetails(item.id, { 
           projectId, 
@@ -77,7 +84,7 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
 
                   <div className="flex gap-3">
                       <button type="submit" className="flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all">Enregistrer</button>
-                      {onDelete && <button type="button" onClick={() => onDelete(item.id)} className="p-3 bg-red-500/10 text-red-500 rounded-xl hover:bg-red-500/20 transition-colors"><IconTrash className="w-5 h-5" /></button>}
+                      {onDelete && <button type="button" onClick={handleDeleteClick} className="p-3 bg-red-500/10 text-red-500 rounded-xl hover:bg-red-500/20 transition-colors"><IconTrash className="w-5 h-5" /></button>}
                   </div>
               </form>
           </div>
@@ -105,10 +112,26 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
           </div>
           
           <div className="flex items-center gap-1">
-              <button onClick={() => setIsEditing(true)} className="p-1.5 text-slate-400 hover:text-primary transition-colors opacity-0 group-hover:opacity-100"><IconEdit className="w-4 h-4" /></button>
+              {onDelete && (
+                <button 
+                  onClick={handleDeleteClick} 
+                  className="p-1.5 text-slate-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                  title="Supprimer"
+                >
+                  <IconTrash className="w-4 h-4" />
+                </button>
+              )}
+              <button 
+                onClick={() => setIsEditing(true)} 
+                className="p-1.5 text-slate-400 hover:text-primary transition-colors opacity-0 group-hover:opacity-100"
+                title="Modifier"
+              >
+                <IconEdit className="w-4 h-4" />
+              </button>
               <button 
                   onClick={() => onUpdateState(item.id, item.state === ItemState.DONE ? ItemState.BACKLOG : ItemState.DONE)} 
                   className={`p-1.5 transition-all rounded-lg ${item.state === ItemState.DONE ? 'text-emerald-500 bg-emerald-500/10' : 'text-slate-300 dark:text-slate-700 hover:text-emerald-500 hover:bg-emerald-500/10'}`}
+                  title={item.state === ItemState.DONE ? "Rétablir" : "Terminer"}
               >
                   <IconCheckCircle className="w-5 h-5" />
               </button>
