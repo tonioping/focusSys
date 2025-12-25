@@ -46,7 +46,7 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
     <div className="animate-fade-in pb-12">
          <header className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
             <div>
-                <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Vos Missions</h2>
+                <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Vos Projets</h2>
                 <p className="text-slate-500 dark:text-slate-400">Gérez vos projets comme des produits.</p>
             </div>
             <button 
@@ -60,7 +60,7 @@ const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
         {isCreating && (
             <div className="mb-8 glass-panel bg-white dark:bg-slate-900/40 p-6 rounded-xl animate-slide-up shadow-lg border border-slate-200 dark:border-white/5">
                 <form onSubmit={handleCreateProject}>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Nom de la mission</label>
+                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Nom du projet</label>
                     <input 
                         autoFocus
                         type="text" 

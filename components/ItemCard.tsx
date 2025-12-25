@@ -60,7 +60,7 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
           <div className="bg-white dark:bg-slate-900 border border-primary/50 p-6 rounded-2xl shadow-xl animate-scale-up z-50 relative">
               <form onSubmit={handleSaveEdit}>
                   <div className="flex justify-between items-center mb-6">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-primary">Édition Mission</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-primary">Édition Projet</span>
                     <button type="button" onClick={() => setIsEditing(false)} className="p-1 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg"><IconX className="w-4 h-4" /></button>
                   </div>
                   
@@ -148,7 +148,7 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
                 onClick={() => setIsAttaching(!isAttaching)}
                 className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-slate-400 hover:text-primary transition-colors"
               >
-                  <IconFolderPlus className="w-3 h-3" /> Attacher à une mission
+                  <IconFolderPlus className="w-3 h-3" /> Attacher à un projet
               </button>
               
               {isAttaching && (

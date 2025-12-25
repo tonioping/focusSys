@@ -145,7 +145,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                             >
                                 <div className="flex items-center gap-3">
                                     <IconPlus className="w-4 h-4 text-slate-300 group-hover:text-primary/40" />
-                                    <span className="text-xs font-medium text-slate-400 group-hover:text-primary/40 tracking-wide uppercase tracking-[0.1em]">Assigner une mission prioritaire</span>
+                                    <span className="text-xs font-medium text-slate-400 group-hover:text-primary/40 tracking-wide uppercase tracking-[0.1em]">Assigner un projet prioritaire</span>
                                 </div>
                             </div>
                         )}
@@ -158,7 +158,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
         <section>
             <div className="flex items-center gap-3 mb-8">
                 <IconLayout className="w-4 h-4 text-primary/40" />
-                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Missions Actives</h3>
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Projets Actifs</h3>
                 <div className="h-[1px] flex-1 bg-slate-100 dark:bg-white/5"></div>
             </div>
 
