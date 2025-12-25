@@ -2,11 +2,13 @@
 import React, { useMemo, useState } from 'react';
 import { useData } from '../context/DataContext';
 import { Item, ItemState, MAX_IN_PROGRESS } from '../types';
-import { IconSparkles, IconClock, IconTarget, IconLayout, IconAlertTriangle } from '../components/ui/Icons';
+// Added IconCheckCircle to imports
+import { IconSparkles, IconClock, IconTarget, IconLayout, IconAlertTriangle, IconX, IconCheckCircle } from '../components/ui/Icons';
 
 const AnalyticsView: React.FC = () => {
   const { items, projects } = useData();
   const [activeTooltip, setActiveTooltip] = useState<{ label: string, value: string, x: number, y: number } | null>(null);
+  const [showScoreExplainer, setShowScoreExplainer] = useState(false);
 
   const stats = useMemo(() => {
     const now = new Date();
@@ -41,7 +43,11 @@ const AnalyticsView: React.FC = () => {
 
     const wipCount = items.filter(i => i.state === ItemState.IN_PROGRESS).length;
     const efficiency = totalEstimatedMinutes > 0 ? Math.round(((totalFocusSeconds / 60) / totalEstimatedMinutes) * 100) : 0;
-    const focusScore = Math.min(100, Math.round((doneToday / 3) * 60 + (wipCount <= MAX_IN_PROGRESS ? 40 : 20)));
+    
+    // Logic: 60 points for 3 completed tasks today + 40 points if WIP <= MAX_IN_PROGRESS
+    const productivityPoints = Math.min(60, (doneToday / 3) * 60);
+    const wipPoints = wipCount <= MAX_IN_PROGRESS ? 40 : 20;
+    const focusScore = Math.round(productivityPoints + wipPoints);
 
     return {
       totalFocusHours: Math.round(totalFocusSeconds / 3600),
@@ -52,7 +58,10 @@ const AnalyticsView: React.FC = () => {
       projectTime,
       hourlyActivity,
       dayActivity,
-      doneCount: items.filter(i => i.state === ItemState.DONE).length
+      doneCount: items.filter(i => i.state === ItemState.DONE).length,
+      doneToday,
+      productivityPoints,
+      wipPoints
     };
   }, [items]);
 
@@ -98,6 +107,53 @@ const AnalyticsView: React.FC = () => {
           </div>
       )}
 
+      {/* Modal Explication Score */}
+      {showScoreExplainer && (
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center p-6">
+            <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md" onClick={() => setShowScoreExplainer(false)}></div>
+            <div className="bg-white dark:bg-slate-900 border border-white/10 w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl relative animate-scale-up">
+                <button onClick={() => setShowScoreExplainer(false)} className="absolute top-6 right-6 p-2 text-slate-400 hover:text-white transition-colors">
+                    <IconX className="w-5 h-5" />
+                </button>
+                <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 bg-primary/20 rounded-xl flex items-center justify-center">
+                        <IconSparkles className="w-5 h-5 text-primary" />
+                    </div>
+                    <h3 className="text-xl font-bold">Focus Score</h3>
+                </div>
+                <p className="text-slate-500 text-sm mb-8 leading-relaxed">
+                    Le Focus Score est un indicateur de votre santé cognitive et de votre efficacité journalière. Il est calculé en combinant deux facteurs clés :
+                </p>
+                <div className="space-y-6">
+                    <div className="flex gap-4">
+                        <div className="w-10 h-10 bg-emerald-500/10 rounded-full flex items-center justify-center shrink-0">
+                            <IconCheckCircle className="w-5 h-5 text-emerald-500" />
+                        </div>
+                        <div>
+                            <h4 className="text-sm font-bold mb-1">Productivité Hebdomadaire (60 pts)</h4>
+                            <p className="text-xs text-slate-500">Basé sur l'atteinte de l'objectif de 3 tâches "finies" aujourd'hui. Chaque tâche validée vous rapproche du score maximal.</p>
+                            <div className="mt-2 text-xs font-mono text-emerald-500 font-bold">État actuel : +{stats.productivityPoints.toFixed(0)} pts</div>
+                        </div>
+                    </div>
+                    <div className="flex gap-4">
+                        <div className="w-10 h-10 bg-blue-500/10 rounded-full flex items-center justify-center shrink-0">
+                            <IconAlertTriangle className="w-5 h-5 text-blue-500" />
+                        </div>
+                        <div>
+                            <h4 className="text-sm font-bold mb-1">Charge Mentale (40 pts)</h4>
+                            <p className="text-xs text-slate-500">Bonus de 40 points si vous respectez votre "WIP Limit" (3 tâches max en cours). Si vous dépassez cette limite, le bonus tombe à 20 points pour refléter la surcharge cognitive.</p>
+                            <div className="mt-2 text-xs font-mono text-blue-500 font-bold">État actuel : +{stats.wipPoints} pts</div>
+                        </div>
+                    </div>
+                </div>
+                <div className="mt-10 pt-6 border-t border-slate-100 dark:border-white/5 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Total Actuel</span>
+                    <span className="text-3xl font-black text-primary">{stats.focusScore}/100</span>
+                </div>
+            </div>
+        </div>
+      )}
+
       <header className="mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
@@ -109,12 +165,14 @@ const AnalyticsView: React.FC = () => {
 
         <div className="flex gap-4">
             <div 
-                onMouseMove={(e) => handleMouseMove(e, "Score de Focus", `${stats.focusScore}/100`)}
+                onClick={() => setShowScoreExplainer(true)}
+                onMouseMove={(e) => handleMouseMove(e, "Score de Focus", `${stats.focusScore}/100 - Cliquez pour détails`)}
                 onMouseLeave={() => setActiveTooltip(null)}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/5 px-6 py-4 rounded-3xl shadow-sm text-center hover:scale-105 transition-transform cursor-default"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/5 px-6 py-4 rounded-3xl shadow-sm text-center hover:scale-105 transition-transform cursor-pointer group relative"
             >
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Score Focus</div>
                 <div className={`text-3xl font-black ${stats.focusScore > 70 ? 'text-emerald-500' : 'text-primary'}`}>{stats.focusScore}</div>
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-primary text-white text-[8px] flex items-center justify-center rounded-full font-black animate-pulse">?</div>
             </div>
         </div>
       </header>
