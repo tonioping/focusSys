@@ -122,7 +122,7 @@ const InboxView: React.FC = () => {
             
             {items.length === 0 && (
                 <div className="text-center py-12 bg-white/5 dark:bg-slate-900/20 border border-dashed border-slate-200 dark:border-white/5 rounded-3xl">
-                    <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Inbox vide</p>
+                    <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Aucune idée en attente</p>
                 </div>
             )}
         </div>

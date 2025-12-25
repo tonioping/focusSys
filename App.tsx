@@ -8,12 +8,13 @@ import ProjectDetailView from './pages/ProjectDetailView.tsx';
 import MindMapView from './pages/MindMapView.tsx';
 import SettingsView from './pages/SettingsView.tsx';
 import PersonalTasksView from './pages/PersonalTasksView.tsx';
+import AnalyticsView from './pages/AnalyticsView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
 import { supabase, isConfigured } from './services/supabaseClient.ts';
 import { DataProvider } from './context/DataContext.tsx';
 
-type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS';
+type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS';
 
 const AppContent: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
@@ -46,6 +47,7 @@ const AppContent: React.FC = () => {
         case 'PERSONAL_TASKS': return <PersonalTasksView />;
         case 'INBOX': return <InboxView />;
         case 'MINDMAP': return <MindMapView />;
+        case 'ANALYTICS': return <AnalyticsView />;
         case 'SETTINGS': return <SettingsView />;
         default: return <TodayView onSelectProject={handleSelectProject} onNavigate={handleNavigate} />;
     }

@@ -1,7 +1,7 @@
 
 import React, { useState, memo } from 'react';
 import { Item, ItemState, ItemType, Project } from '../types';
-import { IconCheckCircle, IconTrash, IconEdit, IconX, IconFolderPlus } from './ui/Icons';
+import { IconCheckCircle, IconTrash, IconEdit, IconX, IconFolderPlus, IconClock } from './ui/Icons';
 
 interface ItemCardProps {
   item: Item;
@@ -20,13 +20,15 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
   const [editTitle, setEditTitle] = useState(item.title);
   const [editDesc, setEditDesc] = useState(item.description || '');
   const [editPriority, setEditPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>(item.priority);
+  const [editEstimated, setEditEstimated] = useState(item.estimatedTime?.toString() || '');
 
   const handleSaveEdit = (e: React.FormEvent) => {
       e.preventDefault();
       onUpdateDetails(item.id, { 
         title: editTitle, 
         description: editDesc,
-        priority: editPriority 
+        priority: editPriority,
+        estimatedTime: editEstimated ? parseInt(editEstimated) : undefined
       });
       setIsEditing(false);
   };
@@ -41,135 +43,105 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
   };
 
   const priorityColors = {
-      HIGH: 'text-red-500 bg-red-500/10',
-      MEDIUM: 'text-orange-500 bg-orange-500/10',
-      LOW: 'text-slate-400 bg-slate-400/10'
-  };
-
-  const handleDragStart = (e: React.DragEvent) => {
-    e.dataTransfer.setData('text/plain', item.id);
-    e.dataTransfer.effectAllowed = 'move';
+      HIGH: 'text-red-500 bg-red-500/10 border-red-500/20',
+      MEDIUM: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
+      LOW: 'text-slate-500 bg-slate-500/10 border-slate-500/20'
   };
 
   if (isEditing) {
       return (
-        <div className="bg-white dark:bg-slate-900 border border-primary/50 rounded-2xl p-6 shadow-2xl animate-fade-in z-50 relative">
-            <form onSubmit={handleSaveEdit}>
-                <div className="flex justify-between mb-4">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Édition</span>
-                    <button type="button" onClick={() => setIsEditing(false)} className="text-slate-400 hover:text-white transition-colors"><IconX className="w-4 h-4" /></button>
-                </div>
-                <input 
-                    type="text" 
-                    value={editTitle}
-                    onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full bg-transparent border-b border-slate-200 dark:border-white/10 pb-2 text-lg font-bold text-slate-900 dark:text-white focus:outline-none mb-4"
-                    autoFocus
-                />
-                <div className="flex items-center gap-2 mb-6">
-                    <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mr-2">Priorité:</span>
-                    {(['LOW', 'MEDIUM', 'HIGH'] as const).map((p) => (
-                        <button
-                            key={p}
-                            type="button"
-                            onClick={() => setEditPriority(p)}
-                            className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider transition-all ${
-                                editPriority === p 
-                                ? (p === 'HIGH' ? 'bg-red-500 text-white' : p === 'MEDIUM' ? 'bg-orange-500 text-white' : 'bg-slate-500 text-white')
-                                : 'bg-slate-100 dark:bg-white/5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
-                            }`}
-                        >
-                            {p}
-                        </button>
-                    ))}
-                </div>
-                <textarea 
-                    value={editDesc}
-                    onChange={(e) => setEditDesc(e.target.value)}
-                    placeholder="Notes..."
-                    className="w-full bg-slate-50 dark:bg-white/5 rounded-xl p-4 text-sm text-slate-600 dark:text-slate-300 focus:outline-none min-h-[100px] mb-6"
-                />
-                <div className="flex justify-end gap-3">
-                    <button type="button" onClick={() => setIsEditing(false)} className="px-4 py-2 text-xs font-bold text-slate-500 uppercase tracking-widest hover:text-slate-700 transition-colors">Annuler</button>
-                    <button type="submit" className="px-6 py-2 bg-primary text-white text-xs font-bold uppercase tracking-widest rounded-xl shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all">Enregistrer</button>
-                </div>
-            </form>
-        </div>
+          <div className="bg-white dark:bg-slate-900 border border-primary/50 p-6 rounded-2xl shadow-xl animate-scale-up z-50 relative">
+              <form onSubmit={handleSaveEdit}>
+                  <div className="flex justify-between items-center mb-6">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-primary">Édition Mission</span>
+                    <button type="button" onClick={() => setIsEditing(false)} className="p-1 hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg"><IconX className="w-4 h-4" /></button>
+                  </div>
+                  
+                  <input autoFocus className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-xl p-3 text-sm font-bold mb-4 focus:outline-none focus:ring-2 focus:ring-primary/20" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+                  <textarea className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-xl p-3 text-sm mb-4 h-24 focus:outline-none focus:ring-2 focus:ring-primary/20" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} placeholder="Détails techniques..." />
+                  
+                  <div className="grid grid-cols-2 gap-4 mb-6">
+                      <div>
+                          <label className="block text-[8px] font-black uppercase tracking-widest text-slate-500 mb-2">Priorité</label>
+                          <div className="flex gap-2">
+                              {(['LOW', 'MEDIUM', 'HIGH'] as const).map(p => (
+                                  <button key={p} type="button" onClick={() => setEditPriority(p)} className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${editPriority === p ? priorityColors[p] : 'border-transparent text-slate-400 opacity-40 hover:opacity-100'}`}>{p}</button>
+                              ))}
+                          </div>
+                      </div>
+                      <div>
+                          <label className="block text-[8px] font-black uppercase tracking-widest text-slate-500 mb-2">Estimation (min)</label>
+                          <input type="number" className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-xs font-mono" value={editEstimated} onChange={(e) => setEditEstimated(e.target.value)} placeholder="Ex: 45" />
+                      </div>
+                  </div>
+
+                  <div className="flex gap-3">
+                      <button type="submit" className="flex-1 bg-primary text-white py-3 rounded-xl text-sm font-bold shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all">Enregistrer</button>
+                      {onDelete && <button type="button" onClick={() => onDelete(item.id)} className="p-3 bg-red-500/10 text-red-500 rounded-xl hover:bg-red-500/20 transition-colors"><IconTrash className="w-5 h-5" /></button>}
+                  </div>
+              </form>
+          </div>
       );
   }
 
   return (
     <div 
-        draggable 
-        onDragStart={handleDragStart}
-        className="group relative cursor-grab active:cursor-grabbing transition-transform"
+      draggable
+      onDragStart={(e) => e.dataTransfer.setData('text/plain', item.id)}
+      className={`group relative flex flex-col bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/5 rounded-2xl transition-all duration-300 hover:shadow-2xl hover:border-primary/20 ${isCompact ? 'p-3' : 'p-5'} ${item.state === ItemState.DONE ? 'opacity-60' : ''}`}
     >
-        <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-2xl opacity-0 group-hover:opacity-100 transition duration-500 blur-sm"></div>
-        <div className={`relative bg-white dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-white/5 rounded-2xl transition-all ${isCompact ? 'p-3' : 'p-5'} group-active:scale-[0.98]`}>
-            <div className="flex items-start gap-3">
-                <button
-                    onClick={() => onUpdateState(item.id, item.state === ItemState.DONE ? ItemState.IN_PROGRESS : ItemState.DONE)}
-                    className={`mt-1 shrink-0 w-6 h-6 rounded-full flex items-center justify-center transition-all ${
-                        item.state === ItemState.DONE 
-                        ? 'bg-emerald-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)]' 
-                        : 'border-2 border-slate-200 dark:border-white/10 text-transparent hover:border-primary hover:text-primary/50'
-                    }`}
-                >
-                    <IconCheckCircle className="w-4 h-4" />
-                </button>
-                <div className="flex-1 min-w-0">
-                    {!isCompact && (
-                        <div className="flex items-center gap-3 mb-1.5 flex-wrap pointer-events-none">
-                            {projectName && <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest truncate max-w-[150px]">{projectName}</span>}
-                            <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-widest ${priorityColors[item.priority] || priorityColors.MEDIUM}`}>{item.priority}</span>
-                        </div>
-                    )}
-                    <h3 className={`text-base font-bold transition-colors pointer-events-none ${item.state === ItemState.DONE ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200'}`}>{item.title}</h3>
-                    {item.description && !isCompact && <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 italic font-light pointer-events-none">{item.description}</p>}
-                    {isCompact && (
-                        <div className="flex items-center justify-between mt-2">
-                            <div className="flex items-center gap-2 opacity-40 group-hover:opacity-100 transition-opacity">
-                                <button onClick={() => setIsEditing(true)} className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors"><IconEdit className="w-3.5 h-3.5" /></button>
-                                {!item.projectId && projects.length > 0 && (
-                                    <div className="relative">
-                                        <button onClick={() => setIsAttaching(!isAttaching)} className={`p-1 transition-colors ${isAttaching ? 'text-primary' : 'text-slate-400 hover:text-primary'}`}><IconFolderPlus className="w-3.5 h-3.5" /></button>
-                                        {isAttaching && (
-                                            <div className="absolute left-0 top-6 w-48 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden animate-slide-up">
-                                                <div className="max-h-40 overflow-y-auto">
-                                                    {projects.map(p => (
-                                                        <button key={p.id} onClick={() => handleAttachProject(p.id)} className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-colors truncate">{p.name}</button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                                {onDelete && <button onClick={() => onDelete(item.id)} className="p-1 text-slate-400 hover:text-red-500 transition-colors"><IconTrash className="w-3.5 h-3.5" /></button>}
-                            </div>
-                            <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase tracking-widest ${priorityColors[item.priority] || priorityColors.MEDIUM}`}>{item.priority}</span>
-                        </div>
-                    )}
-                </div>
-                {!isCompact && (
-                    <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => setIsEditing(true)} className="p-2 text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors"><IconEdit className="w-4 h-4" /></button>
-                        {!item.projectId && projects.length > 0 && (
-                            <div className="relative">
-                                <button onClick={() => setIsAttaching(!isAttaching)} className={`p-2 transition-colors ${isAttaching ? 'text-primary' : 'text-slate-400 hover:text-primary'}`}><IconFolderPlus className="w-4 h-4" /></button>
-                                {isAttaching && (
-                                    <div className="absolute right-0 top-10 w-48 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden animate-slide-up">
-                                        <div className="max-h-40 overflow-y-auto">{projects.map(p => (<button key={p.id} onClick={() => handleAttachProject(p.id)} className="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-colors truncate">{p.name}</button>))}</div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                        {onDelete && <button onClick={() => onDelete(item.id)} className="p-2 text-slate-400 hover:text-red-500 transition-colors"><IconTrash className="w-4 h-4" /></button>}
-                    </div>
-                )}
-            </div>
-        </div>
+      <div className="flex items-start justify-between gap-3">
+          <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                  <span className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider border ${priorityColors[item.priority]}`}>{item.priority}</span>
+                  {projectName && <span className="text-[9px] font-mono font-bold text-primary/60 truncate uppercase tracking-widest">/ {projectName}</span>}
+                  {item.estimatedTime && (
+                      <span className="flex items-center gap-1 text-[8px] font-mono text-slate-400 bg-slate-100 dark:bg-white/5 px-1.5 py-0.5 rounded">
+                        <IconClock className="w-2 h-2" /> {item.estimatedTime}m
+                      </span>
+                  )}
+              </div>
+              <h4 className={`font-bold leading-snug text-slate-800 dark:text-slate-100 truncate ${isCompact ? 'text-xs' : 'text-sm'}`}>{item.title}</h4>
+          </div>
+          
+          <div className="flex items-center gap-1">
+              <button onClick={() => setIsEditing(true)} className="p-1.5 text-slate-400 hover:text-primary transition-colors opacity-0 group-hover:opacity-100"><IconEdit className="w-4 h-4" /></button>
+              <button 
+                  onClick={() => onUpdateState(item.id, item.state === ItemState.DONE ? ItemState.BACKLOG : ItemState.DONE)} 
+                  className={`p-1.5 transition-all rounded-lg ${item.state === ItemState.DONE ? 'text-emerald-500 bg-emerald-500/10' : 'text-slate-300 dark:text-slate-700 hover:text-emerald-500 hover:bg-emerald-500/10'}`}
+              >
+                  <IconCheckCircle className="w-5 h-5" />
+              </button>
+          </div>
+      </div>
+
+      {!isCompact && item.description && (
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">{item.description}</p>
+      )}
+
+      {!item.projectId && (
+          <div className={`${isCompact ? 'mt-2' : 'mt-4'} pt-2 border-t border-slate-100 dark:border-white/5`}>
+              <button 
+                onClick={() => setIsAttaching(!isAttaching)}
+                className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-slate-400 hover:text-primary transition-colors"
+              >
+                  <IconFolderPlus className="w-3 h-3" /> Attacher à une mission
+              </button>
+              
+              {isAttaching && (
+                  <div className="mt-3 grid grid-cols-1 gap-2 animate-slide-up">
+                      {projects.map(p => (
+                          <button key={p.id} onClick={() => handleAttachProject(p.id)} className="text-left px-3 py-2 text-[10px] font-bold bg-slate-100 dark:bg-white/5 hover:bg-primary hover:text-white rounded-lg transition-all truncate">
+                              {p.name}
+                          </button>
+                      ))}
+                      <button onClick={() => setIsAttaching(false)} className="text-center py-2 text-[8px] font-black uppercase text-slate-500">Annuler</button>
+                  </div>
+              )}
+          </div>
+      )}
     </div>
   );
-}, (prev, next) => prev.item === next.item && prev.projectName === next.projectName && prev.isCompact === next.isCompact);
+});
 
 export default ItemCard;

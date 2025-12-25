@@ -56,7 +56,8 @@ export interface Item {
   createdAt: string;
   updatedAt: string;
   position?: { x: number; y: number };
-  focusTime?: number;
+  focusTime?: number; // In seconds
+  estimatedTime?: number; // In minutes
   pomodoroCount?: number;
 }
 
