@@ -1,5 +1,5 @@
 
-// Declaration to fix "Cannot find name 'Deno'" in environments without Deno types
+// Declaration for Deno environment
 declare const Deno: any;
 import Stripe from 'https://esm.sh/stripe@14.10.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -16,37 +16,47 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req: Request) => {
-  // Gestion du preflight CORS
+  // CORS Preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
   try {
     const authHeader = req.headers.get('Authorization');
-    if (!authHeader) throw new Error('Missing Authorization header');
+    if (!authHeader) {
+      throw new Error('Missing Authorization header');
+    }
 
-    // Initialisation du client Supabase interne
+    // Création du client Supabase avec le token de l'utilisateur
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       { global: { headers: { Authorization: authHeader } } }
     );
 
-    // Vérification de l'utilisateur
+    // Extraction de l'utilisateur à partir du JWT
     const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
-    if (authError || !user) throw new Error('User not authenticated');
+    
+    if (authError || !user) {
+      console.error("Auth error:", authError);
+      return new Response(JSON.stringify({ error: 'Unauthorized', details: authError?.message }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 401,
+      });
+    }
 
-    // Récupération du priceId envoyé par le client
+    // Données du body
     const { priceId } = await req.json();
     if (!priceId) throw new Error('priceId is required');
 
-    console.log(`Creating checkout session for user ${user.id} with price ${priceId}`);
+    console.log(`Creating Stripe session for ${user.email} (ID: ${user.id})`);
 
     // Création de la session Stripe
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       mode: 'subscription',
+      // Redirection après succès
       success_url: `${req.headers.get('origin')}/?success=true`,
       cancel_url: `${req.headers.get('origin')}/`,
       metadata: {
@@ -60,7 +70,7 @@ Deno.serve(async (req: Request) => {
       status: 200,
     });
   } catch (error: any) {
-    console.error(`Checkout error: ${error.message}`);
+    console.error(`Checkout exception: ${error.message}`);
     return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
