@@ -1,20 +1,51 @@
-
-import React from 'react';
-import { IconSparkles, IconCheckCircle, IconX, IconTarget, IconMap, IconClock, IconLayout } from './ui/Icons';
+import React, { useState } from 'react';
+import { IconSparkles, IconCheckCircle, IconX } from './ui/Icons';
 import { useData } from '../context/DataContext';
+import { supabase } from '../services/supabaseClient';
 
 interface PricingModalProps {
     onClose: () => void;
 }
 
 const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
-    const { setPlan, plan } = useData();
+    // Correctly call hooks at the top level
+    const { plan, notify, setPlan } = useData();
+    const [isLoading, setIsLoading] = useState(false);
 
-    const handleUpgrade = () => {
-        // Simulation d'appel Stripe Checkout
-        // En production : window.location.href = response.stripe_url;
-        setPlan('PRO');
-        onClose();
+    const handleUpgrade = async () => {
+        setIsLoading(true);
+        
+        try {
+            // Appel direct de l'Edge Function via le client Supabase
+            // Remplace 'price_YOUR_STRIPE_PRICE_ID' par ton vrai ID Stripe
+            const { data, error } = await supabase.functions.invoke('create-checkout', {
+                body: { priceId: 'price_1QxJk...YOUR_REAL_ID' }
+            });
+
+            if (error) throw error;
+
+            if (data?.url) {
+                // Redirection vers Stripe
+                window.location.href = data.url;
+            } else {
+                // Simulation si on est en local/mock
+                console.log("Mode simulation activé : Pas d'URL Stripe reçue.");
+                setPlan('PRO');
+                notify("Simulation : Upgrade PRO réussi !", "success");
+                onClose();
+            }
+        } catch (error: any) {
+            console.error("Erreur Checkout:", error);
+            notify("Erreur lors de la création de la session de paiement.", "error");
+            
+            // Fallback démo pour l'environnement de développement
+            if (error.message?.includes('failed to fetch')) {
+                 setPlan('PRO');
+                 onClose();
+            }
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -64,8 +95,10 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         <div className="text-2xl font-black mb-2">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
                         <button 
                             onClick={handleUpgrade}
-                            className="w-full py-4 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all"
+                            disabled={isLoading}
+                            className="w-full py-4 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
                         >
+                            {isLoading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <IconSparkles className="w-4 h-4" />}
                             Passer Pro Maintenant
                         </button>
                     </div>

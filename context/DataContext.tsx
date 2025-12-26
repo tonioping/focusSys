@@ -1,6 +1,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo } from 'react';
 import { db } from '../services/storage.ts';
+import { supabase } from '../services/supabaseClient.ts';
 import { Item, Project, ItemState, Link, PlanType, FREE_PROJECT_LIMIT } from '../types.ts';
 import Toast, { ToastType } from '../components/Toast.tsx';
 
@@ -70,9 +71,27 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
+  // Vérifier le plan depuis Supabase au chargement
   useEffect(() => {
-    const savedPlan = localStorage.getItem('focus_user_plan') as PlanType;
-    if (savedPlan) setPlanState(savedPlan);
+    const fetchUserPlan = async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+            const { data, error } = await supabase
+                .from('profiles') // Assure-toi d'avoir une table 'profiles' ou d'ajouter une colonne plan sur ta table users
+                .select('plan')
+                .eq('id', user.id)
+                .single();
+            
+            if (data?.plan) {
+                setPlanState(data.plan as PlanType);
+            } else {
+                // Fallback LocalStorage pour la démo
+                const savedPlan = localStorage.getItem('focus_user_plan') as PlanType;
+                if (savedPlan) setPlanState(savedPlan);
+            }
+        }
+    };
+    fetchUserPlan();
   }, []);
 
   const setPlan = (newPlan: PlanType) => {
