@@ -15,49 +15,37 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const handleUpgrade = async () => {
         setIsLoading(true);
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) {
-                notify("Veuillez vous connecter pour continuer", "error");
-                return;
-            }
-
-            // On utilise l'URL de ton projet Supabase
-            const response = await fetch(
-                'https://qoxktlnpwywgxsaetjqx.supabase.co/functions/v1/stripe-checkout',
-                {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${session?.access_token}`,
-                        // Utilisation de la clé d'API anonyme du projet
-                        'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFveGt0bG5wd3l3Z3hzYWV0anF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY0Mjc0NTMsImV4cCI6MjA4MjAwMzQ1M30.r7VrYFA0tbjPSLfdvsPUGGq6yCRC1zxxXmnb4W4pGYA',
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        // ID de prix Stripe (à remplacer par ton vrai ID de ton dashboard Stripe)
-                        priceId: 'price_1QxJkSIdY3XkSIdY3Xk...' 
-                    })
+            // Utilisation de la méthode officielle supabase.functions.invoke
+            // Elle gère automatiquement : apikey et Authorization Bearer
+            const { data, error } = await supabase.functions.invoke('stripe-checkout', {
+                body: { 
+                    // REMPLACE par ton vrai price_id de Stripe si tu en as un
+                    priceId: 'price_1QxJkSIdY3XkSIdY3Xk...' 
                 }
-            );
-            
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.error || `Erreur serveur (${response.status})`);
+            });
+
+            if (error) {
+                console.error("Erreur Edge Function:", error);
+                throw new Error(error.message || "Erreur lors de l'appel à la fonction de paiement");
             }
 
-            const { url } = await response.json();
-            if (url) {
-                window.location.href = url;
+            if (data?.url) {
+                window.location.href = data.url;
             } else {
-                throw new Error("L'URL de paiement n'a pas été générée.");
+                throw new Error("L'URL de redirection Stripe est manquante dans la réponse.");
             }
         } catch (error: any) {
             console.error("Erreur Checkout:", error);
-            notify("Erreur lors de la création de la session. Vérifiez vos identifiants Supabase.", "error");
             
-            // Simulation pour la démo si l'Edge Function n'est pas encore déployée
-            if (error.message.includes('fetch') || error.message.includes('Load failed')) {
+            // Si l'erreur est une 401 ou 404 (Edge Function non déployée), on propose la simulation
+            const isNetworkError = error.message.includes('fetch') || error.message.includes('401') || error.message.includes('404');
+            
+            if (isNetworkError) {
+                notify("Edge Function indisponible : Activation du mode simulation PRO", "info");
                 setPlan('PRO');
                 onClose();
+            } else {
+                notify(`Erreur : ${error.message}`, "error");
             }
         } finally {
             setIsLoading(false);

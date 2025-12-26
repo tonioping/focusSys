@@ -13,8 +13,10 @@ interface TodayViewProps {
 }
 
 const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) => {
-  const { items, projects, loading, updateItem, deleteItem } = useData();
+  const { items, projects, loading, updateItem, deleteItem, plan } = useData();
   const [showScoreInfo, setShowScoreInfo] = useState(false);
+
+  const isPro = plan === 'PRO';
 
   const handleStateUpdate = (id: string, newState: ItemState) => {
     updateItem(id, { state: newState });
@@ -81,18 +83,13 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
     };
   }, [items, todayStr]);
 
-  // LOGIQUE DES PRIORITÉS : Inclure les tâches "En cours" ET les tâches "Prévues aujourd'hui"
+  // LOGIQUE DES PRIORITÉS
   const activePriorityItems = useMemo(() => {
     return items.filter(i => {
         if (i.type === ItemType.MINDMAP_NODE) return false;
         if (i.state === ItemState.DONE || i.state === ItemState.ABANDONED) return false;
-        
-        // Priorité 1 : Tâches explicitement "En cours"
         if (i.state === ItemState.IN_PROGRESS) return true;
-        
-        // Priorité 2 : Tâches planifiées pour AUJOURD'HUI (même si en Backlog)
         if (i.dueDate && new Date(i.dueDate).toDateString() === todayStr) return true;
-        
         return false;
     }).slice(0, MAX_IN_PROGRESS);
   }, [items, todayStr]);
@@ -116,10 +113,10 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                         <IconX className="w-5 h-5" />
                     </button>
                     <div className="flex items-center gap-3 mb-6">
-                        <div className="w-10 h-10 bg-primary/20 rounded-xl flex items-center justify-center">
-                            <IconSparkles className="w-5 h-5 text-primary" />
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isPro ? 'bg-amber-500/20' : 'bg-primary/20'}`}>
+                            <IconSparkles className={`w-5 h-5 ${isPro ? 'text-amber-500' : 'text-primary'}`} />
                         </div>
-                        <h3 className="text-xl font-bold">Focus Score : {focusStats.globalScore}%</h3>
+                        <h3 className="text-xl font-bold">{isPro ? 'Performance Score' : 'Focus Score'} : {focusStats.globalScore}%</h3>
                     </div>
                     <div className="space-y-4">
                         <div className="flex gap-3">
@@ -139,32 +136,37 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                             </div>
                         </div>
                     </div>
-                    <button onClick={() => setShowScoreInfo(false)} className="w-full mt-8 bg-primary text-white py-3 rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg shadow-primary/20 transition-all">OK</button>
+                    <button onClick={() => setShowScoreInfo(false)} className={`w-full mt-8 py-3 rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg transition-all ${isPro ? 'bg-amber-500 text-white shadow-amber-500/20' : 'bg-primary text-white shadow-primary/20'}`}>OK</button>
                 </div>
             </div>
         )}
 
         <header className="mb-12 pt-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="flex flex-col items-start gap-1">
-                <span className="text-[10px] font-black uppercase tracking-[0.4em] text-primary/60">Aujourd'hui</span>
+                <span className={`text-[10px] font-black uppercase tracking-[0.4em] ${isPro ? 'text-amber-500' : 'text-primary/60'}`}>
+                    {isPro ? 'Maker Pro Dashboard' : "Aujourd'hui"}
+                </span>
                 <h2 className="text-3xl font-light text-slate-900 dark:text-white tracking-tight">
-                    Votre <span className="font-semibold italic">Focus.</span>
+                    Votre <span className={`font-semibold italic ${isPro ? 'text-amber-500' : ''}`}>Focus.</span>
                 </h2>
             </div>
 
             <div 
                 onClick={() => setShowScoreInfo(true)}
                 className={`group relative overflow-hidden min-w-[280px] bg-white dark:bg-slate-900/60 border rounded-2xl p-4 transition-all duration-500 cursor-pointer hover:border-primary/40 ${
-                focusStats.isGoalReached 
+                isPro 
+                ? 'border-amber-500/30 shadow-[0_0_25px_rgba(245,158,11,0.1)]' 
+                : focusStats.isGoalReached 
                 ? 'border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.1)]' 
                 : 'border-slate-200 dark:border-white/5'
             }`}>
+                {isPro && <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-2xl -z-10"></div>}
                 <div className="flex justify-between items-center mb-3">
                     <div className="flex items-center gap-2">
-                        <IconSparkles className={`w-4 h-4 ${focusStats.isGoalReached ? 'text-emerald-500 animate-pulse' : 'text-primary'}`} />
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">Objectif Quotidien</span>
+                        <IconSparkles className={`w-4 h-4 ${isPro ? 'text-amber-500 animate-pulse' : focusStats.isGoalReached ? 'text-emerald-500 animate-pulse' : 'text-primary'}`} />
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">Santé du Système</span>
                     </div>
-                    <span className={`text-xs font-mono font-bold ${focusStats.isGoalReached ? 'text-emerald-500' : 'text-primary'}`}>
+                    <span className={`text-xs font-mono font-bold ${isPro ? 'text-amber-500' : focusStats.isGoalReached ? 'text-emerald-500' : 'text-primary'}`}>
                         {focusStats.completedToday} / {focusStats.target}
                     </span>
                 </div>
@@ -175,7 +177,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                             key={i}
                             className={`flex-1 rounded-full transition-all duration-700 delay-${i * 100} ${
                                 focusStats.completedToday > i 
-                                ? (focusStats.isGoalReached ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-primary') 
+                                ? (isPro ? 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]' : focusStats.isGoalReached ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-primary') 
                                 : 'bg-slate-200 dark:bg-white/10'
                             }`}
                         />
@@ -183,13 +185,13 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                 </div>
                 
                 <div className="mt-2 flex justify-between items-center">
-                    <span className="text-[8px] font-black uppercase tracking-widest text-slate-400">Santé du Système</span>
-                    <span className="text-[10px] font-mono font-bold text-primary">{focusStats.globalScore}%</span>
+                    <span className="text-[8px] font-black uppercase tracking-widest text-slate-400">Performance Index</span>
+                    <span className={`text-[10px] font-mono font-bold ${isPro ? 'text-amber-500' : 'text-primary'}`}>{focusStats.globalScore}%</span>
                 </div>
             </div>
         </header>
 
-        {/* --- PROGRAMMATION HEBDOMADAIRE --- */}
+        {/* ... Reste de TodayView ... */}
         <section className="mb-16">
             <div className="flex items-center gap-3 mb-6">
                 <IconCalendar className="w-4 h-4 text-primary/40" />
@@ -202,20 +204,15 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                     <div 
                         key={i}
                         className={`min-w-[100px] flex-1 rounded-2xl border p-3 flex flex-col items-center transition-all ${
-                            day.isToday ? 'bg-primary text-white border-primary shadow-lg shadow-primary/20 scale-105 z-10' : 'bg-white dark:bg-slate-900/60 border-slate-100 dark:border-white/5'
+                            day.isToday ? (isPro ? 'bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/20 scale-105 z-10' : 'bg-primary text-white border-primary shadow-lg shadow-primary/20 scale-105 z-10') : 'bg-white dark:bg-slate-900/60 border-slate-100 dark:border-white/5'
                         }`}
                     >
                         <span className={`text-[10px] font-black uppercase tracking-widest mb-1 ${day.isToday ? 'text-white/80' : 'text-slate-400'}`}>{day.name}</span>
                         <span className="text-xl font-bold mb-3">{day.date}</span>
-                        
                         <div className="flex flex-wrap justify-center gap-1">
                             {day.tasks.length > 0 ? (
                                 day.tasks.slice(0, 3).map(t => (
-                                    <div 
-                                        key={t.id} 
-                                        className={`w-1.5 h-1.5 rounded-full ${day.isToday ? 'bg-white' : 'bg-primary'}`} 
-                                        title={t.title}
-                                    />
+                                    <div key={t.id} className={`w-1.5 h-1.5 rounded-full ${day.isToday ? 'bg-white' : isPro ? 'bg-amber-500' : 'bg-primary'}`} />
                                 ))
                             ) : (
                                 <div className={`w-1.5 h-1.5 rounded-full ${day.isToday ? 'bg-white/20' : 'bg-slate-200 dark:bg-white/5'}`} />
@@ -226,7 +223,6 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
             </div>
         </section>
 
-        {/* --- SECTION DES 3 PRIORITÉS --- */}
         <section className="mb-20">
             <div className="flex items-center gap-3 mb-8">
                 <IconTarget className="w-4 h-4 text-primary/40" />
@@ -239,29 +235,17 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                     <div key={index} className="relative group">
                         {item ? (
                             <div className="space-y-2 animate-slide-up" style={{ animationDelay: `${index * 0.1}s` }}>
-                                <ItemCard 
-                                    item={item} 
-                                    projects={projects}
-                                    projectName={getProjectName(item.projectId)} 
-                                    onUpdateState={handleStateUpdate}
-                                    onUpdateDetails={handleDetailUpdate}
-                                    onDelete={deleteItem}
-                                />
+                                <ItemCard item={item} projects={projects} projectName={getProjectName(item.projectId)} onUpdateState={handleStateUpdate} onUpdateDetails={handleDetailUpdate} onDelete={deleteItem} />
                                 <FocusTimer itemId={item.id} initialTime={item.focusTime} initialPomodoros={item.pomodoroCount} />
                             </div>
                         ) : (
-                            <div onClick={() => onNavigate('PROJECTS')} className="cursor-pointer py-10 px-6 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl flex items-center justify-center hover:border-primary/20 hover:bg-primary/[0.01] transition-all group">
-                                <span className="text-xs font-medium text-slate-400 uppercase tracking-widest group-hover:text-primary transition-colors">Emplacement libre : assignez une tâche ou un projet</span>
+                            <div onClick={() => onNavigate('PROJECTS')} className={`cursor-pointer py-10 px-6 border border-dashed rounded-2xl flex items-center justify-center transition-all group ${isPro ? 'border-amber-500/20 hover:bg-amber-500/[0.01] hover:border-amber-500/40' : 'border-slate-200 dark:border-white/5 hover:border-primary/20 hover:bg-primary/[0.01]'}`}>
+                                <span className={`text-xs font-medium uppercase tracking-widest group-hover:text-primary transition-colors ${isPro ? 'text-amber-500/40' : 'text-slate-400'}`}>Assignez une priorité</span>
                             </div>
                         )}
                     </div>
                 ))}
             </div>
-            {activePriorityItems.length === 0 && (
-                <p className="mt-4 text-center text-[10px] text-slate-500 italic">
-                    Astuce : Les tâches planifiées pour aujourd'hui dans vos projets apparaissent ici automatiquement.
-                </p>
-            )}
         </section>
 
         <section>
@@ -273,12 +257,8 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {projects.slice(0, 6).map((project) => (
-                    <div 
-                        key={project.id}
-                        onClick={() => onSelectProject(project.id)}
-                        className="group bg-white/50 dark:bg-slate-900/40 border border-slate-200 dark:border-white/5 rounded-2xl p-6 cursor-pointer hover:border-primary/40 transition-all"
-                    >
-                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-primary transition-colors truncate mb-3">{project.name}</h4>
+                    <div key={project.id} onClick={() => onSelectProject(project.id)} className={`group bg-white/50 dark:bg-slate-900/40 border rounded-2xl p-6 cursor-pointer transition-all ${isPro ? 'border-amber-500/10 hover:border-amber-500/40' : 'border-slate-200 dark:border-white/5 hover:border-primary/40'}`}>
+                        <h4 className={`text-sm font-bold truncate mb-3 group-hover:text-primary transition-colors ${isPro ? 'text-amber-200' : 'text-slate-800 dark:text-slate-200'}`}>{project.name}</h4>
                         <span className="text-[9px] font-mono text-slate-400 uppercase tracking-widest">{project.type}</span>
                     </div>
                 ))}
