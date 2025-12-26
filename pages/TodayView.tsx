@@ -29,6 +29,8 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
       return projects.find(p => p.id === id)?.name || null;
   }
 
+  const todayStr = useMemo(() => new Date().toDateString(), []);
+
   // Calcul du planning de la semaine
   const weekPlanning = useMemo(() => {
     const startOfWeek = new Date();
@@ -48,24 +50,22 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
             name: days[i],
             date: d.getDate(),
             fullDate: d,
-            isToday: new Date().toDateString() === dateStr,
+            isToday: todayStr === dateStr,
             tasks: dayTasks
         };
     });
-  }, [items]);
+  }, [items, todayStr]);
 
   const focusStats = useMemo(() => {
-    const today = new Date().toDateString();
     const completedToday = items.filter(item => {
         if (item.state !== ItemState.DONE) return false;
         if (!item.updatedAt) return false;
-        return new Date(item.updatedAt).toDateString() === today;
+        return new Date(item.updatedAt).toDateString() === todayStr;
     }).length;
 
     const target = 3;
     const wipCount = items.filter(i => i.state === ItemState.IN_PROGRESS).length;
     
-    // Calcul du score global sur 100
     const productivityPoints = Math.min(60, (completedToday / target) * 60);
     const wipPoints = wipCount <= MAX_IN_PROGRESS ? 40 : 20;
     const globalScore = Math.round(productivityPoints + wipPoints);
@@ -79,13 +79,25 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
         productivityPoints,
         wipPoints
     };
-  }, [items]);
+  }, [items, todayStr]);
 
-  const inProgressItems = items
-    .filter(i => i.state === ItemState.IN_PROGRESS && i.type !== ItemType.MINDMAP_NODE)
-    .slice(0, MAX_IN_PROGRESS);
+  // LOGIQUE DES PRIORITÉS : Inclure les tâches "En cours" ET les tâches "Prévues aujourd'hui"
+  const activePriorityItems = useMemo(() => {
+    return items.filter(i => {
+        if (i.type === ItemType.MINDMAP_NODE) return false;
+        if (i.state === ItemState.DONE || i.state === ItemState.ABANDONED) return false;
+        
+        // Priorité 1 : Tâches explicitement "En cours"
+        if (i.state === ItemState.IN_PROGRESS) return true;
+        
+        // Priorité 2 : Tâches planifiées pour AUJOURD'HUI (même si en Backlog)
+        if (i.dueDate && new Date(i.dueDate).toDateString() === todayStr) return true;
+        
+        return false;
+    }).slice(0, MAX_IN_PROGRESS);
+  }, [items, todayStr]);
 
-  const slots = Array(MAX_IN_PROGRESS).fill(null).map((_, index) => inProgressItems[index] || null);
+  const slots = Array(MAX_IN_PROGRESS).fill(null).map((_, index) => activePriorityItems[index] || null);
 
   if (loading && items.length === 0) return (
     <div className="flex flex-col items-center justify-center h-[60vh]">
@@ -109,37 +121,34 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                         </div>
                         <h3 className="text-xl font-bold">Focus Score : {focusStats.globalScore}%</h3>
                     </div>
-                    <p className="text-slate-500 text-sm mb-6 leading-relaxed">
-                        Le score mesure votre efficacité et votre discipline. Voici comment il est calculé :
-                    </p>
                     <div className="space-y-4">
                         <div className="flex gap-3">
                             <IconCheckCircle className="w-5 h-5 text-emerald-500 shrink-0" />
                             <div>
-                                <p className="text-xs font-bold">Productivité (60 pts max)</p>
-                                <p className="text-[10px] text-slate-500">20 pts par tâche terminée aujourd'hui (Objectif : 3).</p>
-                                <p className="text-[10px] font-mono text-emerald-500 mt-1">Actuel : +{focusStats.productivityPoints} pts</p>
+                                <p className="text-xs font-bold">Tâches Finies ({focusStats.completedToday}/{focusStats.target})</p>
+                                <p className="text-[10px] text-slate-500">Objectif de 3 par jour pour 60 pts.</p>
+                                <p className="text-[10px] font-mono text-emerald-500 mt-1">+{focusStats.productivityPoints.toFixed(0)} pts</p>
                             </div>
                         </div>
                         <div className="flex gap-3">
                             <IconAlertTriangle className="w-5 h-5 text-blue-500 shrink-0" />
                             <div>
-                                <p className="text-xs font-bold">Système (40 pts max)</p>
-                                <p className="text-[10px] text-slate-500">40 pts si vous avez ≤ 3 tâches en cours. 20 pts si vous dépassez (surcharge).</p>
-                                <p className="text-[10px] font-mono text-blue-500 mt-1">Actuel : +{focusStats.wipPoints} pts</p>
+                                <p className="text-xs font-bold">Discipline WIP ({focusStats.wipCount}/{MAX_IN_PROGRESS})</p>
+                                <p className="text-[10px] text-slate-500">40 pts si ≤ 3 tâches en cours simultanément.</p>
+                                <p className="text-[10px] font-mono text-blue-500 mt-1">+{focusStats.wipPoints} pts</p>
                             </div>
                         </div>
                     </div>
-                    <button onClick={() => setShowScoreInfo(false)} className="w-full mt-8 bg-slate-100 dark:bg-white/5 py-3 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-primary hover:text-white transition-all">J'ai compris</button>
+                    <button onClick={() => setShowScoreInfo(false)} className="w-full mt-8 bg-primary text-white py-3 rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg shadow-primary/20 transition-all">OK</button>
                 </div>
             </div>
         )}
 
         <header className="mb-12 pt-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="flex flex-col items-start gap-1">
-                <span className="text-[10px] font-black uppercase tracking-[0.4em] text-primary/60">Tableau de bord</span>
+                <span className="text-[10px] font-black uppercase tracking-[0.4em] text-primary/60">Aujourd'hui</span>
                 <h2 className="text-3xl font-light text-slate-900 dark:text-white tracking-tight">
-                    Focus <span className="font-semibold italic">Quotidien.</span>
+                    Votre <span className="font-semibold italic">Focus.</span>
                 </h2>
             </div>
 
@@ -152,19 +161,12 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
             }`}>
                 <div className="flex justify-between items-center mb-3">
                     <div className="flex items-center gap-2">
-                        {focusStats.isGoalReached ? (
-                            <IconSparkles className="w-4 h-4 text-emerald-500 animate-pulse" />
-                        ) : (
-                            <IconTarget className="w-4 h-4 text-primary" />
-                        )}
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">Objectif du jour</span>
+                        <IconSparkles className={`w-4 h-4 ${focusStats.isGoalReached ? 'text-emerald-500 animate-pulse' : 'text-primary'}`} />
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">Objectif Quotidien</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <span className={`text-xs font-mono font-bold ${focusStats.isGoalReached ? 'text-emerald-500' : 'text-primary'}`}>
-                            {focusStats.completedToday} / {focusStats.target}
-                        </span>
-                        <div className="w-4 h-4 rounded-full bg-slate-100 dark:bg-white/5 flex items-center justify-center text-[10px] text-slate-400 font-bold group-hover:bg-primary group-hover:text-white transition-colors">?</div>
-                    </div>
+                    <span className={`text-xs font-mono font-bold ${focusStats.isGoalReached ? 'text-emerald-500' : 'text-primary'}`}>
+                        {focusStats.completedToday} / {focusStats.target}
+                    </span>
                 </div>
 
                 <div className="h-2 w-full bg-slate-100 dark:bg-white/5 rounded-full flex gap-1 overflow-hidden p-0.5">
@@ -181,7 +183,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                 </div>
                 
                 <div className="mt-2 flex justify-between items-center">
-                    <span className="text-[8px] font-black uppercase tracking-widest text-slate-400">Focus Score Global</span>
+                    <span className="text-[8px] font-black uppercase tracking-widest text-slate-400">Santé du Système</span>
                     <span className="text-[10px] font-mono font-bold text-primary">{focusStats.globalScore}%</span>
                 </div>
             </div>
@@ -191,7 +193,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
         <section className="mb-16">
             <div className="flex items-center gap-3 mb-6">
                 <IconCalendar className="w-4 h-4 text-primary/40" />
-                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Planning Hebdomadaire</h3>
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Calendrier</h3>
                 <div className="h-[1px] flex-1 bg-slate-100 dark:bg-white/5"></div>
             </div>
 
@@ -218,18 +220,17 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                             ) : (
                                 <div className={`w-1.5 h-1.5 rounded-full ${day.isToday ? 'bg-white/20' : 'bg-slate-200 dark:bg-white/5'}`} />
                             )}
-                            {day.tasks.length > 3 && <span className="text-[8px] font-black">+</span>}
                         </div>
                     </div>
                 ))}
             </div>
         </section>
 
-        {/* --- SECTION DES 3 TACHES --- */}
+        {/* --- SECTION DES 3 PRIORITÉS --- */}
         <section className="mb-20">
             <div className="flex items-center gap-3 mb-8">
                 <IconTarget className="w-4 h-4 text-primary/40" />
-                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Les 3 Priorités</h3>
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Les 3 Priorités Actives</h3>
                 <div className="h-[1px] flex-1 bg-slate-100 dark:bg-white/5"></div>
             </div>
 
@@ -237,7 +238,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                 {slots.map((item, index) => (
                     <div key={index} className="relative group">
                         {item ? (
-                            <div className="space-y-2">
+                            <div className="space-y-2 animate-slide-up" style={{ animationDelay: `${index * 0.1}s` }}>
                                 <ItemCard 
                                     item={item} 
                                     projects={projects}
@@ -249,19 +250,24 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                                 <FocusTimer itemId={item.id} initialTime={item.focusTime} initialPomodoros={item.pomodoroCount} />
                             </div>
                         ) : (
-                            <div onClick={() => onNavigate('PROJECTS')} className="cursor-pointer py-10 px-6 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl flex items-center justify-center hover:border-primary/20 hover:bg-primary/[0.01] transition-all">
-                                <span className="text-xs font-medium text-slate-400 uppercase tracking-widest">Assigner un projet prioritaire</span>
+                            <div onClick={() => onNavigate('PROJECTS')} className="cursor-pointer py-10 px-6 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl flex items-center justify-center hover:border-primary/20 hover:bg-primary/[0.01] transition-all group">
+                                <span className="text-xs font-medium text-slate-400 uppercase tracking-widest group-hover:text-primary transition-colors">Emplacement libre : assignez une tâche ou un projet</span>
                             </div>
                         )}
                     </div>
                 ))}
             </div>
+            {activePriorityItems.length === 0 && (
+                <p className="mt-4 text-center text-[10px] text-slate-500 italic">
+                    Astuce : Les tâches planifiées pour aujourd'hui dans vos projets apparaissent ici automatiquement.
+                </p>
+            )}
         </section>
 
         <section>
             <div className="flex items-center gap-3 mb-8">
                 <IconLayout className="w-4 h-4 text-primary/40" />
-                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Projets Actifs</h3>
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Vos Projets</h3>
                 <div className="h-[1px] flex-1 bg-slate-100 dark:bg-white/5"></div>
             </div>
 
