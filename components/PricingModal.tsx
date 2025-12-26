@@ -13,44 +13,48 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState<'IDLE' | 'ERROR_FALLBACK'>('IDLE');
 
-    // TON ID DE PRIX RÉEL
+    // ID DE PRIX STRIPE RÉEL
     const REAL_STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
 
     const handleUpgrade = async () => {
         setIsLoading(true);
+        setStatus('IDLE');
+        
         try {
-            // Récupération de la session actuelle pour s'assurer d'être authentifié
-            const { data: { session } } = await supabase.auth.getSession();
+            // 1. Récupération forcée de la session et du jeton
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
             
-            if (!session) {
-                notify("Vous devez être connecté pour passer Pro.", "error");
+            if (sessionError || !session) {
+                notify("Session expirée. Veuillez vous reconnecter.", "error");
+                setIsLoading(false);
                 return;
             }
 
-            // Appel à l'Edge Function 'stripe-checkout'
-            // supabase.functions.invoke injecte automatiquement le JWT dans le header Authorization
+            const token = session.access_token;
+
+            // 2. Appel à l'Edge Function avec header Authorization EXPLICITE
+            // Cela court-circuite les éventuels problèmes d'auto-injection du client
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
-                body: { priceId: REAL_STRIPE_PRICE_ID }
+                body: { priceId: REAL_STRIPE_PRICE_ID },
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
             });
 
             if (error) {
-                // Gestion spécifique du 401 ou autres erreurs HTTP
-                console.error("Erreur Edge Function:", error);
+                console.error("Erreur retournée par la fonction:", error);
                 throw error;
             }
 
             if (data?.url) {
-                // Redirection vers Stripe
                 window.location.href = data.url;
             } else {
-                throw new Error("Réponse invalide du serveur de paiement.");
+                throw new Error("L'URL Stripe est introuvable dans la réponse.");
             }
         } catch (error: any) {
-            console.error("Erreur Checkout détaillée:", error);
-            // On bascule en mode fallback seulement si la fonction est vraiment manquante (404)
-            // Sinon on affiche l'erreur réelle
+            console.error("Détails de l'échec (401/404):", error);
             setStatus('ERROR_FALLBACK');
-            notify("Erreur de connexion à Stripe (401/404). Vérifiez vos logs Supabase.", "error");
+            notify("Échec de l'authentification Stripe (401).", "error");
         } finally {
             setIsLoading(false);
         }
@@ -73,7 +77,6 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </button>
 
                 <div className="grid grid-cols-1 md:grid-cols-2">
-                    {/* Plan Actuel */}
                     <div className="p-12 border-r border-slate-100 dark:border-white/5 bg-slate-50/30 dark:bg-transparent">
                         <div className="mb-8">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Statut Actuel</h3>
@@ -90,7 +93,6 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         <div className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-center text-[10px]">Plan Actif</div>
                     </div>
 
-                    {/* Plan Maker Pro */}
                     <div className="p-12 bg-primary/[0.03] relative overflow-hidden flex flex-col">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -z-10"></div>
                         
@@ -107,18 +109,26 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                                 <div className="bg-amber-500/10 border border-amber-500/20 p-6 rounded-2xl mb-8">
                                     <div className="flex items-center gap-2 text-amber-500 mb-3">
                                         <IconAlertTriangle className="w-4 h-4" />
-                                        <span className="text-[10px] font-black uppercase tracking-widest">Aide au déploiement</span>
+                                        <span className="text-[10px] font-black uppercase tracking-widest">Correction 401</span>
                                     </div>
                                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                                        L'appel à Stripe a échoué (401). Vérifiez que l'utilisateur est bien connecté et que la fonction `stripe-checkout` autorise les requêtes anonymes ou possède le bon JWT.
+                                        L'erreur 401 persiste. Assurez-vous d'avoir bien déployé la fonction avec <code className="bg-black/20 px-1">--verify-jwt</code> ou tentez de vous déconnecter/reconnecter pour rafraîchir votre jeton.
                                     </p>
                                 </div>
-                                <button 
-                                    onClick={handleSimulateAction}
-                                    className="w-full py-5 bg-amber-500 text-white rounded-2xl text-xs font-black uppercase tracking-[0.2em] shadow-xl shadow-amber-500/30 hover:scale-105 active:scale-95 transition-all"
-                                >
-                                    Activer PRO (Mode Simulation)
-                                </button>
+                                <div className="flex flex-col gap-3">
+                                    <button 
+                                        onClick={handleUpgrade}
+                                        className="w-full py-4 bg-primary text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:scale-105 transition-all shadow-lg shadow-primary/20"
+                                    >
+                                        Réessayer la connexion réelle
+                                    </button>
+                                    <button 
+                                        onClick={handleSimulateAction}
+                                        className="w-full py-4 border border-amber-500/30 text-amber-600 dark:text-amber-500 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-amber-500/10 transition-all"
+                                    >
+                                        Passer par la Simulation
+                                    </button>
+                                </div>
                             </div>
                         ) : (
                             <>
@@ -139,11 +149,11 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                                     ) : (
                                         <>
                                             <IconSparkles className="w-4 h-4" />
-                                            <span>{plan === 'PRO' ? 'Compte déjà PRO' : 'S\'abonner via Stripe'}</span>
+                                            <span>{plan === 'PRO' ? 'Déjà Membre Pro' : 'Activer Maker Pro'}</span>
                                         </>
                                     )}
                                 </button>
-                                <p className="text-[9px] text-slate-500 text-center mt-4 uppercase tracking-widest opacity-50 italic">Paiement sécurisé 100% Stripe</p>
+                                <p className="text-[9px] text-slate-500 text-center mt-4 uppercase tracking-widest opacity-50 italic">Passerelle Stripe Directe</p>
                             </>
                         )}
                     </div>
