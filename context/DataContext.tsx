@@ -71,33 +71,59 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  // Vérifier le plan depuis Supabase au chargement
+  // Vérifier le plan depuis Supabase au chargement et écouter en Realtime
   useEffect(() => {
-    const fetchUserPlan = async () => {
+    let profileSubscription: any;
+
+    const fetchAndSubscribe = async () => {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-            const { data, error } = await supabase
-                .from('profiles') // Assure-toi d'avoir une table 'profiles' ou d'ajouter une colonne plan sur ta table users
-                .select('plan')
-                .eq('id', user.id)
-                .single();
-            
-            if (data?.plan) {
-                setPlanState(data.plan as PlanType);
-            } else {
-                // Fallback LocalStorage pour la démo
-                const savedPlan = localStorage.getItem('focus_user_plan') as PlanType;
-                if (savedPlan) setPlanState(savedPlan);
+            // 1. Fetch initial depuis la table 'profiles'
+            try {
+                const { data, error } = await supabase
+                    .from('profiles')
+                    .select('plan')
+                    .eq('id', user.id)
+                    .maybeSingle(); // maybeSingle pour éviter l'erreur 406 si non trouvé
+                
+                if (data?.plan) {
+                    setPlanState(data.plan as PlanType);
+                }
+            } catch (err) {
+                console.error("Erreur lors du chargement du profil:", err);
             }
+
+            // 2. Écouter les changements Realtime (pour l'upgrade instantané après paiement Stripe)
+            profileSubscription = supabase
+              .channel('public:profiles')
+              .on('postgres_changes', { 
+                  event: '*', 
+                  schema: 'public', 
+                  table: 'profiles',
+                  filter: `id=eq.${user.id}`
+              }, (payload: any) => {
+                  if (payload.new && payload.new.plan) {
+                      setPlanState(payload.new.plan);
+                      if (payload.new.plan === 'PRO') {
+                          notify("Félicitations ! Votre compte est maintenant PRO.", "success");
+                      }
+                  }
+              })
+              .subscribe();
         }
     };
-    fetchUserPlan();
-  }, []);
+
+    fetchAndSubscribe();
+
+    return () => {
+        if (profileSubscription) supabase.removeChannel(profileSubscription);
+    };
+  }, [notify]);
 
   const setPlan = (newPlan: PlanType) => {
     setPlanState(newPlan);
+    // On garde un fallback local mais la source de vérité est maintenant Supabase
     localStorage.setItem('focus_user_plan', newPlan);
-    if (newPlan === 'PRO') notify("Mode Pro activé ! Illimité débloqué.", "success");
   };
 
   const refreshData = useCallback(async () => {

@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { IconSparkles, IconCheckCircle, IconX } from './ui/Icons';
 import { useData } from '../context/DataContext';
@@ -8,7 +9,6 @@ interface PricingModalProps {
 }
 
 const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
-    // Correctly call hooks at the top level
     const { plan, notify, setPlan } = useData();
     const [isLoading, setIsLoading] = useState(false);
 
@@ -16,30 +16,44 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
-            // Appel direct de l'Edge Function via le client Supabase
-            // Remplace 'price_YOUR_STRIPE_PRICE_ID' par ton vrai ID Stripe
-            const { data, error } = await supabase.functions.invoke('create-checkout', {
-                body: { priceId: 'price_1QxJk...YOUR_REAL_ID' }
-            });
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                notify("Veuillez vous connecter pour passer Pro", "error");
+                return;
+            }
 
-            if (error) throw error;
+            // Utilisation de l'URL exacte demandée par l'utilisateur
+            const response = await fetch(
+                'https://qoxktlnpwywgxsaetjqx.supabase.co/functions/v1/stripe-checkout',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${session?.access_token}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        priceId: 'price_1QxJkSIdY3Xk...YOUR_ID' // Remplace par ton ID réel si besoin
+                    })
+                }
+            );
+            
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.error || 'Erreur lors de la création de la session');
+            }
 
-            if (data?.url) {
-                // Redirection vers Stripe
-                window.location.href = data.url;
+            const { url } = await response.json();
+            if (url) {
+                window.location.href = url;
             } else {
-                // Simulation si on est en local/mock
-                console.log("Mode simulation activé : Pas d'URL Stripe reçue.");
-                setPlan('PRO');
-                notify("Simulation : Upgrade PRO réussi !", "success");
-                onClose();
+                throw new Error("URL de redirection manquante");
             }
         } catch (error: any) {
             console.error("Erreur Checkout:", error);
-            notify("Erreur lors de la création de la session de paiement.", "error");
+            notify("Erreur lors de la création de la session de paiement. Vérifiez la console.", "error");
             
-            // Fallback démo pour l'environnement de développement
-            if (error.message?.includes('failed to fetch')) {
+            // Fallback simulation si l'API n'est pas accessible (développement)
+            if (error.message?.includes('failed to fetch') || error.message?.includes('Load failed')) {
                  setPlan('PRO');
                  onClose();
             }
@@ -95,11 +109,11 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         <div className="text-2xl font-black mb-2">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
                         <button 
                             onClick={handleUpgrade}
-                            disabled={isLoading}
+                            disabled={isLoading || plan === 'PRO'}
                             className="w-full py-4 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
                         >
                             {isLoading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <IconSparkles className="w-4 h-4" />}
-                            Passer Pro Maintenant
+                            {plan === 'PRO' ? 'Déjà Pro' : 'Passer Pro Maintenant'}
                         </button>
                     </div>
                 </div>
