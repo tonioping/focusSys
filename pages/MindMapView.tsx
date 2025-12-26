@@ -1,7 +1,7 @@
 
 import React, { useState, useRef, useCallback, useMemo, memo, useEffect } from 'react';
 import { Item, ItemState, ItemType, Link } from '../types';
-import { IconUndo, IconPlus, IconMinus, IconMap, IconLayout, IconLightbulb, IconTarget, IconLink, IconCheckCircle, IconMoreHorizontal, IconSparkles } from '../components/ui/Icons';
+import { IconUndo, IconPlus, IconMinus, IconMap, IconLayout, IconLightbulb, IconTarget, IconLink, IconCheckCircle, IconMoreHorizontal, IconSparkles, IconX } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 import PricingModal from '../components/PricingModal';
 
@@ -104,7 +104,7 @@ const NodeComponent = memo(({ item, isSelected, onDown, onUpdate, onDelete, onLi
 });
 
 const MindMapView: React.FC = () => {
-  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, notify, setIsImmersive, isPremium } = useData();
+  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, notify, setIsImmersive, plan } = useData();
   const [activeMap, setActiveMap] = useState<MapContext | null>(null);
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -249,10 +249,6 @@ const MindMapView: React.FC = () => {
   };
 
   const handleExportPDF = async () => {
-    if (!isPremium) {
-        setShowPricing(true);
-        return;
-    }
     if (!canvasRef.current || isExporting) return;
     setIsExporting(true);
     notify("Export PDF en cours...", "info");
@@ -297,6 +293,31 @@ const MindMapView: React.FC = () => {
     return () => setIsImmersive(false);
   }, [activeMap, handleRecenter, hideUIWithDelay, setIsImmersive]);
 
+  // ÉCRAN DE BLOCAGE PRO
+  if (plan === 'FREE') {
+      return (
+          <div className="h-full w-full flex items-center justify-center p-8 bg-slate-50 dark:bg-slate-950/50">
+              <div className="max-w-md text-center">
+                  <div className="w-24 h-24 bg-primary/10 rounded-[2.5rem] flex items-center justify-center mx-auto mb-8 shadow-xl shadow-primary/10">
+                      <IconMap className="w-12 h-12 text-primary" />
+                  </div>
+                  <h2 className="text-3xl font-black mb-4">Architecture Visuelle</h2>
+                  <p className="text-slate-500 text-sm leading-relaxed mb-10">
+                      L'atelier Mind Map est une fonctionnalité exclusive de l'offre <span className="text-primary font-bold italic">Maker Pro</span>. 
+                      Cartographiez vos idées complexes et exportez-les en PDF HD.
+                  </p>
+                  <button 
+                    onClick={() => setShowPricing(true)}
+                    className="bg-primary text-white px-10 py-4 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all"
+                  >
+                      Débloquer avec Maker Pro
+                  </button>
+                  {showPricing && <PricingModal onClose={() => setShowPricing(false)} />}
+              </div>
+          </div>
+      );
+  }
+
   if (!activeMap) {
       return (
           <div className="h-full w-full p-8 animate-fade-in overflow-y-auto bg-slate-50 dark:bg-[#0B1120]/50">
@@ -308,7 +329,7 @@ const MindMapView: React.FC = () => {
                   <p className="text-slate-500 text-sm uppercase tracking-widest font-bold">Cartographiez vos ambitions</p>
               </header>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto pb-20">
-                  <div onClick={() => setActiveMap({ id: 'INBOX', name: 'Zone d\'Exploration', type: 'INBOX' })} className="group bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-3xl p-8 cursor-pointer hover:border-primary transition-all shadow-sm hover:shadow-2xl">
+                  <div onClick={() => setActiveMap({ id: 'INBOX', name: 'Zone d\'Exploration', type: 'INBOX' })} className="group bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-[2rem] p-8 cursor-pointer hover:border-primary transition-all shadow-sm hover:shadow-2xl">
                       <div className="w-12 h-12 bg-fuchsia-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                         <IconLightbulb className="w-6 h-6 text-fuchsia-500" />
                       </div>
@@ -317,7 +338,7 @@ const MindMapView: React.FC = () => {
                       <span className="text-xs font-mono font-bold py-1 px-3 bg-fuchsia-500/10 text-fuchsia-500 rounded-full">{itemCounts['INBOX'] || 0} nœuds</span>
                   </div>
                   {projects.map(p => (
-                       <div key={p.id} onClick={() => setActiveMap({ id: p.id, name: p.name, type: 'PROJECT' })} className="group bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-3xl p-8 cursor-pointer hover:border-primary transition-all shadow-sm hover:shadow-2xl">
+                       <div key={p.id} onClick={() => setActiveMap({ id: p.id, name: p.name, type: 'PROJECT' })} className="group bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-[2rem] p-8 cursor-pointer hover:border-primary transition-all shadow-sm hover:shadow-2xl">
                           <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                             <IconLayout className="w-6 h-6 text-primary" />
                           </div>
@@ -346,7 +367,6 @@ const MindMapView: React.FC = () => {
             </div>
             <div className="flex items-center gap-3 pointer-events-auto">
                 <button onPointerDown={(e) => { e.stopPropagation(); handleExportPDF(); }} disabled={isExporting} className="bg-white text-slate-950 px-5 py-2.5 rounded-2xl shadow-2xl text-xs font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all flex items-center gap-2 relative">
-                    {!isPremium && <IconSparkles className="w-3 h-3 text-primary" />}
                     {isExporting ? <div className="w-3 h-3 border-2 border-slate-950/20 border-t-slate-950 rounded-full animate-spin" /> : <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>}
                     <span className="hidden sm:inline">{isExporting ? "Export..." : "PDF"}</span>
                 </button>

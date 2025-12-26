@@ -1,7 +1,7 @@
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo } from 'react';
 import { db } from '../services/storage.ts';
-import { Item, Project, ItemState, Link } from '../types.ts';
+import { Item, Project, ItemState, Link, PlanType, FREE_PROJECT_LIMIT } from '../types.ts';
 import Toast, { ToastType } from '../components/Toast.tsx';
 
 interface ToastMessage {
@@ -23,9 +23,9 @@ interface DataContextType {
   loading: boolean;
   isConnected: boolean;
   isImmersive: boolean;
-  isPremium: boolean; // Ajout Pro
+  plan: PlanType;
   setIsImmersive: (value: boolean) => void;
-  setPremium: (value: boolean) => void; // Ajout Pro
+  setPlan: (plan: PlanType) => void;
   error: string | null;
   refreshData: () => Promise<void>;
   notify: (message: string, type?: ToastType) => void;
@@ -56,10 +56,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(true);
   const [isImmersive, setIsImmersive] = useState(false);
-  const [isPremium, setIsPremium] = useState(false); // État Premium initial
+  const [plan, setPlanState] = useState<PlanType>('FREE');
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  
   const [activeTimers, setActiveTimers] = useState<Record<string, ActiveTimer>>({});
 
   const notify = useCallback((message: string, type: ToastType = 'info') => {
@@ -72,16 +71,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   useEffect(() => {
-    const savedTimers = localStorage.getItem('focus_active_timers');
-    const savedPremium = localStorage.getItem('focus_premium_status');
-    if (savedTimers) try { setActiveTimers(JSON.parse(savedTimers)); } catch (e) {}
-    if (savedPremium === 'true') setIsPremium(true);
+    const savedPlan = localStorage.getItem('focus_user_plan') as PlanType;
+    if (savedPlan) setPlanState(savedPlan);
   }, []);
 
-  const setPremium = (val: boolean) => {
-      setIsPremium(val);
-      localStorage.setItem('focus_premium_status', val.toString());
-      if (val) notify("Félicitations ! Votre compte Maker Pro est actif.", "success");
+  const setPlan = (newPlan: PlanType) => {
+    setPlanState(newPlan);
+    localStorage.setItem('focus_user_plan', newPlan);
+    if (newPlan === 'PRO') notify("Mode Pro activé ! Illimité débloqué.", "success");
   };
 
   const refreshData = useCallback(async () => {
@@ -106,134 +103,70 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     refreshData();
-    const handleOnline = () => { setIsConnected(true); notify("Système en ligne", "success"); };
-    const handleOffline = () => { setIsConnected(false); notify("Mode hors-ligne", "info"); };
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-        window.removeEventListener('online', handleOnline);
-        window.removeEventListener('offline', handleOffline);
-    };
-  }, [refreshData, notify]);
+  }, [refreshData]);
 
   const updateItem = useCallback(async (id: string, updates: Partial<Item>) => {
     setItems(prev => prev.map(i => i.id === id ? { ...i, ...updates, updatedAt: new Date().toISOString() } : i));
-    try {
-      await db.updateItem(id, updates);
-    } catch (err: any) {
-      refreshData();
-      notify("Échec de la mise à jour", "error");
-    }
+    try { await db.updateItem(id, updates); } catch (err: any) { refreshData(); notify("Erreur mise à jour", "error"); }
   }, [notify, refreshData]);
 
   const startTimer = useCallback((itemId: string, currentSeconds: number) => {
-      setActiveTimers(prev => ({
-          ...prev,
-          [itemId]: { itemId, startTime: Date.now(), baseSeconds: currentSeconds }
-      }));
+      setActiveTimers(prev => ({ ...prev, [itemId]: { itemId, startTime: Date.now(), baseSeconds: currentSeconds } }));
   }, []);
 
   const stopTimer = useCallback(async (itemId: string, totalSeconds: number, pomodoros: number) => {
-      setActiveTimers(prev => {
-          const next = { ...prev };
-          delete next[itemId];
-          return next;
-      });
+      setActiveTimers(prev => { const next = { ...prev }; delete next[itemId]; return next; });
       await updateItem(itemId, { focusTime: totalSeconds, pomodoroCount: pomodoros });
   }, [updateItem]);
 
   const addItem = useCallback(async (itemData: any) => {
-    const tempId = `temp-${Date.now()}`;
-    const optimisticItem: Item = {
-      ...itemData,
-      id: tempId,
-      state: itemData.state || ItemState.BACKLOG,
-      priority: itemData.priority || 'MEDIUM',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-    setItems(prev => [optimisticItem, ...prev]);
     try {
       const newItem = await db.createItem(itemData);
-      setItems(prev => prev.map(i => i.id === tempId ? newItem : i));
-    } catch (err: any) {
-      setItems(prev => prev.filter(i => i.id !== tempId));
-      notify("Échec de la création", "error");
-    }
+      setItems(prev => [newItem, ...prev]);
+    } catch (err: any) { notify("Échec de la création", "error"); }
   }, [notify]);
 
-  const deleteItem = useCallback(async (id: string) => {
-    setItems(prev => prev.filter(i => i.id !== id));
-    setActiveTimers(prev => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-    });
-    try {
-      await db.deleteItem(id);
-    } catch (err: any) {
-      refreshData();
-      notify("Suppression impossible", "error");
-    }
-  }, [notify, refreshData]);
-
   const addProject = useCallback(async (projectData: Omit<Project, 'id' | 'createdAt'>) => {
+    if (plan === 'FREE' && projects.length >= FREE_PROJECT_LIMIT) {
+        notify("Limite du plan Free atteinte (1 projet). Passez Pro !", "error");
+        return;
+    }
     try {
       const newProject = await db.createProject(projectData);
       setProjects(prev => [newProject, ...prev]);
       notify(`Projet ${newProject.name} initialisé`, "success");
-    } catch (err: any) {
-      notify("Erreur lors de la création", "error");
-    }
-  }, [notify]);
+    } catch (err: any) { notify("Erreur lors de la création", "error"); }
+  }, [notify, plan, projects.length]);
 
   const deleteProject = useCallback(async (id: string) => {
     setProjects(prev => prev.filter(p => p.id !== id));
-    setItems(prev => prev.filter(i => i.projectId !== id));
-    try {
-      await db.deleteProject(id);
-      notify("Projet supprimé", "info");
-    } catch (err: any) {
-      refreshData();
-      notify("Échec de la suppression", "error");
-    }
+    try { await db.deleteProject(id); notify("Projet supprimé", "info"); } catch (err: any) { refreshData(); notify("Erreur suppression", "error"); }
   }, [notify, refreshData]);
 
   const addLink = useCallback(async (sourceId: string, targetId: string) => {
     try {
       const newLink = await db.createLink(sourceId, targetId);
       setLinks(prev => [...prev, newLink]);
-    } catch (err: any) {
-      notify("Liaison impossible", "error");
-    }
+    } catch (err: any) { notify("Liaison impossible", "error"); }
   }, [notify]);
 
   const deleteLink = useCallback(async (id: string) => {
      setLinks(prev => prev.filter(l => l.id !== id));
-     try {
-       await db.deleteLink(id);
-     } catch(err: any) {
-       refreshData();
-       notify("Erreur de suppression du lien", "error");
-     }
-  }, [notify, refreshData]);
+     try { await db.deleteLink(id); } catch(err: any) { refreshData(); }
+  }, [refreshData]);
 
   const contextValue = useMemo(() => ({
-    items, projects, links, loading, isConnected, isImmersive, isPremium, setIsImmersive, setPremium, error, refreshData, notify,
-    addItem, updateItem, deleteItem,
-    addProject, deleteProject,
-    addLink, deleteLink,
-    activeTimers, startTimer, stopTimer
-  }), [items, projects, links, loading, isConnected, isImmersive, isPremium, setIsImmersive, setPremium, error, refreshData, notify, addItem, updateItem, deleteItem, addProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer]);
+    items, projects, links, loading, isConnected, isImmersive, plan, setIsImmersive, setPlan, error, refreshData, notify,
+    addItem, updateItem, deleteItem: async (id: string) => { setItems(prev => prev.filter(i => i.id !== id)); await db.deleteItem(id); },
+    addProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer
+  }), [items, projects, links, loading, isConnected, isImmersive, plan, setIsImmersive, setPlan, error, refreshData, notify, addItem, updateItem, addProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer]);
 
   return (
     <DataContext.Provider value={contextValue}>
       {children}
       <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 z-[1000] pointer-events-none">
           <div className="flex flex-col items-center md:items-end pointer-events-auto">
-              {toasts.map(toast => (
-                  <Toast key={toast.id} {...toast} onClose={removeToast} />
-              ))}
+              {toasts.map(toast => <Toast key={toast.id} {...toast} onClose={removeToast} />)}
           </div>
       </div>
     </DataContext.Provider>

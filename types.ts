@@ -29,6 +29,8 @@ export enum ItemState {
   ABANDONED = 'ABANDONED',
 }
 
+export type PlanType = 'FREE' | 'PRO';
+
 export interface Project {
   id: string;
   name: string;
@@ -72,3 +74,4 @@ export interface CreateItemDTO {
 }
 
 export const MAX_IN_PROGRESS = 3;
+export const FREE_PROJECT_LIMIT = 1;
