@@ -84,6 +84,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
            <div onClick={() => navigateAndClose('TODAY')} className="flex items-center space-x-2 cursor-pointer">
               <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center text-white font-bold text-xs shadow-lg shadow-primary/20">FS</div>
               <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">Focus</span>
+              {plan === 'PRO' && <span className="px-1.5 py-0.5 rounded-md bg-primary text-[8px] font-black text-white uppercase ml-1 animate-pulse">PRO</span>}
            </div>
            <div className="flex items-center gap-2">
                <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2 text-slate-500 hover:text-primary transition-colors bg-slate-100 dark:bg-white/5 rounded-xl">
@@ -125,7 +126,12 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       <aside className={`hidden md:flex border-r border-slate-200 dark:border-white/5 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full transition-all duration-500 ${isSidebarCollapsed ? 'w-20' : 'w-20 lg:w-64'} ${isImmersive ? 'hidden' : ''}`}>
         <div onClick={() => onNavigate('TODAY')} className={`mb-10 px-2 flex items-center mt-2 cursor-pointer group ${isSidebarCollapsed ? 'justify-center' : 'justify-center lg:justify-start space-x-3'}`}>
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg shadow-lg shadow-primary/20 flex items-center justify-center text-white font-bold text-xs group-hover:scale-110 transition-transform">FS</div>
-            {!isSidebarCollapsed && <h1 className="hidden lg:block text-xl font-bold tracking-tight">FocusSys</h1>}
+            {!isSidebarCollapsed && (
+                <div className="hidden lg:block">
+                    <h1 className="text-xl font-bold tracking-tight">FocusSys</h1>
+                    {plan === 'PRO' && <div className="text-[9px] font-black text-primary uppercase tracking-[0.2em] -mt-1">Pro Edition</div>}
+                </div>
+            )}
         </div>
         <nav className="flex-1 space-y-2 w-full">
           <NavButton active={currentView === 'TODAY'} onClick={() => onNavigate('TODAY')} icon={<IconTarget className="w-5 h-5" />} label="Focus" collapsed={isSidebarCollapsed} />
@@ -142,9 +148,9 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             {!isSidebarCollapsed && (
                 <div className="hidden lg:block">
                      <NavButton active={currentView === 'SETTINGS'} onClick={() => onNavigate('SETTINGS')} icon={<IconSettings className="w-5 h-5" />} label="Paramètres" collapsed={false} />
-                     <button onClick={handleSignOut} className="w-full flex items-center space-x-3 p-3 rounded-xl text-slate-500 hover:text-red-500 transition-colors">
+                     <button onClick={handleSignOut} className="w-full flex items-center space-x-3 p-3 rounded-xl text-slate-500 hover:text-red-500 transition-colors text-xs font-bold uppercase tracking-widest">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-                        <span className="text-sm font-medium">Quitter</span>
+                        <span>Quitter</span>
                      </button>
                 </div>
             )}
