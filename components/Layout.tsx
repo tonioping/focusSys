@@ -80,7 +80,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
   };
 
   return (
-    <div className={`h-screen flex flex-col md:flex-row bg-background text-slate-900 dark:text-white transition-colors duration-300 overflow-hidden ${isPro ? 'border-t-2 border-primary/30' : ''}`}>
+    <div className={`h-screen flex flex-col md:flex-row bg-background text-slate-900 dark:text-white transition-colors duration-300 overflow-hidden ${isPro ? 'border-t-2 border-amber-500/30' : ''}`}>
       {!isImmersive && (
         <header className={`md:hidden fixed top-0 left-0 right-0 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200 dark:border-white/5 flex items-center justify-between px-4 z-[100] transition-transform duration-500 ${isNavVisible ? 'translate-y-0' : '-translate-y-full'}`}>
            <div onClick={() => navigateAndClose('TODAY')} className="flex items-center space-x-2 cursor-pointer">
@@ -115,6 +115,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
                   <MobileDrawerButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-5 h-5" />} label="Mind Map" isPro={!isPro} />
                   <MobileDrawerButton active={currentView === 'PERSONAL_TASKS'} onClick={() => navigateAndClose('PERSONAL_TASKS')} icon={<IconListCheck className="w-5 h-5" />} label="Tâches Perso" />
                   <MobileDrawerButton active={currentView === 'ANALYTICS'} onClick={() => navigateAndClose('ANALYTICS')} icon={<IconSparkles className="w-5 h-5" />} label="Analyse" isPro={!isPro} />
+                  <MobileDrawerButton active={currentView === 'SETTINGS'} onClick={() => navigateAndClose('SETTINGS')} icon={<IconSettings className="w-5 h-5" />} label="Paramètres" />
               </nav>
               {/* Footer Drawer */}
               <div className="mt-auto pt-6 border-t border-slate-100 dark:border-white/5 space-y-4 text-center">
@@ -149,24 +150,29 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
           <NavButton active={currentView === 'ANALYTICS'} onClick={() => onNavigate('ANALYTICS')} icon={<IconSparkles className="w-5 h-5" />} label="Analyse" collapsed={isSidebarCollapsed} isPro={!isPro} />
         </nav>
 
-        <div className={`mt-auto pt-6 border-t border-slate-200 dark:border-white/5 space-y-2 ${isSidebarCollapsed ? 'items-center' : ''}`}>
+        <div className={`mt-auto pt-6 border-t border-slate-200 dark:border-white/5 space-y-2 w-full ${isSidebarCollapsed ? 'items-center' : ''}`}>
             {isPro && !isSidebarCollapsed && (
                 <div className="px-4 py-3 mb-4 rounded-xl bg-gradient-to-r from-amber-500/10 to-transparent border border-amber-500/20 hidden lg:block overflow-hidden relative group">
                     <div className="absolute top-0 right-0 w-2 h-full bg-amber-500/20 group-hover:translate-x-full transition-transform duration-1000"></div>
                     <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-1 flex items-center gap-1">
                         <IconSparkles className="w-3 h-3" /> Premium
                     </p>
-                    <p className="text-[8px] text-slate-500 leading-tight">Accès illimité à toutes les fonctions IA & Map.</p>
+                    <p className="text-[8px] text-slate-500 leading-tight">Accès illimité aux fonctions IA & Map.</p>
                 </div>
             )}
             
+            <NavButton active={currentView === 'SETTINGS'} onClick={() => onNavigate('SETTINGS')} icon={<IconSettings className="w-5 h-5" />} label="Paramètres" collapsed={isSidebarCollapsed} />
+
             <button onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} className="w-full flex items-center justify-center p-2 text-slate-400 hover:text-primary transition-colors">
                 <svg className={`w-5 h-5 transition-transform duration-500 ${isSidebarCollapsed ? 'rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" /></svg>
             </button>
             
             {!isSidebarCollapsed && (
                 <div className="hidden lg:block">
-                     <NavButton active={currentView === 'SETTINGS'} onClick={() => onNavigate('SETTINGS')} icon={<IconSettings className="w-5 h-5" />} label="Paramètres" collapsed={false} />
+                     <button onClick={handleSignOut} className="w-full flex items-center space-x-3 p-3 rounded-xl text-slate-500 hover:text-red-500 transition-colors text-[10px] font-black uppercase tracking-widest">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                        <span>Quitter</span>
+                     </button>
                 </div>
             )}
         </div>
@@ -186,14 +192,14 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             <MobileNavButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-6 h-6" />} label="Projets" />
             <div className={`w-[1px] h-6 ${isPro ? 'bg-amber-500/30' : 'bg-white/10'}`} />
             <MobileNavButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-6 h-6" />} label="Map" isPro={!isPro} />
-            <MobileNavButton active={currentView === 'ANALYTICS'} onClick={() => navigateAndClose('ANALYTICS')} icon={<IconSparkles className="w-6 h-6" />} label="Perf" isPro={!isPro} />
+            <MobileNavButton active={currentView === 'SETTINGS'} onClick={() => navigateAndClose('SETTINGS')} icon={<IconSettings className="w-6 h-6" />} label="Param" />
         </nav>
       )}
     </div>
   );
 };
 
-// Sub-components remains the same logic but updated icons/colors
+// Sub-components
 const NavButton: React.FC<any> = ({ active, onClick, icon, label, collapsed, isPro }) => {
   const { plan } = useData();
   const actualPro = plan === 'PRO';
