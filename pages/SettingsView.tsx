@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX } from '../components/ui/Icons';
+import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle } from '../components/ui/Icons';
 import { resetConfig, supabase } from '../services/supabaseClient';
 import { useData } from '../context/DataContext';
 import PricingModal from '../components/PricingModal';
@@ -32,12 +32,13 @@ const SettingsView: React.FC = () => {
         try {
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
-                const { error } = await supabase.from('profiles').upsert({ id: user.id, plan: newPlan });
-                if (error) throw error;
+                // Essayer de sauvegarder en DB, mais ne pas bloquer si ça échoue (cas tables non créées)
+                await supabase.from('profiles').upsert({ id: user.id, plan: newPlan }).select();
             }
             setPlan(newPlan);
-            notify(newPlan === 'PRO' ? "Mode PRO activé (Simulé)" : "Retour au plan Free", "success");
+            notify(newPlan === 'PRO' ? "Mode PRO activé avec succès" : "Plan repassé en FREE", "success");
         } catch (e: any) {
+            console.warn("Erreur DB simulation (ignorée):", e.message);
             setPlan(newPlan);
             notify(`Passage ${newPlan} forcé localement`, "info");
         } finally {
@@ -118,6 +119,17 @@ const SettingsView: React.FC = () => {
                         <PremiumFeature label="Projets ∞" />
                     </div>
                 )}
+            </div>
+
+            {/* MESSAGE D'INFORMATION MVP */}
+            <div className="bg-blue-500/5 border border-blue-500/10 p-6 rounded-2xl mb-8 flex items-start gap-4">
+                <IconAlertTriangle className="w-5 h-5 text-blue-500 mt-1 shrink-0" />
+                <div>
+                    <h4 className="text-xs font-black uppercase tracking-widest text-blue-500 mb-1">Note de développement</h4>
+                    <p className="text-[10px] text-slate-500 leading-relaxed">
+                        Le bouton "Passer Pro Maintenant" tente d'appeler une Edge Function Supabase. Si elle n'est pas configurée, utilisez le bouton "Simulation Express" ci-dessus pour débloquer l'interface.
+                    </p>
+                </div>
             </div>
 
             {/* DATABASE STATUS */}

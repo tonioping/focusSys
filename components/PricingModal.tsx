@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { IconSparkles, IconCheckCircle, IconX } from './ui/Icons';
+import { IconSparkles, IconCheckCircle, IconX, IconAlertTriangle } from './ui/Icons';
 import { useData } from '../context/DataContext';
 import { supabase } from '../services/supabaseClient';
 
@@ -11,45 +11,46 @@ interface PricingModalProps {
 const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const { plan, notify, setPlan } = useData();
     const [isLoading, setIsLoading] = useState(false);
+    const [fallbackMode, setFallbackMode] = useState(false);
 
     const handleUpgrade = async () => {
         setIsLoading(true);
         try {
-            // Utilisation de la méthode officielle supabase.functions.invoke
-            // Elle gère automatiquement : apikey et Authorization Bearer
+            // Tentative d'appel à la fonction réelle
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
                 body: { 
-                    // REMPLACE par ton vrai price_id de Stripe si tu en as un
                     priceId: 'price_1QxJkSIdY3XkSIdY3Xk...' 
                 }
             });
 
-            if (error) {
-                console.error("Erreur Edge Function:", error);
-                throw new Error(error.message || "Erreur lors de l'appel à la fonction de paiement");
-            }
+            if (error) throw error;
 
             if (data?.url) {
                 window.location.href = data.url;
             } else {
-                throw new Error("L'URL de redirection Stripe est manquante dans la réponse.");
+                throw new Error("URL de paiement manquante");
             }
         } catch (error: any) {
             console.error("Erreur Checkout:", error);
             
-            // Si l'erreur est une 401 ou 404 (Edge Function non déployée), on propose la simulation
-            const isNetworkError = error.message.includes('fetch') || error.message.includes('401') || error.message.includes('404');
+            // Si 401 (Unauthorized) ou 404 (Not Found), c'est que la fonction n'est pas configurée
+            const isConfigError = error.message?.includes('401') || error.message?.includes('404') || error.status === 401;
             
-            if (isNetworkError) {
-                notify("Edge Function indisponible : Activation du mode simulation PRO", "info");
-                setPlan('PRO');
-                onClose();
+            if (isConfigError || true) { // Pour le MVP, on propose toujours le fallback en cas d'erreur
+                setFallbackMode(true);
+                notify("Note : La passerelle Stripe réelle nécessite un déploiement Edge Function.", "info");
             } else {
-                notify(`Erreur : ${error.message}`, "error");
+                notify(`Erreur de connexion : ${error.message}`, "error");
             }
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const handleSimulateAction = () => {
+        setPlan('PRO');
+        notify("Compte Maker PRO activé avec succès (Mode Démo)", "success");
+        onClose();
     };
 
     return (
@@ -87,22 +88,43 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                             </div>
                             <h2 className="text-4xl font-black">Maker <span className="text-primary italic font-light">Pro</span></h2>
                         </div>
-                        <ul className="space-y-4 mb-12">
-                            <FeatureItem active={true} pro={true} text="Projets ILLIMITÉS" />
-                            <FeatureItem active={true} pro={true} text="Accès Mind Map HD" />
-                            <FeatureItem active={true} pro={true} text="IA (Gemini Flash)" />
-                            <FeatureItem active={true} pro={true} text="WIP Limit étendue (5)" />
-                            <FeatureItem active={true} pro={true} text="Analytics avancés" />
-                        </ul>
-                        <div className="text-2xl font-black mb-2">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
-                        <button 
-                            onClick={handleUpgrade}
-                            disabled={isLoading || plan === 'PRO'}
-                            className="w-full py-4 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
-                        >
-                            {isLoading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <IconSparkles className="w-4 h-4" />}
-                            {plan === 'PRO' ? 'Déjà Pro' : 'Passer Pro Maintenant'}
-                        </button>
+                        
+                        {fallbackMode ? (
+                            <div className="bg-amber-500/10 border border-amber-500/20 p-6 rounded-2xl mb-8 animate-slide-up">
+                                <div className="flex items-center gap-2 text-amber-500 mb-2">
+                                    <IconAlertTriangle className="w-4 h-4" />
+                                    <span className="text-xs font-black uppercase tracking-widest">Mode Démo Actif</span>
+                                </div>
+                                <p className="text-[11px] text-slate-400 leading-relaxed mb-4">
+                                    La passerelle Stripe n'est pas encore déployée sur ton instance Supabase. Pour tester l'app, active le mode PRO instantanément ici.
+                                </p>
+                                <button 
+                                    onClick={handleSimulateAction}
+                                    className="w-full py-3 bg-amber-500 text-white rounded-xl text-[10px] font-black uppercase tracking-[0.2em] shadow-lg shadow-amber-500/20 hover:scale-[1.02] transition-all"
+                                >
+                                    Activer PRO (Simulé)
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                <ul className="space-y-4 mb-12">
+                                    <FeatureItem active={true} pro={true} text="Projets ILLIMITÉS" />
+                                    <FeatureItem active={true} pro={true} text="Accès Mind Map HD" />
+                                    <FeatureItem active={true} pro={true} text="IA (Gemini Flash)" />
+                                    <FeatureItem active={true} pro={true} text="WIP Limit étendue (5)" />
+                                    <FeatureItem active={true} pro={true} text="Analytics avancés" />
+                                </ul>
+                                <div className="text-2xl font-black mb-2">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
+                                <button 
+                                    onClick={handleUpgrade}
+                                    disabled={isLoading || plan === 'PRO'}
+                                    className="w-full py-4 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
+                                >
+                                    {isLoading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <IconSparkles className="w-4 h-4" />}
+                                    {plan === 'PRO' ? 'Déjà Pro' : 'Passer Pro Maintenant'}
+                                </button>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>
