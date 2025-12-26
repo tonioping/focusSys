@@ -1,8 +1,9 @@
 
 import React, { useState, useRef, useCallback, useMemo, memo, useEffect } from 'react';
 import { Item, ItemState, ItemType, Link } from '../types';
-import { IconUndo, IconPlus, IconMinus, IconMap, IconLayout, IconLightbulb, IconTarget, IconLink, IconCheckCircle, IconMoreHorizontal } from '../components/ui/Icons';
+import { IconUndo, IconPlus, IconMinus, IconMap, IconLayout, IconLightbulb, IconTarget, IconLink, IconCheckCircle, IconMoreHorizontal, IconSparkles } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
+import PricingModal from '../components/PricingModal';
 
 // Imports pour l'export PDF
 import { jsPDF } from 'https://esm.sh/jspdf@2.5.1';
@@ -12,55 +13,18 @@ const CANVAS_SIZE = 4000;
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2.0;
 
-// Interface for the active map view state
 interface MapContext {
   id: string;
   name: string;
   type: 'INBOX' | 'PROJECT';
 }
 
-// Configuration des types de nœuds
 const NODE_TYPES_CONFIG: Record<string, any> = {
-    [ItemType.IDEA]: {
-        icon: '💡',
-        label: 'Idée',
-        gradient: 'from-violet-600/20 to-violet-900/40',
-        border: 'border-violet-500/30',
-        text: 'text-violet-200',
-        width: 180
-    },
-    [ItemType.TASK]: {
-        icon: '✓',
-        label: 'Tâche',
-        gradient: 'from-emerald-600/20 to-emerald-900/40',
-        border: 'border-emerald-500/30',
-        text: 'text-emerald-200',
-        width: 180
-    },
-    [ItemType.MINDMAP_NODE]: { // Utilise comme "PROJET" dans la map
-        icon: '📁',
-        label: 'Projet',
-        gradient: 'from-blue-600/20 to-blue-900/40',
-        border: 'border-blue-500/30',
-        text: 'text-blue-200',
-        width: 240
-    },
-    [ItemType.NOTE]: {
-        icon: '📝',
-        label: 'Note',
-        gradient: 'from-amber-600/20 to-amber-900/40',
-        border: 'border-amber-500/30',
-        text: 'text-amber-200',
-        width: 160
-    },
-    [ItemType.DECISION]: {
-        icon: '🤔',
-        label: 'Décision',
-        gradient: 'from-orange-600/20 to-orange-900/40',
-        border: 'border-orange-500/30',
-        text: 'text-orange-200',
-        width: 180
-    }
+    [ItemType.IDEA]: { icon: '💡', label: 'Idée', gradient: 'from-violet-600/20 to-violet-900/40', border: 'border-violet-500/30', text: 'text-violet-200', width: 180 },
+    [ItemType.TASK]: { icon: '✓', label: 'Tâche', gradient: 'from-emerald-600/20 to-emerald-900/40', border: 'border-emerald-500/30', text: 'text-emerald-200', width: 180 },
+    [ItemType.MINDMAP_NODE]: { icon: '📁', label: 'Projet', gradient: 'from-blue-600/20 to-blue-900/40', border: 'border-blue-500/30', text: 'text-blue-200', width: 240 },
+    [ItemType.NOTE]: { icon: '📝', label: 'Note', gradient: 'from-amber-600/20 to-amber-900/40', border: 'border-amber-500/30', text: 'text-amber-200', width: 160 },
+    [ItemType.DECISION]: { icon: '🤔', label: 'Décision', gradient: 'from-orange-600/20 to-orange-900/40', border: 'border-orange-500/30', text: 'text-orange-200', width: 180 }
 };
 
 const NodeComponent = memo(({ item, isSelected, onDown, onUpdate, onDelete, onLink }: any) => {
@@ -88,7 +52,6 @@ const NodeComponent = memo(({ item, isSelected, onDown, onUpdate, onDelete, onLi
                 touchAction: 'none' 
             }}
         >
-            {/* Header / Toolbar */}
             <div className="flex items-center justify-between p-2 border-b border-white/10">
                 <div className="flex items-center gap-1">
                     <div className="relative">
@@ -125,7 +88,6 @@ const NodeComponent = memo(({ item, isSelected, onDown, onUpdate, onDelete, onLi
                 </div>
             </div>
 
-            {/* Content */}
             <div className="p-3">
                 <textarea 
                     rows={item.type === ItemType.MINDMAP_NODE ? 3 : 2} 
@@ -136,15 +98,13 @@ const NodeComponent = memo(({ item, isSelected, onDown, onUpdate, onDelete, onLi
                     onPointerDown={(e) => e.stopPropagation()} 
                 />
             </div>
-
-            {/* Interaction Dot for linking visually */}
             <div className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 bg-white/20 rounded-full border border-white/40 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
         </div>
     );
 });
 
 const MindMapView: React.FC = () => {
-  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, notify, setIsImmersive } = useData();
+  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, notify, setIsImmersive, isPremium } = useData();
   const [activeMap, setActiveMap] = useState<MapContext | null>(null);
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -154,6 +114,7 @@ const MindMapView: React.FC = () => {
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [isExporting, setIsExporting] = useState(false);
   const [isUIHidden, setIsUIHidden] = useState(false);
+  const [showPricing, setShowPricing] = useState(false);
   
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -192,17 +153,15 @@ const MindMapView: React.FC = () => {
   const handleZoomOut = () => setZoom(prev => Math.max(prev - 0.1, MIN_ZOOM));
   
   const handleRecenter = useCallback(() => {
-      if (!containerRef.current || mapItems.length === 0) {
-          if (containerRef.current) {
-              containerRef.current.scrollTo({
-                  left: (CANVAS_SIZE * zoom) / 2 - containerRef.current.clientWidth / 2,
-                  top: (CANVAS_SIZE * zoom) / 2 - containerRef.current.clientHeight / 2,
-                  behavior: 'smooth'
-              });
-          }
+      if (!containerRef.current) return;
+      if (mapItems.length === 0) {
+          containerRef.current.scrollTo({
+              left: (CANVAS_SIZE * zoom) / 2 - containerRef.current.clientWidth / 2,
+              top: (CANVAS_SIZE * zoom) / 2 - containerRef.current.clientHeight / 2,
+              behavior: 'smooth'
+          });
           return;
       }
-
       let minX = CANVAS_SIZE, minY = CANVAS_SIZE, maxX = 0, maxY = 0;
       mapItems.forEach(item => {
           const config = NODE_TYPES_CONFIG[item.type] || NODE_TYPES_CONFIG[ItemType.MINDMAP_NODE];
@@ -211,10 +170,8 @@ const MindMapView: React.FC = () => {
           maxX = Math.max(maxX, (item.position?.x || 0) + config.width);
           maxY = Math.max(maxY, (item.position?.y || 0) + 120);
       });
-
       const centerX = (minX + maxX) / 2;
       const centerY = (minY + maxY) / 2;
-
       containerRef.current.scrollTo({
           left: (centerX * zoom) - containerRef.current.clientWidth / 2,
           top: (centerY * zoom) - containerRef.current.clientHeight / 2,
@@ -251,7 +208,7 @@ const MindMapView: React.FC = () => {
       setDragOffset({ x: (e.clientX - rect.left) / zoom, y: (e.clientY - rect.top) / zoom });
       setDraggingId(id);
       target.setPointerCapture(e.pointerId);
-      setIsUIHidden(true); // Cacher l'UI dès qu'on commence à glisser
+      setIsUIHidden(true);
   }, [linkingSourceId, addLink, zoom, notify, showUI]);
 
   const handleNodeMove = useCallback((e: React.PointerEvent) => {
@@ -261,7 +218,6 @@ const MindMapView: React.FC = () => {
       const scrollTop = containerRef.current.scrollTop;
       const absoluteX = ((e.clientX - containerRect.left + scrollLeft) / zoom);
       const absoluteY = ((e.clientY - containerRect.top + scrollTop) / zoom);
-      
       setMousePos({ x: absoluteX, y: absoluteY });
       if (draggingId) {
         updateItem(draggingId, { position: { x: absoluteX - dragOffset.x, y: absoluteY - dragOffset.y } });
@@ -293,15 +249,17 @@ const MindMapView: React.FC = () => {
   };
 
   const handleExportPDF = async () => {
+    if (!isPremium) {
+        setShowPricing(true);
+        return;
+    }
     if (!canvasRef.current || isExporting) return;
     setIsExporting(true);
     notify("Export PDF en cours...", "info");
-
     try {
         const originalZoom = zoom;
         setZoom(1);
         await new Promise(resolve => setTimeout(resolve, 300));
-
         let minX = CANVAS_SIZE, minY = CANVAS_SIZE, maxX = 0, maxY = 0;
         mapItems.forEach(item => {
             const config = NODE_TYPES_CONFIG[item.type] || NODE_TYPES_CONFIG[ItemType.MINDMAP_NODE];
@@ -312,41 +270,30 @@ const MindMapView: React.FC = () => {
                 maxY = Math.max(maxY, item.position.y + 120);
             }
         });
-
         const padding = 60;
         minX -= padding; minY -= padding; maxX += padding; maxY += padding;
         const width = maxX - minX;
         const height = maxY - minY;
-
         const canvas = await html2canvas(canvasRef.current, {
-            backgroundColor: '#0B1120',
-            scale: 2,
-            useCORS: true,
-            x: minX,
-            y: minY,
-            width: width,
-            height: height
+            backgroundColor: '#0B1120', scale: 2, useCORS: true,
+            x: minX, y: minY, width: width, height: height
         });
-
         const imgData = canvas.toDataURL('image/jpeg', 0.9);
         const pdf = new jsPDF({ orientation: width > height ? 'l' : 'p', unit: 'px', format: [width, height] });
         pdf.addImage(imgData, 'JPEG', 0, 0, width, height);
         pdf.save(`MindMap_${activeMap?.name.replace(/\s+/g, '_')}.pdf`);
-
         setZoom(originalZoom);
         notify("Exportation réussie", "success");
     } catch (e) { notify("Erreur export PDF", "error"); }
     finally { setIsExporting(false); }
   };
 
-  // Gestion de l'état d'immersion globale
   useEffect(() => {
     setIsImmersive(!!activeMap);
     if (activeMap) {
         setTimeout(handleRecenter, 100);
         hideUIWithDelay();
     }
-    // Cleanup : désactiver l'immersion quand on quitte la page
     return () => setIsImmersive(false);
   }, [activeMap, handleRecenter, hideUIWithDelay, setIsImmersive]);
 
@@ -386,12 +333,10 @@ const MindMapView: React.FC = () => {
 
   return (
     <div className="h-full w-full bg-[#0B1120] relative flex flex-col overflow-hidden animate-fade-in" onPointerDown={() => { showUI(); hideUIWithDelay(); }}>
-        {/* --- GRID BACKGROUND --- */}
+        {showPricing && <PricingModal onClose={() => setShowPricing(false)} />}
         <div className="absolute inset-0 opacity-10 pointer-events-none" 
             style={{ backgroundImage: `radial-gradient(circle at 2px 2px, #4f46e5 1px, transparent 0)`, backgroundSize: '40px 40px' }} 
         />
-
-        {/* --- TOP BAR (Auto-hide) --- */}
         <div className={`absolute top-6 left-6 right-6 z-[200] flex items-center justify-between pointer-events-none transition-all duration-500 ${isUIHidden ? '-translate-y-24 opacity-0' : 'translate-y-0 opacity-100'}`}>
             <div className="flex items-center gap-4 pointer-events-auto">
                 <button onPointerDown={(e) => { e.stopPropagation(); setActiveMap(null); }} className="bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl p-2 px-4 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-widest text-white hover:bg-slate-800 transition-all">← Retour</button>
@@ -399,16 +344,14 @@ const MindMapView: React.FC = () => {
                     <h4 className="text-xs font-black uppercase tracking-[0.2em] text-primary truncate max-w-[120px] md:max-w-none">{activeMap.name}</h4>
                 </div>
             </div>
-
             <div className="flex items-center gap-3 pointer-events-auto">
-                <button onPointerDown={(e) => { e.stopPropagation(); handleExportPDF(); }} disabled={isExporting} className="bg-white text-slate-950 px-5 py-2.5 rounded-2xl shadow-2xl text-xs font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all flex items-center gap-2">
+                <button onPointerDown={(e) => { e.stopPropagation(); handleExportPDF(); }} disabled={isExporting} className="bg-white text-slate-950 px-5 py-2.5 rounded-2xl shadow-2xl text-xs font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all flex items-center gap-2 relative">
+                    {!isPremium && <IconSparkles className="w-3 h-3 text-primary" />}
                     {isExporting ? <div className="w-3 h-3 border-2 border-slate-950/20 border-t-slate-950 rounded-full animate-spin" /> : <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>}
                     <span className="hidden sm:inline">{isExporting ? "Export..." : "PDF"}</span>
                 </button>
             </div>
         </div>
-
-        {/* --- ZOOM & VIEW CONTROLS (Auto-hide) --- */}
         <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-1 bg-slate-900/80 backdrop-blur-xl border border-white/10 p-1.5 rounded-2xl shadow-2xl pointer-events-auto transition-all duration-500 ${isUIHidden ? 'translate-y-24 opacity-0' : 'translate-y-0 opacity-100'}`}>
             <button onPointerDown={(e) => { e.stopPropagation(); handleZoomOut(); }} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Arrière"><IconMinus className="w-5 h-5" /></button>
             <span className="w-16 text-center text-[10px] font-mono font-bold text-slate-400">{(zoom * 100).toFixed(0)}%</span>
@@ -416,8 +359,6 @@ const MindMapView: React.FC = () => {
             <div className="w-[1px] h-6 bg-white/10 mx-1" />
             <button onPointerDown={(e) => { e.stopPropagation(); handleRecenter(); }} className="p-2 text-primary hover:text-white transition-colors" title="Recentrer la vue"><IconTarget className="w-5 h-5" /></button>
         </div>
-
-        {/* --- QUICK ADD TYPES TOOLBAR (Auto-hide) --- */}
         <div className={`absolute bottom-6 right-6 z-[200] flex flex-col gap-2 pointer-events-auto transition-all duration-500 ${isUIHidden ? 'translate-x-24 opacity-0' : 'translate-x-0 opacity-100'}`}>
             <div className="flex flex-col gap-1 p-2 bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
                 {Object.entries(NODE_TYPES_CONFIG).map(([type, cfg]) => (
@@ -444,27 +385,18 @@ const MindMapView: React.FC = () => {
                 ))}
             </div>
         </div>
-
-        {/* --- CANVAS --- */}
         <div ref={containerRef} className="flex-1 overflow-auto relative custom-scrollbar bg-transparent scroll-smooth" onPointerMove={handleNodeMove} onPointerUp={handleNodeUp} onScroll={() => { if(!isUIHidden) hideUIWithDelay(); }}>
             <div 
-                ref={canvasRef}
-                className="relative origin-top-left" 
+                ref={canvasRef} className="relative origin-top-left" 
                 style={{ width: `${CANVAS_SIZE}px`, height: `${CANVAS_SIZE}px`, transform: `scale(${zoom})` }}
                 onDoubleClick={async (e) => {
                     if (e.target !== e.currentTarget) return;
                     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                     const x = (e.clientX - rect.left) / zoom;
                     const y = (e.clientY - rect.top) / zoom;
-                    await addItem({
-                        title: 'Nouveau point',
-                        type: ItemType.IDEA,
-                        projectId: activeMap.type === 'PROJECT' ? activeMap.id : null,
-                        position: { x, y }
-                    });
+                    await addItem({ title: 'Nouveau point', type: ItemType.IDEA, projectId: activeMap.type === 'PROJECT' ? activeMap.id : null, position: { x, y } });
                 }}
             >
-                {/* Liens SVG */}
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible">
                     <defs>
                         <linearGradient id="linkGradient" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -478,49 +410,19 @@ const MindMapView: React.FC = () => {
                         const pathData = getPath(start, end);
                         return (
                             <g key={link.id} className="group/link cursor-pointer pointer-events-auto" onClick={(e) => { e.stopPropagation(); handleLinkDelete(link.id); }}>
-                                {/* Hit area invisible pour faciliter le clic */}
                                 <path d={pathData} stroke="transparent" strokeWidth="15" fill="none" />
-                                {/* Ligne visible */}
-                                <path 
-                                    d={pathData} 
-                                    stroke="url(#linkGradient)" 
-                                    strokeWidth="2.5" 
-                                    fill="none" 
-                                    strokeDasharray="8 4" 
-                                    className="animate-dash group-hover/link:stroke-red-500 group-hover/link:stroke-solid transition-colors duration-200" 
-                                />
+                                <path d={pathData} stroke="url(#linkGradient)" strokeWidth="2.5" fill="none" strokeDasharray="8 4" className="animate-dash group-hover/link:stroke-red-500 group-hover/link:stroke-solid transition-colors duration-200" />
                             </g>
                         );
                     })}
                     {linkingSourceId && <path d={getPath(getNodeCenter(linkingSourceId), mousePos)} stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeDasharray="4 4" fill="none" />}
                 </svg>
-
-                {/* Nœuds */}
                 {mapItems.map(item => (
-                    <NodeComponent 
-                        key={item.id} 
-                        item={item} 
-                        isSelected={selectedId === item.id} 
-                        onDown={handleNodeDown} 
-                        onUpdate={updateItem} 
-                        onDelete={deleteItem}
-                        onLink={(e: any, id: string) => { e.stopPropagation(); setLinkingSourceId(id); notify("Cliquez sur un autre nœud pour lier", "info"); }}
-                    />
+                    <NodeComponent key={item.id} item={item} isSelected={selectedId === item.id} onDown={handleNodeDown} onUpdate={updateItem} onDelete={deleteItem} onLink={(e: any, id: string) => { e.stopPropagation(); setLinkingSourceId(id); notify("Cliquez sur un autre nœud pour lier", "info"); }} />
                 ))}
             </div>
         </div>
-
-        <style>{`
-            @keyframes dash {
-                to { stroke-dashoffset: -24; }
-            }
-            .animate-dash {
-                animation: dash 2s linear infinite;
-            }
-            .group-hover\/link\:stroke-solid {
-                stroke-dasharray: none !important;
-            }
-        `}</style>
+        <style>{`@keyframes dash { to { stroke-dashoffset: -24; } } .animate-dash { animation: dash 2s linear infinite; } .group-hover\/link\:stroke-solid { stroke-dasharray: none !important; }`}</style>
     </div>
   );
 };

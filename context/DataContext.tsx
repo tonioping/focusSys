@@ -12,8 +12,8 @@ interface ToastMessage {
 
 interface ActiveTimer {
     itemId: string;
-    startTime: number; // Timestamp
-    baseSeconds: number; // Temps déjà accumulé avant ce démarrage
+    startTime: number; 
+    baseSeconds: number;
 }
 
 interface DataContextType {
@@ -23,7 +23,9 @@ interface DataContextType {
   loading: boolean;
   isConnected: boolean;
   isImmersive: boolean;
+  isPremium: boolean; // Ajout Pro
   setIsImmersive: (value: boolean) => void;
+  setPremium: (value: boolean) => void; // Ajout Pro
   error: string | null;
   refreshData: () => Promise<void>;
   notify: (message: string, type?: ToastType) => void;
@@ -34,7 +36,6 @@ interface DataContextType {
   deleteProject: (id: string) => Promise<void>;
   addLink: (sourceId: string, targetId: string) => Promise<void>;
   deleteLink: (id: string) => Promise<void>;
-  // Timer Actions
   activeTimers: Record<string, ActiveTimer>;
   startTimer: (itemId: string, currentSeconds: number) => void;
   stopTimer: (itemId: string, totalSeconds: number, pomodoros: number) => void;
@@ -55,12 +56,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(true);
   const [isImmersive, setIsImmersive] = useState(false);
+  const [isPremium, setIsPremium] = useState(false); // État Premium initial
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   
-  // Timers persistants
   const [activeTimers, setActiveTimers] = useState<Record<string, ActiveTimer>>({});
-  const timerUpdateRef = useRef<number | null>(null);
 
   const notify = useCallback((message: string, type: ToastType = 'info') => {
       const id = Math.random().toString(36).substring(2, 9);
@@ -71,22 +71,18 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  // Charger les timers du localStorage au démarrage
   useEffect(() => {
     const savedTimers = localStorage.getItem('focus_active_timers');
-    if (savedTimers) {
-        try {
-            setActiveTimers(JSON.parse(savedTimers));
-        } catch (e) {
-            console.error("Erreur chargement timers", e);
-        }
-    }
+    const savedPremium = localStorage.getItem('focus_premium_status');
+    if (savedTimers) try { setActiveTimers(JSON.parse(savedTimers)); } catch (e) {}
+    if (savedPremium === 'true') setIsPremium(true);
   }, []);
 
-  // Sauvegarder les timers quand ils changent
-  useEffect(() => {
-    localStorage.setItem('focus_active_timers', JSON.stringify(activeTimers));
-  }, [activeTimers]);
+  const setPremium = (val: boolean) => {
+      setIsPremium(val);
+      localStorage.setItem('focus_premium_status', val.toString());
+      if (val) notify("Félicitations ! Votre compte Maker Pro est actif.", "success");
+  };
 
   const refreshData = useCallback(async () => {
     try {
@@ -133,11 +129,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const startTimer = useCallback((itemId: string, currentSeconds: number) => {
       setActiveTimers(prev => ({
           ...prev,
-          [itemId]: {
-              itemId,
-              startTime: Date.now(),
-              baseSeconds: currentSeconds
-          }
+          [itemId]: { itemId, startTime: Date.now(), baseSeconds: currentSeconds }
       }));
   }, []);
 
@@ -160,9 +152,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
-    
     setItems(prev => [optimisticItem, ...prev]);
-
     try {
       const newItem = await db.createItem(itemData);
       setItems(prev => prev.map(i => i.id === tempId ? newItem : i));
@@ -229,12 +219,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [notify, refreshData]);
 
   const contextValue = useMemo(() => ({
-    items, projects, links, loading, isConnected, isImmersive, setIsImmersive, error, refreshData, notify,
+    items, projects, links, loading, isConnected, isImmersive, isPremium, setIsImmersive, setPremium, error, refreshData, notify,
     addItem, updateItem, deleteItem,
     addProject, deleteProject,
     addLink, deleteLink,
     activeTimers, startTimer, stopTimer
-  }), [items, projects, links, loading, isConnected, isImmersive, setIsImmersive, error, refreshData, notify, addItem, updateItem, deleteItem, addProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer]);
+  }), [items, projects, links, loading, isConnected, isImmersive, isPremium, setIsImmersive, setPremium, error, refreshData, notify, addItem, updateItem, deleteItem, addProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer]);
 
   return (
     <DataContext.Provider value={contextValue}>
