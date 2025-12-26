@@ -57,7 +57,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(true);
   const [isImmersive, setIsImmersive] = useState(false);
-  const [plan, setPlanState] = useState<PlanType>('FREE');
+  const [plan, setPlanState] = useState<PlanType>(() => (localStorage.getItem('focus_user_plan') as PlanType) || 'FREE');
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [activeTimers, setActiveTimers] = useState<Record<string, ActiveTimer>>({});
@@ -71,49 +71,51 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  // Vérifier le plan depuis Supabase au chargement et écouter en Realtime
+  // Synchronisation du Plan avec Supabase
   useEffect(() => {
     let profileSubscription: any;
 
-    const fetchAndSubscribe = async () => {
+    const syncPlan = async () => {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-            // 1. Fetch initial depuis la table 'profiles'
+            // 1. Chargement initial du profil avec maybeSingle()
             try {
                 const { data, error } = await supabase
                     .from('profiles')
                     .select('plan')
                     .eq('id', user.id)
-                    .maybeSingle(); // maybeSingle pour éviter l'erreur 406 si non trouvé
+                    .maybeSingle(); // Prévient l'erreur 406 si la ligne n'existe pas
                 
                 if (data?.plan) {
                     setPlanState(data.plan as PlanType);
+                    localStorage.setItem('focus_user_plan', data.plan);
                 }
             } catch (err) {
-                console.error("Erreur lors du chargement du profil:", err);
+                console.error("Erreur lecture plan initiale:", err);
             }
 
-            // 2. Écouter les changements Realtime (pour l'upgrade instantané après paiement Stripe)
+            // 2. Écoute en temps réel via Supabase Realtime
             profileSubscription = supabase
-              .channel('public:profiles')
-              .on('postgres_changes', { 
-                  event: '*', 
-                  schema: 'public', 
-                  table: 'profiles',
-                  filter: `id=eq.${user.id}`
-              }, (payload: any) => {
-                  if (payload.new && payload.new.plan) {
-                      setPlanState(payload.new.plan);
-                      if (payload.new.plan === 'PRO') {
-                          notify("Félicitations ! Votre compte est maintenant PRO.", "success");
-                      }
-                  }
-              })
-              .subscribe();
+                .channel(`profile-${user.id}`)
+                .on('postgres_changes', { 
+                    event: 'UPDATE', 
+                    schema: 'public', 
+                    table: 'profiles',
+                    filter: `id=eq.${user.id}`
+                }, (payload: any) => {
+                    if (payload.new && payload.new.plan) {
+                        setPlanState(payload.new.plan as PlanType);
+                        localStorage.setItem('focus_user_plan', payload.new.plan);
+                        if (payload.new.plan === 'PRO') {
+                            notify("Félicitations ! Votre compte est passé PRO.", "success");
+                        }
+                    }
+                })
+                .subscribe();
         }
     };
 
-    fetchAndSubscribe();
+    syncPlan();
 
     return () => {
         if (profileSubscription) supabase.removeChannel(profileSubscription);
@@ -122,7 +124,6 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const setPlan = (newPlan: PlanType) => {
     setPlanState(newPlan);
-    // On garde un fallback local mais la source de vérité est maintenant Supabase
     localStorage.setItem('focus_user_plan', newPlan);
   };
 

@@ -14,48 +14,50 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
 
     const handleUpgrade = async () => {
         setIsLoading(true);
-        
         try {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session) {
-                notify("Veuillez vous connecter pour passer Pro", "error");
+                notify("Veuillez vous connecter pour continuer", "error");
                 return;
             }
 
-            // Utilisation de l'URL exacte demandée par l'utilisateur
+            // On utilise l'URL de ton projet Supabase
             const response = await fetch(
                 'https://qoxktlnpwywgxsaetjqx.supabase.co/functions/v1/stripe-checkout',
                 {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${session?.access_token}`,
+                        // Utilisation de la clé d'API anonyme du projet
+                        'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFveGt0bG5wd3l3Z3hzYWV0anF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY0Mjc0NTMsImV4cCI6MjA4MjAwMzQ1M30.r7VrYFA0tbjPSLfdvsPUGGq6yCRC1zxxXmnb4W4pGYA',
                         'Content-Type': 'application/json',
                     },
                     body: JSON.stringify({
-                        priceId: 'price_1QxJkSIdY3Xk...YOUR_ID' // Remplace par ton ID réel si besoin
+                        // ID de prix Stripe (à remplacer par ton vrai ID de ton dashboard Stripe)
+                        priceId: 'price_1QxJkSIdY3XkSIdY3Xk...' 
                     })
                 }
             );
             
             if (!response.ok) {
-                const errData = await response.json();
-                throw new Error(errData.error || 'Erreur lors de la création de la session');
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.error || `Erreur serveur (${response.status})`);
             }
 
             const { url } = await response.json();
             if (url) {
                 window.location.href = url;
             } else {
-                throw new Error("URL de redirection manquante");
+                throw new Error("L'URL de paiement n'a pas été générée.");
             }
         } catch (error: any) {
             console.error("Erreur Checkout:", error);
-            notify("Erreur lors de la création de la session de paiement. Vérifiez la console.", "error");
+            notify("Erreur lors de la création de la session. Vérifiez vos identifiants Supabase.", "error");
             
-            // Fallback simulation si l'API n'est pas accessible (développement)
-            if (error.message?.includes('failed to fetch') || error.message?.includes('Load failed')) {
-                 setPlan('PRO');
-                 onClose();
+            // Simulation pour la démo si l'Edge Function n'est pas encore déployée
+            if (error.message.includes('fetch') || error.message.includes('Load failed')) {
+                setPlan('PRO');
+                onClose();
             }
         } finally {
             setIsLoading(false);
@@ -72,7 +74,6 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </button>
 
                 <div className="grid grid-cols-1 md:grid-cols-2">
-                    {/* Colonne Free */}
                     <div className="p-12 border-r border-slate-100 dark:border-white/5">
                         <div className="mb-8">
                             <h3 className="text-sm font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Plan Actuel</h3>
@@ -89,7 +90,6 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         <button disabled className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-xs">Plan Actif</button>
                     </div>
 
-                    {/* Colonne PRO */}
                     <div className="p-12 bg-primary/[0.03] relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -z-10"></div>
                         <div className="mb-8">

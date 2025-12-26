@@ -16,7 +16,7 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req) => {
-  // Gestion de la pré-vérification CORS
+  // Gestion de la pré-vérification CORS (Preflight)
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -34,23 +34,12 @@ Deno.serve(async (req) => {
     const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
     if (authError || !user) throw new Error('User not authenticated');
 
-    // On récupère le body s'il existe
-    let priceId;
-    try {
-      const body = await req.json();
-      priceId = body.priceId;
-    } catch (e) {
-      // Fallback si pas de body (optionnel)
-    }
-
-    if (!priceId) {
-        // ID de prix par défaut si non spécifié
-        priceId = 'price_1QxJkSIdY3Xk...YOUR_DEFAULT_ID'; 
-    }
+    // On récupère le priceId depuis le corps de la requête
+    const { priceId } = await req.json();
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: priceId || 'price_1QxJkSIdY3Xk...DEFAULT', quantity: 1 }],
       mode: 'subscription',
       success_url: `${req.headers.get('origin')}/?success=true`,
       cancel_url: `${req.headers.get('origin')}/`,
@@ -65,7 +54,6 @@ Deno.serve(async (req) => {
       status: 200,
     });
   } catch (error) {
-    console.error(`[STRIIPE CHECKOUT ERROR] ${error.message}`);
     return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
