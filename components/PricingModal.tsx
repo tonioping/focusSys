@@ -9,47 +9,46 @@ interface PricingModalProps {
 }
 
 const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
-    const { plan, notify, setPlan } = useData();
+    const { plan, notify } = useData();
     const [isLoading, setIsLoading] = useState(false);
-    const [fallbackMode, setFallbackMode] = useState(false);
+    const [status, setStatus] = useState<'IDLE' | 'ERROR_FALLBACK'>('IDLE');
+
+    // ID DE PRIX STRIPE REEL MIS À JOUR
+    const REAL_STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
 
     const handleUpgrade = async () => {
         setIsLoading(true);
         try {
-            // Tentative d'appel à la fonction réelle
+            // Appel à l'Edge Function Supabase 'stripe-checkout'
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
-                body: { 
-                    priceId: 'price_1QxJkSIdY3XkSIdY3Xk...' 
-                }
+                body: { priceId: REAL_STRIPE_PRICE_ID }
             });
 
-            if (error) throw error;
+            if (error) {
+                console.error("Erreur invocation fonction:", error);
+                throw error;
+            }
 
             if (data?.url) {
+                // Redirection vers la passerelle de paiement Stripe
                 window.location.href = data.url;
             } else {
-                throw new Error("URL de paiement manquante");
+                throw new Error("L'URL de redirection Stripe est manquante dans la réponse du serveur.");
             }
         } catch (error: any) {
-            console.error("Erreur Checkout:", error);
-            
-            // Si 401 (Unauthorized) ou 404 (Not Found), c'est que la fonction n'est pas configurée
-            const isConfigError = error.message?.includes('401') || error.message?.includes('404') || error.status === 401;
-            
-            if (isConfigError || true) { // Pour le MVP, on propose toujours le fallback en cas d'erreur
-                setFallbackMode(true);
-                notify("Note : La passerelle Stripe réelle nécessite un déploiement Edge Function.", "info");
-            } else {
-                notify(`Erreur de connexion : ${error.message}`, "error");
-            }
+            console.error("Détails de l'erreur de paiement:", error);
+            // Si la fonction n'est pas accessible ou renvoie une erreur, on bascule sur le mode simulation
+            setStatus('ERROR_FALLBACK');
+            notify("La connexion au serveur Stripe a échoué. Vérifiez vos secrets Supabase.", "error");
         } finally {
             setIsLoading(false);
         }
     };
 
     const handleSimulateAction = () => {
+        const { setPlan } = useData();
         setPlan('PRO');
-        notify("Compte Maker PRO activé avec succès (Mode Démo)", "success");
+        notify("Expérience Maker PRO activée (Mode démo)", "success");
         onClose();
     };
 
@@ -63,9 +62,10 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </button>
 
                 <div className="grid grid-cols-1 md:grid-cols-2">
-                    <div className="p-12 border-r border-slate-100 dark:border-white/5">
+                    {/* Colonne Plan Actuel / Free */}
+                    <div className="p-12 border-r border-slate-100 dark:border-white/5 bg-slate-50/30 dark:bg-transparent">
                         <div className="mb-8">
-                            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Plan Actuel</h3>
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Plan Actuel</h3>
                             <h2 className="text-4xl font-black">Focus <span className="text-slate-400 italic font-light">Free</span></h2>
                         </div>
                         <ul className="space-y-4 mb-12">
@@ -76,53 +76,63 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                             <FeatureItem active={false} text="Intelligence Artificielle" />
                         </ul>
                         <div className="text-2xl font-black mb-2">0€<span className="text-sm font-bold text-slate-400">/mois</span></div>
-                        <button disabled className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-xs">Plan Actif</button>
+                        <div className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-center text-[10px]">Plan Actif</div>
                     </div>
 
-                    <div className="p-12 bg-primary/[0.03] relative overflow-hidden">
+                    {/* Colonne Maker Pro / Stripe */}
+                    <div className="p-12 bg-primary/[0.03] relative overflow-hidden flex flex-col">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -z-10"></div>
+                        
                         <div className="mb-8">
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
-                                <IconSparkles className="w-3 h-3 text-primary" />
-                                <span className="text-[10px] font-black uppercase tracking-widest text-primary">Recommandé</span>
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 mb-4">
+                                <IconSparkles className="w-3 h-3 text-amber-500" />
+                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-500">Recommandé</span>
                             </div>
                             <h2 className="text-4xl font-black">Maker <span className="text-primary italic font-light">Pro</span></h2>
                         </div>
                         
-                        {fallbackMode ? (
-                            <div className="bg-amber-500/10 border border-amber-500/20 p-6 rounded-2xl mb-8 animate-slide-up">
-                                <div className="flex items-center gap-2 text-amber-500 mb-2">
-                                    <IconAlertTriangle className="w-4 h-4" />
-                                    <span className="text-xs font-black uppercase tracking-widest">Mode Démo Actif</span>
+                        {status === 'ERROR_FALLBACK' ? (
+                            <div className="flex-1 flex flex-col justify-center animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                <div className="bg-red-500/10 border border-red-500/20 p-6 rounded-2xl mb-8">
+                                    <div className="flex items-center gap-2 text-red-500 mb-3">
+                                        <IconAlertTriangle className="w-4 h-4" />
+                                        <span className="text-[10px] font-black uppercase tracking-widest">Configuration Requise</span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                                        La passerelle de paiement semble indisponible. Assurez-vous que l'URL du webhook et la clé secrète Stripe sont correctement configurées dans Supabase.
+                                    </p>
                                 </div>
-                                <p className="text-[11px] text-slate-400 leading-relaxed mb-4">
-                                    La passerelle Stripe n'est pas encore déployée sur ton instance Supabase. Pour tester l'app, active le mode PRO instantanément ici.
-                                </p>
                                 <button 
                                     onClick={handleSimulateAction}
-                                    className="w-full py-3 bg-amber-500 text-white rounded-xl text-[10px] font-black uppercase tracking-[0.2em] shadow-lg shadow-amber-500/20 hover:scale-[1.02] transition-all"
+                                    className="w-full py-5 bg-slate-800 text-white rounded-2xl text-xs font-black uppercase tracking-[0.2em] hover:bg-slate-700 transition-all shadow-xl"
                                 >
-                                    Activer PRO (Simulé)
+                                    Activer PRO (Mode Démo)
                                 </button>
                             </div>
                         ) : (
                             <>
-                                <ul className="space-y-4 mb-12">
+                                <ul className="space-y-4 mb-12 flex-1">
                                     <FeatureItem active={true} pro={true} text="Projets ILLIMITÉS" />
-                                    <FeatureItem active={true} pro={true} text="Accès Mind Map HD" />
-                                    <FeatureItem active={true} pro={true} text="IA (Gemini Flash)" />
-                                    <FeatureItem active={true} pro={true} text="WIP Limit étendue (5)" />
-                                    <FeatureItem active={true} pro={true} text="Analytics avancés" />
+                                    <FeatureItem active={true} pro={true} text="Atelier Mind Map HD" />
+                                    <FeatureItem active={true} pro={true} text="IA Intégrée (Gemini)" />
+                                    <FeatureItem active={true} pro={true} text="Analytics haute précision" />
                                 </ul>
-                                <div className="text-2xl font-black mb-2">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
+                                <div className="text-2xl font-black mb-4">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
                                 <button 
                                     onClick={handleUpgrade}
                                     disabled={isLoading || plan === 'PRO'}
-                                    className="w-full py-4 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
+                                    className="w-full py-5 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-50"
                                 >
-                                    {isLoading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <IconSparkles className="w-4 h-4" />}
-                                    {plan === 'PRO' ? 'Déjà Pro' : 'Passer Pro Maintenant'}
+                                    {isLoading ? (
+                                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    ) : (
+                                        <>
+                                            <IconSparkles className="w-4 h-4" />
+                                            <span>{plan === 'PRO' ? 'Déjà Membre Pro' : 'Passer Pro maintenant'}</span>
+                                        </>
+                                    )}
                                 </button>
+                                <p className="text-[9px] text-slate-500 text-center mt-4 uppercase tracking-widest opacity-60">Sécurisé par Stripe & Supabase</p>
                             </>
                         )}
                     </div>

@@ -12,7 +12,7 @@ import AnalyticsView from './pages/AnalyticsView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
 import { supabase, isConfigured } from './services/supabaseClient.ts';
-import { DataProvider } from './context/DataContext.tsx';
+import { DataProvider, useData } from './context/DataContext.tsx';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS';
 
@@ -20,6 +20,18 @@ const AppContent: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const { notify, refreshData } = useData();
+
+  // Détection du succès de paiement Stripe dans l'URL
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('success') === 'true') {
+        notify("Paiement réussi ! Votre compte est en cours de mise à jour.", "success");
+        refreshData();
+        // Nettoyer l'URL
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [notify, refreshData]);
 
   const handleNavigate = useCallback((view: View) => {
     setIsTransitioning(true);
