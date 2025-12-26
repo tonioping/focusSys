@@ -16,47 +16,49 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req: Request) => {
-  // CORS Preflight
+  // 1. Gestion du CORS Preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
   try {
     const authHeader = req.headers.get('Authorization');
+    const apiKey = req.headers.get('apikey');
+
     if (!authHeader) {
-      throw new Error('Missing Authorization header');
+      console.error("ERREUR : Header Authorization manquant");
+      return new Response(JSON.stringify({ error: 'Authorization header required' }), { status: 401, headers: corsHeaders });
     }
 
-    // Création du client Supabase avec le token de l'utilisateur
+    // Création du client admin pour vérifier l'utilisateur si besoin ou client normal avec le JWT
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       { global: { headers: { Authorization: authHeader } } }
     );
 
-    // Extraction de l'utilisateur à partir du JWT
+    // 2. Vérification de l'utilisateur
     const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
     
     if (authError || !user) {
-      console.error("Auth error:", authError);
-      return new Response(JSON.stringify({ error: 'Unauthorized', details: authError?.message }), {
+      console.error("ERREUR AUTH INTERNE :", authError?.message);
+      return new Response(JSON.stringify({ error: 'Invalid or expired token', details: authError?.message }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 401,
       });
     }
 
-    // Données du body
+    // 3. Récupération des paramètres
     const { priceId } = await req.json();
     if (!priceId) throw new Error('priceId is required');
 
-    console.log(`Creating Stripe session for ${user.email} (ID: ${user.id})`);
+    console.log(`✅ Création session Stripe pour : ${user.email}`);
 
-    // Création de la session Stripe
+    // 4. Création de la session Stripe
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       mode: 'subscription',
-      // Redirection après succès
       success_url: `${req.headers.get('origin')}/?success=true`,
       cancel_url: `${req.headers.get('origin')}/`,
       metadata: {
@@ -69,8 +71,9 @@ Deno.serve(async (req: Request) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 200,
     });
+
   } catch (error: any) {
-    console.error(`Checkout exception: ${error.message}`);
+    console.error(`❌ EXCEPTION : ${error.message}`);
     return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,

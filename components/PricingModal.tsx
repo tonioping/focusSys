@@ -13,48 +13,54 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState<'IDLE' | 'ERROR_FALLBACK'>('IDLE');
 
-    // ID DE PRIX STRIPE RÉEL
+    // CONFIGURATION TECHNIQUE RÉELLE
     const REAL_STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
+    const SUPABASE_URL = "https://qoxktlnpwywgxsaetjqx.supabase.co";
+    const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFveGt0bG5wd3l3Z3hzYWV0anF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY0Mjc0NTMsImV4cCI6MjA4MjAwMzQ1M30.r7VrYFA0tbjPSLfdvsPUGGq6yCRC1zxxXmnb4W4pGYA";
 
     const handleUpgrade = async () => {
         setIsLoading(true);
         setStatus('IDLE');
         
         try {
-            // 1. Récupération forcée de la session et du jeton
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            // 1. Récupération du jeton de l'utilisateur
+            const { data: { session } } = await supabase.auth.getSession();
+            const token = session?.access_token;
             
-            if (sessionError || !session) {
-                notify("Session expirée. Veuillez vous reconnecter.", "error");
+            if (!token) {
+                notify("Session manquante. Veuillez vous reconnecter.", "error");
                 setIsLoading(false);
                 return;
             }
 
-            const token = session.access_token;
-
-            // 2. Appel à l'Edge Function avec header Authorization EXPLICITE
-            // Cela court-circuite les éventuels problèmes d'auto-injection du client
-            const { data, error } = await supabase.functions.invoke('stripe-checkout', {
-                body: { priceId: REAL_STRIPE_PRICE_ID },
+            // 2. Appel via FETCH direct (plus fiable que le SDK pour l'auth complexe)
+            const response = await fetch(`${SUPABASE_URL}/functions/v1/stripe-checkout`, {
+                method: 'POST',
                 headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                    'Content-Type': 'application/json',
+                    'apikey': ANON_KEY, // REQUIS par Supabase Gateway
+                    'Authorization': `Bearer ${token}` // REQUIS pour identifier l'user
+                },
+                body: JSON.stringify({ priceId: REAL_STRIPE_PRICE_ID })
             });
 
-            if (error) {
-                console.error("Erreur retournée par la fonction:", error);
-                throw error;
+            const result = await response.json();
+
+            if (!response.ok) {
+                console.error("Erreur serveur détaillée:", result);
+                throw new Error(result.error || `Erreur HTTP ${response.status}`);
             }
 
-            if (data?.url) {
-                window.location.href = data.url;
+            if (result.url) {
+                // Redirection vers Stripe
+                window.location.href = result.url;
             } else {
-                throw new Error("L'URL Stripe est introuvable dans la réponse.");
+                throw new Error("L'URL de paiement n'a pas été générée.");
             }
         } catch (error: any) {
-            console.error("Détails de l'échec (401/404):", error);
+            console.error("Echec critique de l'upgrade:", error);
             setStatus('ERROR_FALLBACK');
-            notify("Échec de l'authentification Stripe (401).", "error");
+            notify(`Erreur: ${error.message}`, "error");
         } finally {
             setIsLoading(false);
         }
@@ -63,7 +69,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const handleSimulateAction = () => {
         const { setPlan } = useData();
         setPlan('PRO');
-        notify("Mode PRO activé (Simulation MVP)", "success");
+        notify("Mode PRO activé (Simulation)", "success");
         onClose();
     };
 
@@ -77,6 +83,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </button>
 
                 <div className="grid grid-cols-1 md:grid-cols-2">
+                    {/* Colonne Free */}
                     <div className="p-12 border-r border-slate-100 dark:border-white/5 bg-slate-50/30 dark:bg-transparent">
                         <div className="mb-8">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Statut Actuel</h3>
@@ -93,6 +100,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         <div className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-center text-[10px]">Plan Actif</div>
                     </div>
 
+                    {/* Colonne Pro */}
                     <div className="p-12 bg-primary/[0.03] relative overflow-hidden flex flex-col">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -z-10"></div>
                         
@@ -106,27 +114,27 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         
                         {status === 'ERROR_FALLBACK' ? (
                             <div className="flex-1 flex flex-col justify-center animate-in fade-in slide-in-from-bottom-4 duration-500">
-                                <div className="bg-amber-500/10 border border-amber-500/20 p-6 rounded-2xl mb-8">
-                                    <div className="flex items-center gap-2 text-amber-500 mb-3">
+                                <div className="bg-red-500/10 border border-red-500/20 p-6 rounded-2xl mb-8">
+                                    <div className="flex items-center gap-2 text-red-500 mb-3">
                                         <IconAlertTriangle className="w-4 h-4" />
-                                        <span className="text-[10px] font-black uppercase tracking-widest">Correction 401</span>
+                                        <span className="text-[10px] font-black uppercase tracking-widest">Aide Technique</span>
                                     </div>
                                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                                        L'erreur 401 persiste. Assurez-vous d'avoir bien déployé la fonction avec <code className="bg-black/20 px-1">--verify-jwt</code> ou tentez de vous déconnecter/reconnecter pour rafraîchir votre jeton.
+                                        L'authentification réelle Stripe a échoué. Cela arrive si l'Edge Function n'a pas été déployée avec la clé secrète Stripe.
                                     </p>
                                 </div>
                                 <div className="flex flex-col gap-3">
                                     <button 
                                         onClick={handleUpgrade}
-                                        className="w-full py-4 bg-primary text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:scale-105 transition-all shadow-lg shadow-primary/20"
+                                        className="w-full py-4 bg-primary text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-primary/30 hover:scale-105 transition-all"
                                     >
-                                        Réessayer la connexion réelle
+                                        Réessayer la connexion
                                     </button>
                                     <button 
                                         onClick={handleSimulateAction}
-                                        className="w-full py-4 border border-amber-500/30 text-amber-600 dark:text-amber-500 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-amber-500/10 transition-all"
+                                        className="w-full py-4 border border-amber-500/30 text-amber-600 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-amber-500/10 transition-all"
                                     >
-                                        Passer par la Simulation
+                                        Activer PRO (Mode Démo)
                                     </button>
                                 </div>
                             </div>
@@ -149,11 +157,11 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                                     ) : (
                                         <>
                                             <IconSparkles className="w-4 h-4" />
-                                            <span>{plan === 'PRO' ? 'Déjà Membre Pro' : 'Activer Maker Pro'}</span>
+                                            <span>{plan === 'PRO' ? 'Compte Pro Actif' : 'Activer Maker Pro'}</span>
                                         </>
                                     )}
                                 </button>
-                                <p className="text-[9px] text-slate-500 text-center mt-4 uppercase tracking-widest opacity-50 italic">Passerelle Stripe Directe</p>
+                                <p className="text-[9px] text-slate-500 text-center mt-4 uppercase tracking-widest opacity-50 italic">Paiement sécurisé par Stripe</p>
                             </>
                         )}
                     </div>
