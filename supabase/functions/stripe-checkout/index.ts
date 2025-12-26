@@ -1,9 +1,4 @@
 
-// Configuration pour désactiver la vérification JWT automatique de la passerelle
-export const config = {
-  verify_jwt: false
-};
-
 // Declaration for Deno environment
 declare const Deno: any;
 import Stripe from 'https://esm.sh/stripe@14.10.0';
