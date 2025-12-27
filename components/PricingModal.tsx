@@ -12,7 +12,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const { plan, notify } = useData();
     const [isLoading, setIsLoading] = useState(false);
 
-    // Identifiant de prix Stripe (doit correspondre à votre dashboard Stripe Live ou Test)
+    // Identifiant de prix Stripe mis à jour (4,90€/mois)
     const STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
 
     const handleUpgrade = async () => {
