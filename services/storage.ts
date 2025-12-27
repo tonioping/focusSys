@@ -4,48 +4,73 @@ import { supabase } from './supabaseClient.ts';
 
 class StorageService {
   async getProjects(): Promise<Project[]> {
-    const { data } = await supabase.from('projects').select('*').order('createdAt', { ascending: false });
+    // Le RLS filtrera automatiquement par user_id
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .order('createdAt', { ascending: false });
+    
+    if (error) console.error("Error fetching projects:", error);
     return data || [];
   }
 
   async createProject(project: Omit<Project, 'id' | 'createdAt'>): Promise<Project> {
-    const { data } = await supabase.from('projects').insert([project]).select().single();
+    const { data: { user } } = await supabase.auth.getUser();
+    const payload = { ...project, user_id: user?.id };
+    
+    const { data, error } = await supabase
+      .from('projects')
+      .insert([payload])
+      .select()
+      .single();
+    
+    if (error) throw error;
     return data;
   }
 
   async getProject(id: string): Promise<Project | undefined> {
-    const { data } = await supabase.from('projects').select('*').eq('id', id).single();
+    const { data } = await supabase
+      .from('projects')
+      .select('*')
+      .eq('id', id)
+      .single();
     return data;
   }
 
-  // Suppression d'un projet et de ses tâches associées
   async deleteProject(id: string): Promise<void> {
-    // 1. Supprimer d'abord les items liés (pour l'implémentation locale/mock et la sécurité)
+    // La suppression des items est gérée par la politique RLS ou le cascade SQL
     await supabase.from('items').delete().eq('projectId', id);
-    // 2. Supprimer le projet
     await supabase.from('projects').delete().eq('id', id);
   }
 
   async getItems(): Promise<Item[]> {
-    const { data } = await supabase.from('items').select('*').order('updatedAt', { ascending: false });
+    const { data } = await supabase
+      .from('items')
+      .select('*')
+      .order('updatedAt', { ascending: false });
     return data || [];
   }
 
   async getItemsByProject(projectId: string): Promise<Item[]> {
-    const { data } = await supabase.from('items').select('*').eq('projectId', projectId);
+    const { data } = await supabase
+      .from('items')
+      .select('*')
+      .eq('projectId', projectId);
     return data || [];
   }
 
   async getInboxItems(): Promise<Item[]> {
-    const { data } = await supabase.from('items').select('*').is('projectId', null).order('createdAt', { ascending: false });
+    const { data } = await supabase
+      .from('items')
+      .select('*')
+      .is('projectId', null)
+      .order('createdAt', { ascending: false });
     return data || [];
   }
 
-  // Helper pour obtenir le nombre d'items (utile pour la galerie de maps)
   async getItemCountsByProject(): Promise<Record<string, number>> {
       const { data } = await supabase.from('items').select('projectId');
       const counts: Record<string, number> = {};
-      // Inbox count (projectId is null)
       counts['INBOX'] = 0;
       
       data?.forEach((i: any) => {
@@ -59,10 +84,12 @@ class StorageService {
   }
 
   async createItem(item: any): Promise<Item> {
+    const { data: { user } } = await supabase.auth.getUser();
     const payload = {
         state: ItemState.BACKLOG,
         priority: 'MEDIUM',
         ...item,
+        user_id: user?.id,
         updatedAt: new Date().toISOString()
     };
     const { data, error } = await supabase.from('items').insert([payload]).select().single();
@@ -85,7 +112,13 @@ class StorageService {
   }
 
   async createLink(sourceId: string, targetId: string): Promise<Link> {
-    const { data } = await supabase.from('links').insert([{ sourceId, targetId }]).select().single();
+    const { data: { user } } = await supabase.auth.getUser();
+    const { data, error } = await supabase
+      .from('links')
+      .insert([{ sourceId, targetId, user_id: user?.id }])
+      .select()
+      .single();
+    if (error) throw error;
     return data;
   }
 

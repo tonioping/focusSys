@@ -6,6 +6,7 @@ A developer-first project management system focused on constraints and cognitive
 ## Technology Stack
 - **Frontend**: React 19 (ESM), Tailwind CSS, Lucide-like custom icons.
 - **Backend**: Supabase (Auth, Database, Edge Functions).
+- **Security**: Row Level Security (RLS) enabled on all tables. Queries filtered by `auth.uid()`.
 - **AI**: Google Gemini 3 (Pro/Flash) for reasoning, insights, and task decomposition.
 - **Payments**: Stripe (managed via Supabase Edge Functions).
 - **PWA**: Manifest & Service Workers for offline capabilities.
@@ -17,9 +18,9 @@ A developer-first project management system focused on constraints and cognitive
 4. **Performance Engine**: Analytics dashboard with "Focus Score" (Productivity vs WIP Discipline).
 
 ## Database Schema (Supabase)
-- `projects`: id, name, objective, type, status, github_url.
-- `items`: id, title, description, type (TASK, IDEA, etc.), state (BACKLOG, IN_PROGRESS, etc.), projectId, focusTime, position.
-- `links`: Relationship between items (MindMap).
+- `projects`: id, name, objective, type, status, github_url, user_id (FK).
+- `items`: id, title, description, type, state, projectId, focusTime, position, user_id (FK).
+- `links`: id, sourceId, targetId, user_id (FK).
 - `profiles`: user metadata and subscription plan (FREE/PRO).
 
 ## AI Models Usage
