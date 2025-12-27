@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { IconSparkles, IconCheckCircle, IconX, IconAlertTriangle } from './ui/Icons';
+import { IconSparkles, IconCheckCircle, IconX } from './ui/Icons';
 import { useData } from '../context/DataContext';
 import { supabase } from '../services/supabaseClient';
 
@@ -20,20 +20,13 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
-            console.log("🚀 Lancement du checkout avec l'ID:", STRIPE_PRICE_ID);
-            
-            // Invoquer la fonction Edge Supabase de manière sécurisée
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
                 body: { priceId: STRIPE_PRICE_ID }
             });
 
-            if (error) {
-                console.error("Supabase Edge Function Error:", error);
-                throw error;
-            }
+            if (error) throw error;
 
             if (data?.url) {
-                console.log("✅ Redirection vers Stripe initiée.");
                 window.location.href = data.url;
             } else if (data?.error) {
                 throw new Error(data.error);
@@ -42,8 +35,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             }
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
-            const errorMsg = error.message || "Erreur lors de la création de la session.";
-            notify(`Paiement : ${errorMsg}`, "error");
+            notify(`Erreur : ${error.message || "Problème lors du paiement."}`, "error");
         } finally {
             setIsLoading(false);
         }
