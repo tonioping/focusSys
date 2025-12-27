@@ -80,7 +80,6 @@ const AppContent: React.FC = () => {
 };
 
 const App: React.FC = () => {
-  // Use !! to cast the result of isConfigured() to a boolean, resolving type mismatch in useState
   const [isSetup, setIsSetup] = useState<boolean>(!!isConfigured());
   const [session, setSession] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
@@ -90,21 +89,38 @@ const App: React.FC = () => {
         setAuthLoading(false);
         return;
     }
-    supabase.auth.getSession().then(({ data: { session } }: any) => {
-      setSession(session);
+
+    const checkSession = async () => {
+        try {
+            const { data: { session }, error } = await supabase.auth.getSession();
+            if (error) throw error;
+            setSession(session);
+        } catch (err: any) {
+            console.error("Auth Session Error:", err);
+            // Si 403 ou 401, on nettoie le cache auth car la session est invalide
+            if (err.status === 403 || err.status === 401) {
+                await supabase.auth.signOut();
+                localStorage.removeItem('supabase.auth.token');
+            }
+        } finally {
+            setAuthLoading(false);
+        }
+    };
+
+    checkSession();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, newSession: any) => {
+      setSession(newSession);
       setAuthLoading(false);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: string, session: any) => {
-      setSession(session);
-      setAuthLoading(false);
-    });
+
     return () => subscription.unsubscribe();
   }, [isSetup]);
 
   if (authLoading) return (
     <div className="h-screen bg-background flex items-center justify-center flex-col gap-4">
         <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">FocusSys...</p>
+        <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Initialisation Focus...</p>
     </div>
   );
 

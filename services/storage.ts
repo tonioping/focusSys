@@ -4,9 +4,16 @@ import { supabase } from './supabaseClient.ts';
 
 class StorageService {
   private async getUserId() {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return null;
-    return user.id;
+    try {
+        const { data: { user }, error } = await supabase.auth.getUser();
+        if (error) {
+            console.error("StorageService: Auth error", error);
+            return null;
+        }
+        return user?.id || null;
+    } catch (e) {
+        return null;
+    }
   }
 
   async getProjects(): Promise<Project[]> {
@@ -25,38 +32,24 @@ class StorageService {
 
   async createProject(project: Omit<Project, 'id' | 'createdAt'>): Promise<Project> {
     const userId = await this.getUserId();
-    if (!userId) throw new Error("Utilisateur non authentifié");
+    if (!userId) throw new Error("Authentification requise pour créer un projet.");
 
     const payload = { ...project, user_id: userId };
-    
-    const { data, error } = await supabase
-      .from('projects')
-      .insert([payload])
-      .select()
-      .single();
-    
+    const { data, error } = await supabase.from('projects').insert([payload]).select().single();
     if (error) throw error;
     return data;
   }
 
-  async getProject(id: string): Promise<Project | undefined> {
+  async updateProject(id: string, updates: Partial<Project>): Promise<void> {
     const userId = await this.getUserId();
-    if (!userId) return undefined;
-
-    const { data } = await supabase
-      .from('projects')
-      .select('*')
-      .eq('id', id)
-      .eq('user_id', userId)
-      .single();
-    return data;
+    if (!userId) return;
+    const { error } = await supabase.from('projects').update(updates).eq('id', id).eq('user_id', userId);
+    if (error) throw error;
   }
 
   async deleteProject(id: string): Promise<void> {
     const userId = await this.getUserId();
     if (!userId) return;
-
-    // Supabase RLS s'occupe de vérifier la propriété, mais on filtre par sécurité
     await supabase.from('items').delete().eq('projectId', id).eq('user_id', userId);
     await supabase.from('projects').delete().eq('id', id).eq('user_id', userId);
   }
@@ -65,17 +58,19 @@ class StorageService {
     const userId = await this.getUserId();
     if (!userId) return [];
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('items')
       .select('*')
       .eq('user_id', userId)
       .order('updatedAt', { ascending: false });
+    
+    if (error) console.error("Error fetching items:", error);
     return data || [];
   }
 
   async createItem(item: any): Promise<Item> {
     const userId = await this.getUserId();
-    if (!userId) throw new Error("Utilisateur non authentifié");
+    if (!userId) throw new Error("Authentification requise");
 
     const payload = {
         state: ItemState.BACKLOG,
@@ -91,15 +86,16 @@ class StorageService {
 
   async updateItem(id: string, updates: Partial<Item>): Promise<Item> {
     const userId = await this.getUserId();
-    if (!userId) throw new Error("Utilisateur non authentifié");
+    if (!userId) throw new Error("Authentification requise");
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('items')
       .update(updates)
       .eq('id', id)
       .eq('user_id', userId)
       .select()
       .single();
+    if (error) throw error;
     return data;
   }
 
@@ -112,23 +108,14 @@ class StorageService {
   async getLinks(): Promise<Link[]> {
     const userId = await this.getUserId();
     if (!userId) return [];
-    
-    const { data } = await supabase
-      .from('links')
-      .select('*')
-      .eq('user_id', userId);
+    const { data } = await supabase.from('links').select('*').eq('user_id', userId);
     return data || [];
   }
 
   async createLink(sourceId: string, targetId: string): Promise<Link> {
     const userId = await this.getUserId();
-    if (!userId) throw new Error("Utilisateur non authentifié");
-
-    const { data, error } = await supabase
-      .from('links')
-      .insert([{ sourceId, targetId, user_id: userId }])
-      .select()
-      .single();
+    if (!userId) throw new Error("Authentification requise");
+    const { data, error } = await supabase.from('links').insert([{ sourceId, targetId, user_id: userId }]).select().single();
     if (error) throw error;
     return data;
   }

@@ -1,16 +1,17 @@
 
 import React, { useState, useEffect } from 'react';
 import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel } from '../components/ui/Icons.tsx';
-import { supabase } from '../services/supabaseClient.ts';
+import { supabase, getLocalData } from '../services/supabaseClient.ts';
 import { useData } from '../context/DataContext.tsx';
 import PricingModal from '../components/PricingModal.tsx';
-import { ThemeType } from '../types.ts';
+import { ThemeType, ItemType } from '../types.ts';
 
 const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLegal }) => {
-    const { plan, notify } = useData();
+    const { plan, notify, refreshData } = useData();
     const [showPricing, setShowPricing] = useState(false);
     const [userEmail, setUserEmail] = useState<string | null>(null);
     const [isPortalLoading, setIsPortalLoading] = useState(false);
+    const [isImporting, setIsImporting] = useState(false);
     const [theme, setTheme] = useState<ThemeType>(() => (localStorage.getItem('theme') as ThemeType) || 'dark');
 
     const isPremium = plan === 'PRO';
@@ -30,25 +31,54 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
         }
     };
 
+    const handleImportLocalData = async () => {
+        if (!window.confirm("Voulez-vous importer vos données locales (projets, tâches, idées) vers votre compte cloud ? Cela fusionnera les données.")) return;
+        
+        setIsImporting(true);
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) throw new Error("Veuillez vous reconnecter.");
+
+            const localProjects = getLocalData('projects');
+            const localItems = getLocalData('items');
+
+            if (localProjects.length === 0 && localItems.length === 0) {
+                notify("Aucune donnée locale trouvée à importer.", "info");
+                return;
+            }
+
+            // Import Projets
+            for (const p of localProjects) {
+                const { id, ...cleanProject } = p;
+                await supabase.from('projects').insert([{ ...cleanProject, user_id: user.id }]);
+            }
+
+            // Import Items
+            for (const i of localItems) {
+                const { id, ...cleanItem } = i;
+                await supabase.from('items').insert([{ ...cleanItem, user_id: user.id }]);
+            }
+
+            notify("Importation réussie ! Vos données sont maintenant sur le cloud.", "success");
+            refreshData();
+        } catch (e: any) {
+            notify("Erreur lors de l'import : " + e.message, "error");
+        } finally {
+            setIsImporting(false);
+        }
+    };
+
     const handleOpenPortal = async () => {
         setIsPortalLoading(true);
         try {
             const { data, error } = await supabase.functions.invoke('stripe-portal', {
                 method: 'POST'
             });
-
             if (error) throw error;
-
-            if (data?.url) {
-                window.location.href = data.url;
-            } else if (data?.error) {
-                throw new Error(data.error);
-            } else {
-                throw new Error("Impossible de générer le lien du portail.");
-            }
+            if (data?.url) window.location.href = data.url;
+            else throw new Error(data?.error || "Lien indisponible.");
         } catch (e: any) {
-            console.error("Portal Error:", e);
-            notify(e.message || "Erreur de connexion au service de paiement.", "error");
+            notify(e.message, "error");
         } finally {
             setIsPortalLoading(false);
         }
@@ -84,11 +114,6 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
                         <h3 className="text-5xl font-black text-slate-800 dark:text-white mb-4 tracking-tighter">
                             Maker <span className={isPremium ? 'text-amber-500 italic font-light' : 'text-slate-400 italic font-light'}>{isPremium ? 'Pro' : 'Free'}</span>
                         </h3>
-                        <p className="text-sm text-slate-500 max-w-sm leading-relaxed font-medium">
-                            {isPremium 
-                                ? 'Moteur de performance débloqué par clahshop33. Vous avez un accès complet aux Mind Maps HD et aux outils d\'analyse avancés.' 
-                                : 'Passez au niveau supérieur. Accédez aux Mind Maps HD, aux outils d\'analyse haute précision et gérez vos projets sans limites.'}
-                        </p>
                     </div>
 
                     <div className="flex flex-wrap gap-4">
@@ -126,21 +151,19 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
                 </div>
             </div>
 
-            {/* LEGAL LINKS & COMPANY INFO */}
+            {/* DIAGNOSTIC & RÉCUPÉRATION */}
             <div className="bg-surface border border-slate-200 dark:border-white/5 p-8 rounded-[2.5rem] mb-10 shadow-sm">
                 <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400 mb-6 flex items-center gap-3">
-                    <div className="w-1.5 h-1.5 rounded-full bg-slate-400"></div> Informations de l'Éditeur
+                    <IconAlertTriangle className="w-4 h-4 text-orange-500" /> Diagnostic & Récupération
                 </h3>
-                <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between mb-4 pb-4 border-b border-white/5">
-                        <span className="text-xs text-slate-500 font-bold uppercase">Éditeur du service</span>
-                        <span className="text-xs font-black text-slate-900 dark:text-white">clahshop33</span>
-                    </div>
-                    <button onClick={onNavigateLegal} className="text-left text-sm font-bold text-slate-500 hover:text-primary transition-colors flex items-center justify-between group">
-                        Politique de confidentialité & CGU
-                        <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
-                    </button>
-                </div>
+                <p className="text-xs text-slate-500 mb-6">Si vous ne voyez pas vos anciennes données, elles sont peut-être restées en stockage local. Utilisez ce bouton pour les synchroniser avec votre compte Cloud.</p>
+                <button 
+                    onClick={handleImportLocalData}
+                    disabled={isImporting}
+                    className="flex items-center gap-2 px-6 py-3 bg-orange-500/10 text-orange-500 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-500 hover:text-white transition-all disabled:opacity-50"
+                >
+                    {isImporting ? "Synchronisation..." : "Importer les données locales"}
+                </button>
             </div>
 
             <div className="bg-surface border border-slate-200 dark:border-white/5 p-8 rounded-[2.5rem] flex items-center justify-between shadow-sm">
