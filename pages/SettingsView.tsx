@@ -71,13 +71,33 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
     const handleOpenPortal = async () => {
         setIsPortalLoading(true);
         try {
+            // 1. Récupération explicite de la session pour garantir la validité du token
+            const { data: { session } } = await supabase.auth.getSession();
+            
+            if (!session?.access_token) {
+                throw new Error("Session expirée. Veuillez vous reconnecter.");
+            }
+
+            // 2. Appel avec injection manuelle du Header Authorization pour éviter les 401
             const { data, error } = await supabase.functions.invoke('stripe-portal', {
-                method: 'POST'
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${session.access_token}`
+                }
             });
-            if (error) throw error;
-            if (data?.url) window.location.href = data.url;
-            else throw new Error(data?.error || "Lien indisponible.");
+
+            if (error) {
+                // Gestion fine des erreurs renvoyées par la fonction
+                throw new Error(error.message || "Erreur de communication avec le portail.");
+            }
+            
+            if (data?.url) {
+                window.location.href = data.url;
+            } else {
+                throw new Error(data?.error || "Lien du portail indisponible.");
+            }
         } catch (e: any) {
+            console.error("Portal Error:", e);
             notify(e.message, "error");
         } finally {
             setIsPortalLoading(false);

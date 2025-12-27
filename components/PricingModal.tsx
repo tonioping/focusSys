@@ -20,8 +20,19 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
+            // 1. Récupération explicite de la session
+            const { data: { session } } = await supabase.auth.getSession();
+            
+            if (!session?.access_token) {
+                throw new Error("Session expirée. Veuillez vous reconnecter.");
+            }
+
+            // 2. Appel de la fonction avec Header Authorization explicite
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
-                body: { priceId: STRIPE_PRICE_ID }
+                body: { priceId: STRIPE_PRICE_ID },
+                headers: {
+                    Authorization: `Bearer ${session.access_token}`
+                }
             });
 
             if (error) {
