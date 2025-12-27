@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo } from 'react';
 import { db } from '../services/storage.ts';
 import { supabase } from '../services/supabaseClient.ts';
-import { Item, Project, ItemState, Link, PlanType, FREE_PROJECT_LIMIT } from '../types.ts';
+import { Item, Project, ItemState, Link, PlanType, FREE_PROJECT_LIMIT, FREE_IDEA_LIMIT, FREE_PERSONAL_TASK_LIMIT, ItemType } from '../types.ts';
 import Toast, { ToastType } from '../components/Toast.tsx';
 
 interface ToastMessage {
@@ -71,55 +71,33 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  // Synchronisation du Plan avec Supabase
   useEffect(() => {
     let profileSubscription: any;
-
     const syncPlan = async () => {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-            // 1. Chargement initial du profil avec maybeSingle()
             try {
-                const { data, error } = await supabase
-                    .from('profiles')
-                    .select('plan')
-                    .eq('id', user.id)
-                    .maybeSingle(); // Prévient l'erreur 406 si la ligne n'existe pas
-                
+                const { data } = await supabase.from('profiles').select('plan').eq('id', user.id).maybeSingle();
                 if (data?.plan) {
                     setPlanState(data.plan as PlanType);
                     localStorage.setItem('focus_user_plan', data.plan);
                 }
-            } catch (err) {
-                console.error("Erreur lecture plan initiale:", err);
-            }
+            } catch (err) { console.error("Plan sync error:", err); }
 
-            // 2. Écoute en temps réel via Supabase Realtime
             profileSubscription = supabase
                 .channel(`profile-${user.id}`)
-                .on('postgres_changes', { 
-                    event: 'UPDATE', 
-                    schema: 'public', 
-                    table: 'profiles',
-                    filter: `id=eq.${user.id}`
-                }, (payload: any) => {
+                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${user.id}` }, (payload: any) => {
                     if (payload.new && payload.new.plan) {
                         setPlanState(payload.new.plan as PlanType);
                         localStorage.setItem('focus_user_plan', payload.new.plan);
-                        if (payload.new.plan === 'PRO') {
-                            notify("Félicitations ! Votre compte est passé PRO.", "success");
-                        }
+                        if (payload.new.plan === 'PRO') notify("Votre compte est passé PRO !", "success");
                     }
                 })
                 .subscribe();
         }
     };
-
     syncPlan();
-
-    return () => {
-        if (profileSubscription) supabase.removeChannel(profileSubscription);
-    };
+    return () => { if (profileSubscription) supabase.removeChannel(profileSubscription); };
   }, [notify]);
 
   const setPlan = (newPlan: PlanType) => {
@@ -130,26 +108,19 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const refreshData = useCallback(async () => {
     try {
       const [fetchedItems, fetchedProjects, fetchedLinks] = await Promise.all([
-        db.getItems(),
-        db.getProjects(),
-        db.getLinks()
+        db.getItems(), db.getProjects(), db.getLinks()
       ]);
       setItems(fetchedItems);
       setProjects(fetchedProjects);
       setLinks(fetchedLinks);
-      setError(null);
     } catch (err: any) {
       setError(err.message);
       setIsConnected(false);
       notify("Erreur de synchronisation", "error");
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }, [notify]);
 
-  useEffect(() => {
-    refreshData();
-  }, [refreshData]);
+  useEffect(() => { refreshData(); }, [refreshData]);
 
   const updateItem = useCallback(async (id: string, updates: Partial<Item>) => {
     setItems(prev => prev.map(i => i.id === id ? { ...i, ...updates, updatedAt: new Date().toISOString() } : i));
@@ -166,15 +137,37 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [updateItem]);
 
   const addItem = useCallback(async (itemData: any) => {
+    // Check Limits for FREE users
+    if (plan === 'FREE') {
+        const isIdea = !itemData.projectId && itemData.type === ItemType.IDEA;
+        const isPersonalTask = !itemData.projectId && itemData.type === ItemType.TASK;
+        
+        if (isIdea) {
+            const currentIdeas = items.filter(i => !i.projectId && i.type === ItemType.IDEA).length;
+            if (currentIdeas >= FREE_IDEA_LIMIT) {
+                notify(`Limite de ${FREE_IDEA_LIMIT} idées atteinte. Passez PRO !`, "error");
+                return;
+            }
+        }
+        
+        if (isPersonalTask) {
+            const currentPersonal = items.filter(i => !i.projectId && i.type === ItemType.TASK).length;
+            if (currentPersonal >= FREE_PERSONAL_TASK_LIMIT) {
+                notify(`Limite de ${FREE_PERSONAL_TASK_LIMIT} tâches perso atteinte.`, "error");
+                return;
+            }
+        }
+    }
+
     try {
       const newItem = await db.createItem(itemData);
       setItems(prev => [newItem, ...prev]);
     } catch (err: any) { notify("Échec de la création", "error"); }
-  }, [notify]);
+  }, [notify, items, plan]);
 
   const addProject = useCallback(async (projectData: Omit<Project, 'id' | 'createdAt'>) => {
     if (plan === 'FREE' && projects.length >= FREE_PROJECT_LIMIT) {
-        notify("Limite du plan Free atteinte (1 projet). Passez Pro !", "error");
+        notify("Limite du plan Free atteinte (1 projet).", "error");
         return;
     }
     try {

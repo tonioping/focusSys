@@ -14,7 +14,6 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) => {
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [isDark, setIsDark] = useState(true);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNavVisible, setIsNavVisible] = useState(true);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -29,15 +28,11 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         setUserEmail(user?.email || null);
     });
 
-    const saved = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const shouldBeDark = saved === 'dark' || (!saved && prefersDark);
-    
-    setIsDark(shouldBeDark);
-    if (shouldBeDark) {
-        document.documentElement.classList.add('dark');
-    } else {
-        document.documentElement.classList.remove('dark');
+    // Initialisation du thème au chargement
+    const saved = localStorage.getItem('theme') || 'light';
+    document.documentElement.classList.remove('dark', 'forest');
+    if (saved !== 'light') {
+        document.documentElement.classList.add(saved);
     }
   }, []);
 
@@ -59,17 +54,6 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
     return () => scrollContainer?.removeEventListener('scroll', handleScroll);
   }, [currentView]);
 
-  const toggleTheme = () => {
-    const newMode = !isDark;
-    setIsDark(newMode);
-    localStorage.setItem('theme', newMode ? 'dark' : 'light');
-    if (newMode) {
-        document.documentElement.classList.add('dark');
-    } else {
-        document.documentElement.classList.remove('dark');
-    }
-  };
-
   const handleSignOut = async () => {
       await supabase.auth.signOut();
   };
@@ -80,7 +64,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
   };
 
   return (
-    <div className={`h-screen flex flex-col md:flex-row bg-background text-slate-900 dark:text-white transition-colors duration-300 overflow-hidden ${isPro ? 'border-t-2 border-amber-500/30' : ''}`}>
+    <div className={`h-screen flex flex-col md:flex-row bg-background text-slate-900 dark:text-slate-100 transition-colors duration-300 overflow-hidden ${isPro ? 'border-t-2 border-amber-500/30' : ''}`}>
       {!isImmersive && (
         <header className={`md:hidden fixed top-0 left-0 right-0 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200 dark:border-white/5 flex items-center justify-between px-4 z-[100] transition-transform duration-500 ${isNavVisible ? 'translate-y-0' : '-translate-y-full'}`}>
            <div onClick={() => navigateAndClose('TODAY')} className="flex items-center space-x-2 cursor-pointer">

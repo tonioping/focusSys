@@ -5,9 +5,9 @@ import { IconUndo, IconPlus, IconMinus, IconMap, IconLayout, IconLightbulb, Icon
 import { useData } from '../context/DataContext';
 import PricingModal from '../components/PricingModal';
 
-// Imports pour l'export PDF
-import { jsPDF } from 'https://esm.sh/jspdf@2.5.1';
-import html2canvas from 'https://esm.sh/html2canvas@1.4.1';
+// Imports pour l'export PDF via importmap
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
 
 const CANVAS_SIZE = 4000;
 const MIN_ZOOM = 0.3;
@@ -98,7 +98,6 @@ const NodeComponent = memo(({ item, isSelected, onDown, onUpdate, onDelete, onLi
                     onPointerDown={(e) => e.stopPropagation()} 
                 />
             </div>
-            <div className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 bg-white/20 rounded-full border border-white/40 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
         </div>
     );
 });
@@ -119,6 +118,8 @@ const MindMapView: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const hideUITimeoutRef = useRef<number | null>(null);
+
+  const isPro = plan === 'PRO';
 
   const itemCounts = useMemo(() => {
       const counts: Record<string, number> = { 'INBOX': 0 };
@@ -284,6 +285,14 @@ const MindMapView: React.FC = () => {
     finally { setIsExporting(false); }
   };
 
+  const enterMap = (map: MapContext) => {
+      if (!isPro && map.type === 'PROJECT') {
+          setShowPricing(true);
+          return;
+      }
+      setActiveMap(map);
+  }
+
   useEffect(() => {
     setIsImmersive(!!activeMap);
     if (activeMap) {
@@ -293,34 +302,10 @@ const MindMapView: React.FC = () => {
     return () => setIsImmersive(false);
   }, [activeMap, handleRecenter, hideUIWithDelay, setIsImmersive]);
 
-  // ÉCRAN DE BLOCAGE PRO
-  if (plan === 'FREE') {
-      return (
-          <div className="h-full w-full flex items-center justify-center p-8 bg-slate-50 dark:bg-slate-950/50">
-              <div className="max-w-md text-center">
-                  <div className="w-24 h-24 bg-primary/10 rounded-[2.5rem] flex items-center justify-center mx-auto mb-8 shadow-xl shadow-primary/10">
-                      <IconMap className="w-12 h-12 text-primary" />
-                  </div>
-                  <h2 className="text-3xl font-black mb-4">Architecture Visuelle</h2>
-                  <p className="text-slate-500 text-sm leading-relaxed mb-10">
-                      L'atelier Mind Map est une fonctionnalité exclusive de l'offre <span className="text-primary font-bold italic">Maker Pro</span>. 
-                      Cartographiez vos idées complexes et exportez-les en PDF HD.
-                  </p>
-                  <button 
-                    onClick={() => setShowPricing(true)}
-                    className="bg-primary text-white px-10 py-4 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all"
-                  >
-                      Débloquer avec Maker Pro
-                  </button>
-                  {showPricing && <PricingModal onClose={() => setShowPricing(false)} />}
-              </div>
-          </div>
-      );
-  }
-
   if (!activeMap) {
       return (
-          <div className="h-full w-full p-8 animate-fade-in overflow-y-auto bg-slate-50 dark:bg-[#0B1120]/50">
+          <div className="h-full w-full p-8 animate-fade-in overflow-y-auto bg-background">
+              {showPricing && <PricingModal onClose={() => setShowPricing(false)} />}
               <header className="mb-12 text-center">
                   <div className="w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-3xl mx-auto flex items-center justify-center shadow-xl shadow-primary/20 mb-6">
                       <IconMap className="w-10 h-10 text-white" />
@@ -329,22 +314,33 @@ const MindMapView: React.FC = () => {
                   <p className="text-slate-500 text-sm uppercase tracking-widest font-bold">Cartographiez vos ambitions</p>
               </header>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto pb-20">
-                  <div onClick={() => setActiveMap({ id: 'INBOX', name: 'Zone d\'Exploration', type: 'INBOX' })} className="group bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-[2rem] p-8 cursor-pointer hover:border-primary transition-all shadow-sm hover:shadow-2xl">
+                  {/* INBOX MAP IS ALWAYS ACCESSIBLE */}
+                  <div onClick={() => enterMap({ id: 'INBOX', name: 'Zone d\'Exploration', type: 'INBOX' })} className="group bg-surface border border-slate-200 dark:border-white/10 rounded-[2rem] p-8 cursor-pointer hover:border-primary transition-all shadow-sm hover:shadow-2xl">
                       <div className="w-12 h-12 bg-fuchsia-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                         <IconLightbulb className="w-6 h-6 text-fuchsia-500" />
                       </div>
                       <h3 className="text-2xl font-bold mb-2">Idées Libres</h3>
-                      <p className="text-slate-500 text-sm mb-6">Capturez tout sans contrainte projet.</p>
+                      <p className="text-slate-500 text-sm mb-6">Votre carte mentale gratuite par défaut.</p>
                       <span className="text-xs font-mono font-bold py-1 px-3 bg-fuchsia-500/10 text-fuchsia-500 rounded-full">{itemCounts['INBOX'] || 0} nœuds</span>
                   </div>
+
+                  {/* PROJECT MAPS ARE LOCKED FOR FREE USERS */}
                   {projects.map(p => (
-                       <div key={p.id} onClick={() => setActiveMap({ id: p.id, name: p.name, type: 'PROJECT' })} className="group bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-[2rem] p-8 cursor-pointer hover:border-primary transition-all shadow-sm hover:shadow-2xl">
+                       <div key={p.id} onClick={() => enterMap({ id: p.id, name: p.name, type: 'PROJECT' })} className="group relative bg-surface border border-slate-200 dark:border-white/10 rounded-[2rem] p-8 cursor-pointer hover:border-primary transition-all shadow-sm hover:shadow-2xl overflow-hidden">
+                          {!isPro && (
+                              <div className="absolute top-4 right-4 text-amber-500">
+                                  <IconSparkles className="w-5 h-5" />
+                              </div>
+                          )}
                           <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                             <IconLayout className="w-6 h-6 text-primary" />
                           </div>
                           <h3 className="text-2xl font-bold mb-2 truncate">{p.name}</h3>
-                          <p className="text-slate-500 text-sm mb-6">Architecture visuelle du projet.</p>
-                          <span className="text-xs font-mono font-bold py-1 px-3 bg-primary/10 text-primary rounded-full">{itemCounts[p.id] || 0} nœuds</span>
+                          <p className="text-slate-500 text-sm mb-6">Visualisation du projet.</p>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-mono font-bold py-1 px-3 bg-primary/10 text-primary rounded-full">{itemCounts[p.id] || 0} nœuds</span>
+                            {!isPro && <span className="text-[10px] font-black uppercase text-amber-500 tracking-widest">Bloqué Pro</span>}
+                          </div>
                       </div>
                   ))}
               </div>
@@ -354,7 +350,6 @@ const MindMapView: React.FC = () => {
 
   return (
     <div className="h-full w-full bg-[#0B1120] relative flex flex-col overflow-hidden animate-fade-in" onPointerDown={() => { showUI(); hideUIWithDelay(); }}>
-        {showPricing && <PricingModal onClose={() => setShowPricing(false)} />}
         <div className="absolute inset-0 opacity-10 pointer-events-none" 
             style={{ backgroundImage: `radial-gradient(circle at 2px 2px, #4f46e5 1px, transparent 0)`, backgroundSize: '40px 40px' }} 
         />
@@ -420,8 +415,8 @@ const MindMapView: React.FC = () => {
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible">
                     <defs>
                         <linearGradient id="linkGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stopColor="rgba(139,92,246,0.5)" />
-                            <stop offset="100%" stopColor="rgba(6,182,212,0.5)" />
+                            <stop offset="0%" stopColor="rgba(var(--color-primary), 0.5)" />
+                            <stop offset="100%" stopColor="rgba(var(--color-secondary), 0.5)" />
                         </linearGradient>
                     </defs>
                     {mapLinks.map(link => {

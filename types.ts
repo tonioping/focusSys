@@ -30,6 +30,7 @@ export enum ItemState {
 }
 
 export type PlanType = 'FREE' | 'PRO';
+export type ThemeType = 'light' | 'dark' | 'forest';
 
 export interface Project {
   id: string;
@@ -75,3 +76,5 @@ export interface CreateItemDTO {
 
 export const MAX_IN_PROGRESS = 3;
 export const FREE_PROJECT_LIMIT = 1;
+export const FREE_IDEA_LIMIT = 3;
+export const FREE_PERSONAL_TASK_LIMIT = 3;
