@@ -12,7 +12,12 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const { plan, notify } = useData();
     const [isLoading, setIsLoading] = useState(false);
 
-    // Identifiant de prix Stripe mis à jour : 4,90€/mois
+    /** 
+     * NOTE POUR LE DÉVELOPPEUR :
+     * Si vous obtenez l'erreur "No such price... a similar object exists in live mode",
+     * cela signifie que vous utilisez une clé API de TEST avec un ID de prix de PRODUCTION.
+     * Assurez-vous que l'ID ci-dessous correspond au mode (Test ou Live) de votre clé Stripe dans Supabase.
+     */
     const STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
 
     const handleUpgrade = async () => {
@@ -20,37 +25,38 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
-            console.log("🚀 Lancement du checkout avec l'ID:", STRIPE_PRICE_ID);
+            console.log("🚀 Tentative de paiement avec l'ID:", STRIPE_PRICE_ID);
             
-            // Invocation de l'Edge Function
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
                 body: { priceId: STRIPE_PRICE_ID }
             });
 
-            // Si Supabase retourne une erreur de fonction (4xx, 5xx)
             if (error) {
-                let errorMessage = "Erreur serveur (400). Vérifiez que le prix existe dans votre compte Stripe.";
-                
-                // Essayer d'extraire le message d'erreur JSON si disponible
+                // Tentative d'extraction du message d'erreur détaillé renvoyé par le serveur
+                let errorDetails = "Erreur de configuration Stripe.";
                 try {
-                    const body = await error.context.json();
-                    if (body && body.error) errorMessage = body.error;
+                    const errorJson = await error.context.json();
+                    if (errorJson.error) {
+                        errorDetails = errorJson.error;
+                        // Traduction amicale de l'erreur mode test / live
+                        if (errorDetails.includes("test mode key")) {
+                            errorDetails = "Configuration mixte : Vous utilisez une clé de TEST avec un prix de PRODUCTION. Vérifiez vos secrets Supabase.";
+                        }
+                    }
                 } catch (e) {
-                    // Fallback sur le message d'erreur standard
-                    errorMessage = error.message || errorMessage;
+                    errorDetails = error.message || errorDetails;
                 }
-                
-                throw new Error(errorMessage);
+                throw new Error(errorDetails);
             }
 
             if (data?.url) {
                 window.location.href = data.url;
             } else {
-                throw new Error("Réponse invalide du service de paiement.");
+                throw new Error("Réponse invalide du serveur.");
             }
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
-            notify(`Échec : ${error.message}`, "error");
+            notify(error.message, "error");
         } finally {
             setIsLoading(false);
         }
