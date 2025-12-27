@@ -1,5 +1,7 @@
 {
-  "name": "Focus - Project System",
-  "description": "A developer-mindset project management system for makers. Focuses on constraints and object evolution.",
+  "name": "Focus System",
+  "short_name": "Focus",
+  "description": "Système de productivité haute performance pour ingénieurs et makers. Mind maps, gestion du WIP et insights IA.",
+  "version": "1.0.0",
   "requestFramePermissions": []
 }

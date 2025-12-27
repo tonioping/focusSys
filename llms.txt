@@ -1,0 +1,27 @@
+
+# Focus System - Productive OS for Makers
+
+A developer-first project management system focused on constraints and cognitive health.
+
+## Technology Stack
+- **Frontend**: React 19 (ESM), Tailwind CSS, Lucide-like custom icons.
+- **Backend**: Supabase (Auth, Database, Edge Functions).
+- **AI**: Google Gemini 3 (Pro/Flash) for reasoning, insights, and task decomposition.
+- **Payments**: Stripe (managed via Supabase Edge Functions).
+- **PWA**: Manifest & Service Workers for offline capabilities.
+
+## Key Core Concepts
+1. **WIP Constraint**: Users are limited to 3 simultaneous tasks in "In Progress" status to prevent burnout and multitasking.
+2. **Evolutionary Objects**: Ideas (Inbox) can be converted into Tasks and attached to Projects.
+3. **Visual Workshop**: A high-definition Mind Map for visual thinkers (Pro feature).
+4. **Performance Engine**: Analytics dashboard with "Focus Score" (Productivity vs WIP Discipline).
+
+## Database Schema (Supabase)
+- `projects`: id, name, objective, type, status, github_url.
+- `items`: id, title, description, type (TASK, IDEA, etc.), state (BACKLOG, IN_PROGRESS, etc.), projectId, focusTime, position.
+- `links`: Relationship between items (MindMap).
+- `profiles`: user metadata and subscription plan (FREE/PRO).
+
+## AI Models Usage
+- `gemini-3-flash-preview`: General tasks, summarization, performance insights.
+- `gemini-3-pro-preview`: Complex reasoning and task decomposition.
