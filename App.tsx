@@ -80,7 +80,8 @@ const AppContent: React.FC = () => {
 };
 
 const App: React.FC = () => {
-  const [isSetup, setIsSetup] = useState<boolean>(isConfigured());
+  // Use !! to cast the result of isConfigured() to a boolean, resolving type mismatch in useState
+  const [isSetup, setIsSetup] = useState<boolean>(!!isConfigured());
   const [session, setSession] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   

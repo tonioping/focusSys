@@ -12,30 +12,38 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const { plan, notify } = useData();
     const [isLoading, setIsLoading] = useState(false);
 
-    // Identifiant de prix Stripe mis à jour (4,90€/mois)
+    // Identifiant de prix Stripe validé pour le plan à 4,90€/mois
     const STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
 
     const handleUpgrade = async () => {
+        if (isLoading) return;
         setIsLoading(true);
         
         try {
-            // Utilisation du SDK Supabase pour invoquer la fonction Edge de manière sécurisée
+            console.log("🚀 Lancement du checkout avec l'ID:", STRIPE_PRICE_ID);
+            
+            // Invoquer la fonction Edge Supabase de manière sécurisée
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
                 body: { priceId: STRIPE_PRICE_ID }
             });
 
-            if (error) throw error;
+            if (error) {
+                console.error("Supabase Edge Function Error:", error);
+                throw error;
+            }
 
             if (data?.url) {
+                console.log("✅ Redirection vers Stripe initiée.");
                 window.location.href = data.url;
             } else if (data?.error) {
                 throw new Error(data.error);
             } else {
-                throw new Error("Impossible de créer la session de paiement.");
+                throw new Error("Réponse invalide du serveur de paiement.");
             }
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
-            notify(`Erreur de paiement : ${error.message || "Service momentanément indisponible."}`, "error");
+            const errorMsg = error.message || "Erreur lors de la création de la session.";
+            notify(`Paiement : ${errorMsg}`, "error");
         } finally {
             setIsLoading(false);
         }
@@ -51,7 +59,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </button>
 
                 <div className="grid grid-cols-1 md:grid-cols-2">
-                    {/* Colonne Free */}
+                    {/* Colonne Plan Gratuit */}
                     <div className="p-12 border-r border-slate-100 dark:border-white/5 bg-slate-50/30 dark:bg-transparent">
                         <div className="mb-8">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Statut Actuel</h3>
@@ -68,7 +76,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         <div className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-center text-[10px]">Plan Actif</div>
                     </div>
 
-                    {/* Colonne Pro */}
+                    {/* Colonne Plan Pro */}
                     <div className="p-12 bg-primary/[0.03] relative overflow-hidden flex flex-col">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -z-10"></div>
                         
@@ -86,8 +94,12 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                             <FeatureItem active={true} pro={true} text="Coach IA (Gemini 3)" />
                             <FeatureItem active={true} pro={true} text="Analytics haute précision" />
                         </ul>
-                        <div className="text-2xl font-black mb-4 text-slate-900 dark:text-white">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
-                      STRIPE_PRICE  <button 
+
+                        <div className="text-2xl font-black mb-4 text-slate-900 dark:text-white">
+                            4,90€<span className="text-sm font-bold text-slate-400">/mois</span>
+                        </div>
+                        
+                        <button 
                             onClick={handleUpgrade}
                             disabled={isLoading || plan === 'PRO'}
                             className="w-full py-5 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-50"

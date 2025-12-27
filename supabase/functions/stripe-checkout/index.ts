@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
   try {
     const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
     if (!stripeKey) {
-      throw new Error("STRIPE_SECRET_KEY manquante. Vérifiez vos 'Edge Function Secrets' dans Supabase.");
+      throw new Error("STRIPE_SECRET_KEY non configurée. Allez dans Supabase > Edge Functions > Secrets.");
     }
 
     const stripe = new Stripe(stripeKey, {
@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
     });
 
     const authHeader = req.headers.get('Authorization');
-    if (!authHeader) throw new Error('Header Authorization manquant');
+    if (!authHeader) throw new Error('Authentification requise.');
 
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -35,22 +35,28 @@ Deno.serve(async (req: Request) => {
     );
 
     const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
-    if (authError || !user) throw new Error('Session invalide ou expirée');
+    if (authError || !user) throw new Error('Session utilisateur invalide.');
 
-    const { priceId } = await req.json();
-    if (!priceId) throw new Error('Identifiant de prix (priceId) requis');
+    const body = await req.json();
+    const { priceId } = body;
+    
+    if (!priceId) throw new Error('PriceId manquant dans la requête.');
+
+    console.log(`🛒 Création de session pour ${user.email} (Price: ${priceId})`);
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       mode: 'subscription',
       success_url: `${req.headers.get('origin')}/?success=true`,
-      cancel_url: `${req.headers.get('origin')}/`,
+      cancel_url: `${req.headers.get('origin')}/SETTINGS`,
       metadata: {
         supabase_user_id: user.id,
       },
       customer_email: user.email,
     });
+
+    console.log(`✅ Session Stripe créée : ${session.id}`);
 
     return new Response(JSON.stringify({ url: session.url }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -58,8 +64,14 @@ Deno.serve(async (req: Request) => {
     });
 
   } catch (error: any) {
-    console.error(`[Checkout Error]: ${error.message}`);
-    return new Response(JSON.stringify({ error: error.message }), {
+    // Logging détaillé pour le développeur dans le dashboard Supabase
+    console.error(`❌ [Checkout Error]: ${error.message}`);
+    if (error.raw) console.error("Stripe Raw Error:", JSON.stringify(error.raw));
+
+    return new Response(JSON.stringify({ 
+      error: error.message,
+      code: error.code || 'unknown'
+    }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });
