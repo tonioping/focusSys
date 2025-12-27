@@ -92,16 +92,32 @@ const App: React.FC = () => {
 
     const checkSession = async () => {
         try {
+            // 1. On récupère la session
             const { data: { session }, error } = await supabase.auth.getSession();
             if (error) throw error;
             
-            // On vérifie aussi le user pour être sûr que le JWT est valide
+            // 2. Si pas de session, on s'arrête là (utilisateur déconnecté)
+            if (!session) {
+                setSession(null);
+                setAuthLoading(false);
+                return;
+            }
+
+            // 3. Si session existe, on vérifie la validité avec getUser (pour éviter les faux positifs du cache)
             const { error: userError } = await supabase.auth.getUser();
             if (userError) throw userError;
 
             setSession(session);
         } catch (err: any) {
-            console.error("Critical Auth Sync Error:", err);
+            // Gestion silencieuse de l'absence de session
+            if (err.message?.includes('Auth session missing')) {
+                setSession(null);
+                setAuthLoading(false);
+                return;
+            }
+
+            console.error("Auth Check Error:", err);
+            
             // Détection du crash spécifique de session ID
             const isSessionCorrupt = 
                 err.status === 403 || 

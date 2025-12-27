@@ -7,7 +7,12 @@ class StorageService {
     try {
         const { data: { user }, error } = await supabase.auth.getUser();
         if (error) {
-            // Si l'erreur est liée au session_id, on nuke l'auth immédiatement
+            // Si c'est juste "pas de session", on retourne null calmement
+            if (error.message?.includes('Auth session missing') || error.name === 'AuthSessionMissingError') {
+                return null;
+            }
+
+            // Si l'erreur est liée au session_id corrompu, on nuke l'auth
             if (error.message?.includes('session_id') || error.status === 403) {
                 console.error("StorageService: Critical Session Mismatch. Nuking auth.");
                 await clearAllAuth();
@@ -16,7 +21,9 @@ class StorageService {
             return null;
         }
         return user?.id || null;
-    } catch (e) {
+    } catch (e: any) {
+        // Capture finale générique, on évite de crasher pour une session manquante
+        if (e.message?.includes('Auth session missing')) return null;
         return null;
     }
   }
