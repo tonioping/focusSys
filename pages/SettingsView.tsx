@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel } from '../components/ui/Icons.tsx';
-import { supabase, getLocalData } from '../services/supabaseClient.ts';
+import { supabase, getLocalData, clearAllAuth } from '../services/supabaseClient.ts';
 import { useData } from '../context/DataContext.tsx';
 import PricingModal from '../components/PricingModal.tsx';
 import { ThemeType, ItemType } from '../types.ts';
@@ -71,14 +71,14 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
     const handleOpenPortal = async () => {
         setIsPortalLoading(true);
         try {
-            // 1. Récupération explicite de la session pour garantir la validité du token
-            const { data: { session } } = await supabase.auth.getSession();
+            // 1. Forcer le rafraîchissement de la session pour avoir un token frais
+            const { data: { session }, error: refreshError } = await supabase.auth.refreshSession();
             
-            if (!session?.access_token) {
-                throw new Error("Session expirée. Veuillez vous reconnecter.");
+            if (refreshError || !session?.access_token) {
+                throw new Error("AUTH_INVALID");
             }
 
-            // 2. Appel avec injection manuelle du Header Authorization pour éviter les 401
+            // 2. Appel sécurisé avec le nouveau token
             const { data, error } = await supabase.functions.invoke('stripe-portal', {
                 method: 'POST',
                 headers: {
@@ -87,7 +87,10 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
             });
 
             if (error) {
-                // Gestion fine des erreurs renvoyées par la fonction
+                // Si l'erreur est une 401 venant de l'API Gateway ou de la fonction
+                if (error.context?.status === 401 || error.message?.includes('401')) {
+                    throw new Error("AUTH_INVALID");
+                }
                 throw new Error(error.message || "Erreur de communication avec le portail.");
             }
             
@@ -98,6 +101,15 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
             }
         } catch (e: any) {
             console.error("Portal Error:", e);
+            
+            // Gestion radicale de la 401
+            if (e.message === "AUTH_INVALID" || e.status === 401) {
+                notify("Session expirée. Reconnexion...", "error");
+                await clearAllAuth();
+                window.location.reload();
+                return;
+            }
+            
             notify(e.message, "error");
         } finally {
             setIsPortalLoading(false);

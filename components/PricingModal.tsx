@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { IconSparkles, IconCheckCircle, IconX } from './ui/Icons';
 import { useData } from '../context/DataContext';
-import { supabase } from '../services/supabaseClient';
+import { supabase, clearAllAuth } from '../services/supabaseClient';
 
 interface PricingModalProps {
     onClose: () => void;
@@ -20,14 +20,14 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
-            // 1. Récupération explicite de la session
-            const { data: { session } } = await supabase.auth.getSession();
+            // 1. Force token refresh pour éviter les 401
+            const { data: { session }, error: refreshError } = await supabase.auth.refreshSession();
             
-            if (!session?.access_token) {
-                throw new Error("Session expirée. Veuillez vous reconnecter.");
+            if (refreshError || !session?.access_token) {
+                 throw new Error("AUTH_INVALID");
             }
 
-            // 2. Appel de la fonction avec Header Authorization explicite
+            // 2. Appel sécurisé
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
                 body: { priceId: STRIPE_PRICE_ID },
                 headers: {
@@ -36,6 +36,10 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             });
 
             if (error) {
+                if (error.context?.status === 401 || error.message?.includes('401')) {
+                    throw new Error("AUTH_INVALID");
+                }
+                
                 let errorMessage = error.message;
                 try {
                     const errorDetails = await error.context?.json();
@@ -59,6 +63,14 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             }
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
+            
+            if (error.message === "AUTH_INVALID" || error.status === 401) {
+                notify("Session expirée. Reconnexion requise.", "error");
+                await clearAllAuth();
+                window.location.reload();
+                return;
+            }
+
             notify(error.message, "error");
         } finally {
             setIsLoading(false);
