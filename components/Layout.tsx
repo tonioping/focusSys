@@ -28,7 +28,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         setUserEmail(user?.email || null);
     });
 
-    // Initialisation du thème au chargement
+    // Synchronisation robuste du thème
     const saved = localStorage.getItem('theme') || 'dark';
     document.documentElement.classList.remove('dark', 'forest');
     if (saved !== 'light') {

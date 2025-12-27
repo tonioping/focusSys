@@ -27,7 +27,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     window.process = window.process || { env: {} };
-    // Force dark mode immediately
+    // Appliquer le thème immédiatement avant le rendu du body
     const savedTheme = localStorage.getItem('theme') || 'dark';
     document.documentElement.className = savedTheme;
 
@@ -61,22 +61,25 @@
         --color-surface: 255 255 255;
         --color-primary: 79 70 229;
         --color-secondary: 6 182 212;
+        --color-text: 15 23 42;
     }
     .dark {
         --color-background: 6 9 18;
         --color-surface: 15 23 42;
         --color-primary: 139 92 246;
         --color-secondary: 6 182 212;
+        --color-text: 248 250 252;
     }
     .forest {
         --color-background: 1 8 6;
         --color-surface: 5 28 23;
         --color-primary: 16 185 129;
         --color-secondary: 245 158 11;
+        --color-text: 240 253 244;
     }
     body { 
         background-color: rgb(var(--color-background)); 
-        color: rgb(var(--color-text, 15 23 42)); 
+        color: rgb(var(--color-text)); 
         margin: 0; 
         font-family: 'Inter', system-ui, -apple-system, sans-serif; 
         overflow: hidden; 
@@ -101,9 +104,9 @@
 }
 </script>
 </head>
-<body class="dark">
+<body class="transition-colors duration-500">
   <div id="root">
-    <div style="background:#060912;color:#ffffff;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
+    <div style="background:rgb(var(--color-background));color:rgb(var(--color-text));height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
       <div class="loader"></div>
     </div>
   </div>
