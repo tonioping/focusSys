@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { IconSparkles, IconCheckCircle, IconX } from './ui/Icons';
 import { useData } from '../context/DataContext';
-import { supabase, clearAllAuth } from '../services/supabaseClient';
+import { supabase } from '../services/supabaseClient';
 
 interface PricingModalProps {
     onClose: () => void;
@@ -20,14 +20,12 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
-            // 1. Force token refresh pour éviter les 401
-            const { data: { session }, error: refreshError } = await supabase.auth.refreshSession();
+            const { data: { session } } = await supabase.auth.getSession();
             
-            if (refreshError || !session?.access_token) {
-                 throw new Error("AUTH_INVALID");
+            if (!session?.access_token) {
+                 throw new Error("Session invalide. Veuillez recharger la page.");
             }
 
-            // 2. Appel sécurisé
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
                 body: { priceId: STRIPE_PRICE_ID },
                 headers: {
@@ -35,24 +33,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 }
             });
 
-            if (error) {
-                if (error.context?.status === 401 || error.message?.includes('401')) {
-                    throw new Error("AUTH_INVALID");
-                }
-                
-                let errorMessage = error.message;
-                try {
-                    const errorDetails = await error.context?.json();
-                    if (errorDetails?.error) {
-                        errorMessage = errorDetails.error;
-                        if (errorDetails.suggestion) {
-                            console.warn("💡 Suggestion de correction:", errorDetails.suggestion);
-                        }
-                    }
-                } catch (e) { /* ignore parse error */ }
-                
-                throw new Error(errorMessage);
-            }
+            if (error) throw error;
 
             if (data?.url) {
                 window.location.href = data.url;
@@ -64,14 +45,17 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
             
-            if (error.message === "AUTH_INVALID" || error.status === 401) {
-                notify("Session expirée. Reconnexion requise.", "error");
-                await clearAllAuth();
-                window.location.reload();
-                return;
-            }
+            // On ne déconnecte PLUS l'utilisateur. On affiche juste l'erreur.
+            let errorMessage = error.message || "Erreur inconnue";
+            
+            try {
+                if (error.context) {
+                   const errorDetails = await error.context.json();
+                   if (errorDetails?.error) errorMessage = errorDetails.error;
+                }
+            } catch(e) { /* ignore */ }
 
-            notify(error.message, "error");
+            notify(errorMessage, "error");
         } finally {
             setIsLoading(false);
         }

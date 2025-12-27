@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel } from '../components/ui/Icons.tsx';
-import { supabase, getLocalData, clearAllAuth } from '../services/supabaseClient.ts';
+import { supabase, getLocalData } from '../services/supabaseClient.ts';
 import { useData } from '../context/DataContext.tsx';
 import PricingModal from '../components/PricingModal.tsx';
 import { ThemeType, ItemType } from '../types.ts';
@@ -17,8 +17,9 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
     const isPremium = plan === 'PRO';
 
     useEffect(() => {
-        supabase.auth.getUser().then(({ data: { user } }) => {
-            setUserEmail(user?.email || null);
+        // Ici aussi, on utilise la session locale pour l'affichage, plus sûr.
+        supabase.auth.getSession().then(({ data: { session } }) => {
+            setUserEmail(session?.user?.email || null);
         });
     }, []);
 
@@ -36,8 +37,8 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
         
         setIsImporting(true);
         try {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user) throw new Error("Veuillez vous reconnecter.");
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.user) throw new Error("Veuillez vous reconnecter.");
 
             const localProjects = getLocalData('projects');
             const localItems = getLocalData('items');
@@ -47,22 +48,20 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
                 return;
             }
 
-            // Import Projets
             for (const p of localProjects) {
                 const { id, ...cleanProject } = p;
-                await supabase.from('projects').insert([{ ...cleanProject, user_id: user.id }]);
+                await supabase.from('projects').insert([{ ...cleanProject, user_id: session.user.id }]);
             }
 
-            // Import Items
             for (const i of localItems) {
                 const { id, ...cleanItem } = i;
-                await supabase.from('items').insert([{ ...cleanItem, user_id: user.id }]);
+                await supabase.from('items').insert([{ ...cleanItem, user_id: session.user.id }]);
             }
 
-            notify("Importation réussie ! Vos données sont maintenant sur le cloud.", "success");
+            notify("Importation réussie !", "success");
             refreshData();
         } catch (e: any) {
-            notify("Erreur lors de l'import : " + e.message, "error");
+            notify("Erreur import : " + e.message, "error");
         } finally {
             setIsImporting(false);
         }
@@ -71,14 +70,12 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
     const handleOpenPortal = async () => {
         setIsPortalLoading(true);
         try {
-            // 1. Forcer le rafraîchissement de la session pour avoir un token frais
-            const { data: { session }, error: refreshError } = await supabase.auth.refreshSession();
+            const { data: { session } } = await supabase.auth.getSession();
             
-            if (refreshError || !session?.access_token) {
-                throw new Error("AUTH_INVALID");
+            if (!session?.access_token) {
+                throw new Error("Session introuvable. Rechargez la page.");
             }
 
-            // 2. Appel sécurisé avec le nouveau token
             const { data, error } = await supabase.functions.invoke('stripe-portal', {
                 method: 'POST',
                 headers: {
@@ -86,31 +83,17 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
                 }
             });
 
-            if (error) {
-                // Si l'erreur est une 401 venant de l'API Gateway ou de la fonction
-                if (error.context?.status === 401 || error.message?.includes('401')) {
-                    throw new Error("AUTH_INVALID");
-                }
-                throw new Error(error.message || "Erreur de communication avec le portail.");
-            }
+            if (error) throw error;
             
             if (data?.url) {
                 window.location.href = data.url;
             } else {
-                throw new Error(data?.error || "Lien du portail indisponible.");
+                throw new Error(data?.error || "Impossible d'accéder au portail.");
             }
         } catch (e: any) {
             console.error("Portal Error:", e);
-            
-            // Gestion radicale de la 401
-            if (e.message === "AUTH_INVALID" || e.status === 401) {
-                notify("Session expirée. Reconnexion...", "error");
-                await clearAllAuth();
-                window.location.reload();
-                return;
-            }
-            
-            notify(e.message, "error");
+            // On n'appelle PLUS signOut() ici. On informe juste l'utilisateur.
+            notify(e.message || "Erreur d'accès au portail. Réessayez plus tard.", "error");
         } finally {
             setIsPortalLoading(false);
         }

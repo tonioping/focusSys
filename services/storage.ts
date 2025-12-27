@@ -1,31 +1,13 @@
 
 import { Item, Project, Link, ItemState } from '../types.ts';
-import { supabase, clearAllAuth } from './supabaseClient.ts';
+import { supabase } from './supabaseClient.ts';
 
 class StorageService {
+  // Récupération de l'ID via la session locale uniquement.
+  // Cela évite les appels API superflus et les échecs si le réseau vacille.
   private async getUserId() {
-    try {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        if (error) {
-            // Si c'est juste "pas de session", on retourne null calmement
-            if (error.message?.includes('Auth session missing') || error.name === 'AuthSessionMissingError') {
-                return null;
-            }
-
-            // Si l'erreur est liée au session_id corrompu, on nuke l'auth
-            if (error.message?.includes('session_id') || error.status === 403) {
-                console.error("StorageService: Critical Session Mismatch. Nuking auth.");
-                await clearAllAuth();
-                window.location.reload();
-            }
-            return null;
-        }
-        return user?.id || null;
-    } catch (e: any) {
-        // Capture finale générique, on évite de crasher pour une session manquante
-        if (e.message?.includes('Auth session missing')) return null;
-        return null;
-    }
+    const { data: { session } } = await supabase.auth.getSession();
+    return session?.user?.id || null;
   }
 
   async getProjects(): Promise<Project[]> {

@@ -13,7 +13,7 @@ import LegalView from './pages/LegalView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
 import CookieBanner from './components/CookieBanner.tsx';
-import { supabase, isConfigured, clearAllAuth } from './services/supabaseClient.ts';
+import { supabase, isConfigured } from './services/supabaseClient.ts';
 import { DataProvider, useData } from './context/DataContext.tsx';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEGAL';
@@ -90,60 +90,29 @@ const App: React.FC = () => {
         return;
     }
 
-    const checkSession = async () => {
+    const initAuth = async () => {
         try {
-            // 1. On récupère la session
-            const { data: { session }, error } = await supabase.auth.getSession();
-            if (error) throw error;
-            
-            // 2. Si pas de session, on s'arrête là (utilisateur déconnecté)
-            if (!session) {
-                setSession(null);
-                setAuthLoading(false);
-                return;
-            }
-
-            // 3. Si session existe, on vérifie la validité avec getUser (pour éviter les faux positifs du cache)
-            const { error: userError } = await supabase.auth.getUser();
-            if (userError) throw userError;
-
+            // On récupère simplement la session locale.
+            // C'est beaucoup plus stable que getUser() qui fait un appel réseau pouvant échouer.
+            const { data: { session } } = await supabase.auth.getSession();
             setSession(session);
-        } catch (err: any) {
-            // Gestion silencieuse de l'absence de session
-            if (err.message?.includes('Auth session missing')) {
-                setSession(null);
-                setAuthLoading(false);
-                return;
-            }
-
-            console.error("Auth Check Error:", err);
-            
-            // Détection du crash spécifique de session ID
-            const isSessionCorrupt = 
-                err.status === 403 || 
-                err.status === 401 || 
-                err.message?.includes('session_id claim') || 
-                err.message?.includes('JWT');
-
-            if (isSessionCorrupt) {
-                console.warn("Corrupt session detected. Purging...");
-                await clearAllAuth();
-                window.location.reload();
-            }
+        } catch (err) {
+            console.error("Erreur lecture session:", err);
+            setSession(null);
         } finally {
             setAuthLoading(false);
         }
     };
 
-    checkSession();
+    initAuth();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, newSession: any) => {
+      // On ne réagit qu'aux changements d'état explicites
       if (event === 'SIGNED_OUT') {
           setSession(null);
-      } else {
+      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
           setSession(newSession);
       }
-      setAuthLoading(false);
     });
 
     return () => subscription.unsubscribe();
@@ -152,7 +121,7 @@ const App: React.FC = () => {
   if (authLoading) return (
     <div className="h-screen bg-background flex items-center justify-center flex-col gap-4">
         <div className="loader"></div>
-        <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Initialisation Focus...</p>
+        <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Chargement...</p>
     </div>
   );
 
