@@ -89,7 +89,7 @@ const SettingsView: React.FC = () => {
                         onClick={() => changeTheme('light')} 
                         label="Clair" 
                         icon={<IconSun className="w-6 h-6" />}
-                        className="bg-white border-slate-200 text-slate-600"
+                        className="bg-slate-50 border-slate-200 text-slate-600"
                     />
                     <ThemeButton 
                         active={theme === 'dark'} 
@@ -102,8 +102,8 @@ const SettingsView: React.FC = () => {
                         active={theme === 'forest'} 
                         onClick={() => changeTheme('forest')} 
                         label="Forest" 
-                        icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.5)]" />}
-                        className="bg-[#081210] border-emerald-500/10 text-emerald-100"
+                        icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.6)]" />}
+                        className="bg-[#041612] border-emerald-500/20 text-emerald-100"
                     />
                 </div>
             </div>
@@ -130,13 +130,6 @@ const ThemeButton = ({ active, onClick, label, icon, className }: any) => (
         <div className={`p-3 rounded-2xl ${active ? 'bg-primary/10' : 'bg-transparent'}`}>{icon}</div>
         <span className="text-[10px] font-black uppercase tracking-[0.2em]">{label}</span>
     </button>
-);
-
-const PremiumFeature = ({ label }: { label: string }) => (
-    <div className="flex items-center gap-3">
-        <IconCheckCircle className="w-4 h-4 text-amber-500" />
-        <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">{label}</span>
-    </div>
 );
 
 export default SettingsView;
