@@ -14,10 +14,11 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+    const rawKey = Deno.env.get('STRIPE_SECRET_KEY');
+    const stripeKey = rawKey?.trim();
     
     if (!stripeKey || !stripeKey.startsWith('sk_')) {
-      throw new Error("Clé STRIPE_SECRET_KEY invalide ou mal configurée (doit commencer par sk_).");
+      throw new Error("Clé STRIPE_SECRET_KEY invalide.");
     }
 
     const stripe = new Stripe(stripeKey, {
@@ -26,12 +27,10 @@ Deno.serve(async (req: Request) => {
     });
 
     const authHeader = req.headers.get('Authorization');
-    if (!authHeader) throw new Error('Authentification requise.');
-
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      { global: { headers: { Authorization: authHeader } } }
+      { global: { headers: { Authorization: authHeader! } } }
     );
 
     const { data: { user } } = await supabaseClient.auth.getUser();
@@ -45,9 +44,7 @@ Deno.serve(async (req: Request) => {
       mode: 'subscription',
       success_url: `${req.headers.get('origin')}/?success=true`,
       cancel_url: `${req.headers.get('origin')}/`,
-      metadata: {
-        supabase_user_id: user.id,
-      },
+      metadata: { supabase_user_id: user.id },
       customer_email: user.email,
     });
 

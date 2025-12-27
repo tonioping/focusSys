@@ -15,9 +15,11 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-    if (!stripeKey) {
-      throw new Error("La clé STRIPE_SECRET_KEY n'est pas configurée dans les variables d'environnement Supabase.");
+    const rawKey = Deno.env.get('STRIPE_SECRET_KEY');
+    const stripeKey = rawKey?.trim();
+
+    if (!stripeKey || !stripeKey.startsWith('sk_')) {
+      throw new Error("Configuration Stripe invalide dans les secrets Supabase.");
     }
 
     const stripe = new Stripe(stripeKey, {
@@ -34,15 +36,14 @@ Deno.serve(async (req: Request) => {
     const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
     if (authError || !user) throw new Error('Utilisateur non authentifié');
 
-    // Récupérer le stripe_customer_id depuis le profil
-    const { data: profile, error: profileError } = await supabaseClient
+    const { data: profile } = await supabaseClient
       .from('profiles')
       .select('stripe_customer_id')
       .eq('id', user.id)
       .single();
 
-    if (profileError || !profile?.stripe_customer_id) {
-        throw new Error("Aucun identifiant client Stripe trouvé. Avez-vous déjà souscrit à un abonnement ?");
+    if (!profile?.stripe_customer_id) {
+        throw new Error("Aucun abonnement actif trouvé pour ce compte.");
     }
 
     const session = await stripe.billingPortal.sessions.create({
@@ -55,7 +56,6 @@ Deno.serve(async (req: Request) => {
       status: 200,
     });
   } catch (error: any) {
-    console.error(`[Portal Error]: ${error.message}`);
     return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,

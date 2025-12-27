@@ -15,17 +15,20 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+    // Récupération et nettoyage de la clé (trim supprime les espaces/new-lines invisibles)
+    const rawKey = Deno.env.get('STRIPE_SECRET_KEY');
+    const stripeKey = rawKey?.trim();
     
-    // --- PROTECTION CONTRE LA CLÉ MK_ ---
     if (!stripeKey) {
       throw new Error("Clé STRIPE_SECRET_KEY manquante dans Supabase.");
     }
+    
     if (stripeKey.startsWith('mk_')) {
-      throw new Error(`Clé Stripe invalide détectée (${stripeKey.substring(0, 3)}...). Les clés valides commencent par sk_test_ ou sk_live_. Corrigez vos Secrets Supabase.`);
+      throw new Error("Clé invalide détectée (mk_...). Utilisez une 'Secret Key' Stripe (sk_test_ ou sk_live_).");
     }
+
     if (!stripeKey.startsWith('sk_')) {
-      throw new Error("Clé Stripe invalide (doit commencer par sk_).");
+      throw new Error(`Format de clé invalide. La clé commence par '${stripeKey.substring(0, 3)}' au lieu de 'sk_'.`);
     }
 
     const stripe = new Stripe(stripeKey, {
@@ -48,7 +51,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const { priceId } = body;
     
-    if (!priceId) throw new Error('PriceId manquant dans la requête.');
+    if (!priceId) throw new Error('PriceId manquant.');
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
@@ -56,9 +59,7 @@ Deno.serve(async (req: Request) => {
       mode: 'subscription',
       success_url: `${req.headers.get('origin')}/?success=true`,
       cancel_url: `${req.headers.get('origin')}/SETTINGS`,
-      metadata: {
-        supabase_user_id: user.id,
-      },
+      metadata: { supabase_user_id: user.id },
       customer_email: user.email,
     });
 
@@ -68,10 +69,10 @@ Deno.serve(async (req: Request) => {
     });
 
   } catch (error: any) {
-    console.error(`❌ [Stripe Checkout Error]: ${error.message}`);
+    console.error(`❌ [Stripe Error]: ${error.message}`);
     return new Response(JSON.stringify({ 
       error: error.message,
-      details: "Assurez-vous que STRIPE_SECRET_KEY est une Secret Key Stripe valide (sk_...) dans votre dashboard Supabase."
+      hint: "Vérifiez qu'il n'y a pas d'espaces dans votre secret STRIPE_SECRET_KEY sur Supabase."
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
