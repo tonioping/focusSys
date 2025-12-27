@@ -29,7 +29,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
     });
 
     // Initialisation du thème au chargement
-    const saved = localStorage.getItem('theme') || 'light';
+    const saved = localStorage.getItem('theme') || 'dark';
     document.documentElement.classList.remove('dark', 'forest');
     if (saved !== 'light') {
         document.documentElement.classList.add(saved);
@@ -66,16 +66,16 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
   return (
     <div className={`h-screen flex flex-col md:flex-row bg-background text-slate-900 dark:text-slate-100 transition-colors duration-300 overflow-hidden ${isPro ? 'border-t-2 border-amber-500/30' : ''}`}>
       {!isImmersive && (
-        <header className={`md:hidden fixed top-0 left-0 right-0 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200 dark:border-white/5 flex items-center justify-between px-4 z-[100] transition-transform duration-500 ${isNavVisible ? 'translate-y-0' : '-translate-y-full'}`}>
+        <header className={`md:hidden fixed top-0 left-0 right-0 h-16 bg-surface/90 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 z-[100] transition-transform duration-500 ${isNavVisible ? 'translate-y-0' : '-translate-y-full'}`}>
            <div onClick={() => navigateAndClose('TODAY')} className="flex items-center space-x-2 cursor-pointer">
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs shadow-lg ${isPro ? 'bg-gradient-to-br from-amber-400 to-orange-600 shadow-orange-500/20' : 'bg-gradient-to-br from-primary to-secondary shadow-primary/20'}`}>FS</div>
-              <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white">Focus</span>
+              <span className="font-bold text-lg tracking-tight dark:text-white">Focus</span>
               {isPro && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-500 text-[7px] font-black text-white uppercase ml-1 animate-pulse tracking-widest border border-white/20 shadow-sm">Maker PRO</span>
               )}
            </div>
            <div className="flex items-center gap-2">
-               <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2 text-slate-500 hover:text-primary transition-colors bg-slate-100 dark:bg-white/5 rounded-xl">
+               <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2 text-slate-500 hover:text-primary transition-colors bg-white/5 rounded-xl">
                   {isMenuOpen ? <IconX className="w-6 h-6" /> : <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>}
                </button>
            </div>
@@ -85,7 +85,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       {/* Drawer Mobile */}
       <div className={`fixed inset-0 z-[150] md:hidden transition-all duration-500 ${isMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsMenuOpen(false)} />
-          <div className={`absolute right-0 top-0 bottom-0 w-4/5 max-sm:w-full bg-white dark:bg-slate-900 shadow-2xl transition-transform duration-500 transform ${isMenuOpen ? 'translate-x-0' : 'translate-x-full'} p-6 flex flex-col`}>
+          <div className={`absolute right-0 top-0 bottom-0 w-4/5 max-sm:w-full bg-surface shadow-2xl transition-transform duration-500 transform ${isMenuOpen ? 'translate-x-0' : 'translate-x-full'} p-6 flex flex-col`}>
               <div className="flex items-center justify-between mb-8">
                   <span className={`text-[10px] font-black uppercase tracking-widest ${isPro ? 'text-amber-500' : 'text-primary'}`}>
                       {isPro ? '⭐ Maker Pro Edition' : 'Menu Navigation'}
@@ -102,7 +102,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
                   <MobileDrawerButton active={currentView === 'SETTINGS'} onClick={() => navigateAndClose('SETTINGS')} icon={<IconSettings className="w-5 h-5" />} label="Paramètres" />
               </nav>
               {/* Footer Drawer */}
-              <div className="mt-auto pt-6 border-t border-slate-100 dark:border-white/5 space-y-4 text-center">
+              <div className="mt-auto pt-6 border-t border-white/5 space-y-4 text-center">
                   <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-2">{userEmail}</p>
                   <button onClick={handleSignOut} className="w-full p-4 bg-red-500/10 text-red-500 rounded-2xl font-black uppercase tracking-widest text-[10px]">Déconnexion</button>
               </div>
@@ -110,14 +110,14 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
       </div>
 
       {/* Sidebar Desktop */}
-      <aside className={`hidden md:flex border-r border-slate-200 dark:border-white/5 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full transition-all duration-500 ${isSidebarCollapsed ? 'w-20' : 'w-20 lg:w-64'} ${isImmersive ? 'hidden' : ''}`}>
+      <aside className={`hidden md:flex border-r border-white/5 bg-surface/80 backdrop-blur-xl p-4 flex-col items-center lg:items-stretch z-20 sticky top-0 h-full transition-all duration-500 ${isSidebarCollapsed ? 'w-20' : 'w-20 lg:w-64'} ${isImmersive ? 'hidden' : ''}`}>
         <div onClick={() => onNavigate('TODAY')} className={`mb-10 px-2 flex items-center mt-2 cursor-pointer group ${isSidebarCollapsed ? 'justify-center' : 'justify-center lg:justify-start space-x-3'}`}>
             <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs group-hover:scale-110 transition-transform shadow-lg ${isPro ? 'bg-gradient-to-br from-amber-400 to-orange-600 shadow-amber-500/20 ring-2 ring-amber-500/20' : 'bg-gradient-to-br from-primary to-secondary shadow-primary/20'}`}>
                 FS
             </div>
             {!isSidebarCollapsed && (
                 <div className="hidden lg:block animate-fade-in">
-                    <h1 className="text-xl font-bold tracking-tight">FocusSys</h1>
+                    <h1 className="text-xl font-bold tracking-tight dark:text-white">FocusSys</h1>
                     <div className={`text-[9px] font-black uppercase tracking-[0.2em] -mt-1 ${isPro ? 'text-amber-500' : 'text-primary'}`}>
                         {isPro ? '✨ MAKER PRO EDITION' : 'Standard Edition'}
                     </div>
@@ -134,7 +134,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
           <NavButton active={currentView === 'ANALYTICS'} onClick={() => onNavigate('ANALYTICS')} icon={<IconSparkles className="w-5 h-5" />} label="Analyse" collapsed={isSidebarCollapsed} isPro={!isPro} />
         </nav>
 
-        <div className={`mt-auto pt-6 border-t border-slate-200 dark:border-white/5 space-y-2 w-full ${isSidebarCollapsed ? 'items-center' : ''}`}>
+        <div className={`mt-auto pt-6 border-t border-white/5 space-y-2 w-full ${isSidebarCollapsed ? 'items-center' : ''}`}>
             {isPro && !isSidebarCollapsed && (
                 <div className="px-4 py-3 mb-4 rounded-xl bg-gradient-to-r from-amber-500/10 to-transparent border border-amber-500/20 hidden lg:block overflow-hidden relative group">
                     <div className="absolute top-0 right-0 w-2 h-full bg-amber-500/20 group-hover:translate-x-full transition-transform duration-1000"></div>
@@ -171,7 +171,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
 
       {/* Nav Mobile Bottom */}
       {!isImmersive && (
-        <nav className={`md:hidden fixed bottom-6 left-6 right-6 bg-slate-900/90 backdrop-blur-xl border border-white/10 px-2 py-2 flex justify-around items-center z-[100] rounded-2xl shadow-2xl transition-all duration-500 ${isNavVisible ? 'translate-y-0 opacity-100' : 'translate-y-20 opacity-0 pointer-events-none'}`}>
+        <nav className={`md:hidden fixed bottom-6 left-6 right-6 bg-surface/95 backdrop-blur-xl border border-white/10 px-2 py-2 flex justify-around items-center z-[100] rounded-2xl shadow-2xl transition-all duration-500 ${isNavVisible ? 'translate-y-0 opacity-100' : 'translate-y-20 opacity-0 pointer-events-none'}`}>
             <MobileNavButton active={currentView === 'TODAY'} onClick={() => navigateAndClose('TODAY')} icon={<IconTarget className="w-6 h-6" />} label="Focus" />
             <MobileNavButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-6 h-6" />} label="Projets" />
             <div className={`w-[1px] h-6 ${isPro ? 'bg-amber-500/30' : 'bg-white/10'}`} />
@@ -189,17 +189,17 @@ const NavButton: React.FC<any> = ({ active, onClick, icon, label, collapsed, isP
   const actualPro = plan === 'PRO';
   
   return (
-    <button onClick={onClick} className={`group w-full flex items-center p-3 rounded-xl transition-all duration-300 relative overflow-hidden ${active ? (actualPro ? 'text-amber-500 bg-amber-500/5' : 'text-primary bg-primary/5 shadow-[0_0_20px_rgba(139,92,246,0.15)]') : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'} ${collapsed ? 'justify-center' : 'lg:space-x-3'}`}>
+    <button onClick={onClick} className={`group w-full flex items-center p-3 rounded-xl transition-all duration-300 relative overflow-hidden ${active ? (actualPro ? 'text-amber-500 bg-amber-500/5' : 'text-primary bg-primary/5 shadow-[0_0_20px_rgba(var(--color-primary),0.15)]') : 'text-slate-400 hover:text-white hover:bg-white/5'} ${collapsed ? 'justify-center' : 'lg:space-x-3'}`}>
         {active && <div className={`absolute inset-0 bg-gradient-to-r from-transparent to-transparent border-l-2 ${actualPro ? 'border-amber-500' : 'border-primary'}`} />}
         <span className={`relative z-10 transition-transform duration-300 ${active ? 'scale-110' : ''}`}>{icon}</span>
         {!collapsed && <span className="hidden lg:block relative z-10 font-medium text-sm">{label}</span>}
-        {isPro && !collapsed && <div className="ml-auto w-1.5 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full"></div>}
+        {isPro && !collapsed && <div className="ml-auto w-1.5 h-1.5 bg-white/20 rounded-full"></div>}
     </button>
   );
 };
 
 const MobileDrawerButton: React.FC<any> = ({ active, onClick, icon, label, isPro }) => (
-    <button onClick={onClick} className={`w-full flex items-center gap-4 p-4 rounded-2xl transition-all ${active ? 'bg-primary text-white shadow-xl shadow-primary/20' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5'}`}>
+    <button onClick={onClick} className={`w-full flex items-center gap-4 p-4 rounded-2xl transition-all ${active ? 'bg-primary text-white shadow-xl shadow-primary/20' : 'text-slate-500 hover:bg-white/5'}`}>
         {icon}
         <span className="font-bold text-sm tracking-tight">{label}</span>
         {isPro && <IconSparkles className="w-4 h-4 text-slate-300 ml-auto" />}

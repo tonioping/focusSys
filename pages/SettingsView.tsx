@@ -101,9 +101,9 @@ const SettingsView: React.FC = () => {
                     <ThemeButton 
                         active={theme === 'forest'} 
                         onClick={() => changeTheme('forest')} 
-                        label="Forest" 
-                        icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.6)]" />}
-                        className="bg-[#041612] border-emerald-500/20 text-emerald-100"
+                        label="Botanical" 
+                        icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.8)]" />}
+                        className="bg-[#020C0A] border-emerald-500/20 text-emerald-100"
                     />
                 </div>
             </div>

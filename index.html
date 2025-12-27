@@ -4,9 +4,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%238b5cf6;stop-opacity:1' /%3E%3Cstop offset='100%25' style='stop-color:%2306b6d4;stop-opacity:1' /%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='20' fill='url(%23grad)' /%3E%3Ctext x='50' y='65' font-family='system-ui, -apple-system, sans-serif' font-weight='bold' font-size='50' fill='white' text-anchor='middle'%3EFS%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%2310b981;stop-opacity:1' /%3E%3Cstop offset='100%25' style='stop-color:%23047857;stop-opacity:1' /%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='20' fill='url(%23grad)' /%3E%3Ctext x='50' y='65' font-family='system-ui, -apple-system, sans-serif' font-weight='bold' font-size='50' fill='white' text-anchor='middle'%3EFS%3C/text%3E%3C/svg%3E" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#8b5cf6" />
+  <meta name="theme-color" content="#10b981" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Focus" />
@@ -25,6 +25,7 @@
             surface: 'rgb(var(--color-surface) / <alpha-value>)',
             primary: 'rgb(var(--color-primary) / <alpha-value>)',
             secondary: 'rgb(var(--color-secondary) / <alpha-value>)',
+            accent: 'rgb(var(--color-secondary) / <alpha-value>)',
           },
           animation: {
             'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
@@ -50,11 +51,11 @@
         --color-secondary: 6 182 212;
     }
     .forest {
-        --color-background: 4 22 18;
-        --color-surface: 10 38 32;
-        --color-text: 209 250 229;
+        --color-background: 1 8 6;
+        --color-surface: 5 28 23;
+        --color-text: 236 253 245;
         --color-primary: 16 185 129;
-        --color-secondary: 250 204 21;
+        --color-secondary: 245 158 11;
     }
     body { 
         background-color: rgb(var(--color-background)); 
@@ -69,11 +70,39 @@
     /* Custom Scrollbar */
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(var(--color-primary), 0.2); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb { background: rgba(var(--color-primary), 0.3); border-radius: 10px; }
 
-    .forest .glass-panel {
-        background: rgba(10, 38, 32, 0.8);
-        border-color: rgba(16, 185, 129, 0.2);
+    /* Forçage de lisibilité Forest */
+    .forest .bg-white, 
+    .forest .dark\:bg-slate-900,
+    .forest .dark\:bg-slate-900\/60,
+    .forest .dark\:bg-slate-900\/40 {
+        background-color: rgb(var(--color-surface)) !important;
+    }
+
+    .forest .text-slate-900,
+    .forest .dark\:text-white,
+    .forest .dark\:text-slate-100,
+    .forest .text-slate-800 {
+        color: #ECFDF5 !important;
+    }
+
+    .forest .text-slate-500,
+    .forest .dark\:text-slate-400 {
+        color: #6EE7B7 !important;
+        opacity: 0.8;
+    }
+
+    .forest .border-slate-200, 
+    .forest .dark\:border-white\/5,
+    .forest .dark\:border-white\/10 {
+        border-color: rgba(16, 185, 129, 0.15) !important;
+    }
+
+    .forest input, .forest textarea {
+        background-color: rgba(1, 8, 6, 0.5) !important;
+        border-color: rgba(16, 185, 129, 0.2) !important;
+        color: #ECFDF5 !important;
     }
     
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -97,7 +126,7 @@
 </head>
 <body>
   <div id="root">
-    <div style="background:#041612;color:#D1FAE5;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
+    <div style="background:#010806;color:#ECFDF5;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
       <div class="loader"></div>
     </div>
   </div>
