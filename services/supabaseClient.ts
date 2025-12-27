@@ -95,7 +95,18 @@ export const supabase = (url && key) ? createClient(url, key) : mockSupabase;
 
 export const isConfigured = () => !!(url && key);
 
-// Fix: Modified return type from void to boolean to support truthiness checks in components.
+export const clearAllAuth = async () => {
+    try {
+        // Purge locale brutale pour éviter les erreurs persistantes de JWT
+        Object.keys(localStorage).forEach(k => {
+            if (k.includes('auth-token') || k.includes('supabase.auth')) {
+                localStorage.removeItem(k);
+            }
+        });
+        await supabase.auth.signOut();
+    } catch (e) {}
+};
+
 export const configureSupabase = (url: string, key: string): boolean => {
     localStorage.setItem(CONFIG_KEY, JSON.stringify({ url, key }));
     window.location.reload();

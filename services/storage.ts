@@ -1,13 +1,17 @@
 
 import { Item, Project, Link, ItemState } from '../types.ts';
-import { supabase } from './supabaseClient.ts';
+import { supabase, clearAllAuth } from './supabaseClient.ts';
 
 class StorageService {
   private async getUserId() {
     try {
         const { data: { user }, error } = await supabase.auth.getUser();
         if (error) {
-            console.error("StorageService: Auth error", error);
+            // Si erreur critique d'auth, on nettoie tout pour éviter les 403 en boucle
+            if (error.status === 403 || error.message?.includes('session_id')) {
+                console.warn("StorageService: Invalid session detected, clearing...");
+                await clearAllAuth();
+            }
             return null;
         }
         return user?.id || null;

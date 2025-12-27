@@ -13,7 +13,7 @@ import LegalView from './pages/LegalView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
 import CookieBanner from './components/CookieBanner.tsx';
-import { supabase, isConfigured } from './services/supabaseClient.ts';
+import { supabase, isConfigured, clearAllAuth } from './services/supabaseClient.ts';
 import { DataProvider, useData } from './context/DataContext.tsx';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEGAL';
@@ -96,11 +96,12 @@ const App: React.FC = () => {
             if (error) throw error;
             setSession(session);
         } catch (err: any) {
-            console.error("Auth Session Error:", err);
-            // Si 403 ou 401, on nettoie le cache auth car la session est invalide
-            if (err.status === 403 || err.status === 401) {
-                await supabase.auth.signOut();
-                localStorage.removeItem('supabase.auth.token');
+            console.error("Auth Session Error Critical:", err);
+            // Détection spécifique des erreurs de JWT corrompus (403, 401 ou message spécifique)
+            const isCorrupt = err.status === 403 || err.status === 401 || err.message?.includes('session_id claim');
+            if (isCorrupt) {
+                await clearAllAuth();
+                window.location.reload();
             }
         } finally {
             setAuthLoading(false);
@@ -119,7 +120,7 @@ const App: React.FC = () => {
 
   if (authLoading) return (
     <div className="h-screen bg-background flex items-center justify-center flex-col gap-4">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+        <div className="loader"></div>
         <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Initialisation Focus...</p>
     </div>
   );
