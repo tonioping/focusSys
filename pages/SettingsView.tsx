@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget } from '../components/ui/Icons';
+import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel } from '../components/ui/Icons';
 import { supabase } from '../services/supabaseClient';
 import { useData } from '../context/DataContext';
 import PricingModal from '../components/PricingModal';
@@ -105,6 +105,28 @@ const SettingsView: React.FC = () => {
                         icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.8)]" />}
                         className="bg-[#020C0A] border-emerald-500/20 text-emerald-100"
                     />
+                </div>
+            </div>
+
+            {/* INFRASTRUCTURE SECTION */}
+            <div className="bg-surface border border-slate-200 dark:border-white/5 p-10 rounded-[3rem] mb-10 shadow-sm">
+                <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400 mb-8 flex items-center gap-3">
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div> Infrastructure DevOps
+                </h3>
+                
+                <div className="flex items-center justify-around">
+                    <div className="flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity">
+                        <IconGithub className="w-8 h-8 text-emerald-500" />
+                        <span className="text-[9px] font-black uppercase tracking-widest">GitHub Core</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity">
+                        <IconVercel className="w-8 h-8 text-emerald-500" />
+                        <span className="text-[9px] font-black uppercase tracking-widest">Vercel Edge</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity">
+                        <div className="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center text-white font-bold text-xs shadow-lg">SB</div>
+                        <span className="text-[9px] font-black uppercase tracking-widest">Supabase DB</span>
+                    </div>
                 </div>
             </div>
 

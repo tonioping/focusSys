@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconPlus, IconClock, IconCalendar } from '../components/ui/Icons';
+import { IconPlus, IconClock, IconCalendar, IconGithub, IconEdit, IconCheckCircle } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface ProjectDetailViewProps {
@@ -11,15 +11,29 @@ interface ProjectDetailViewProps {
 }
 
 const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack }) => {
-  const { projects, items: allItems, addItem, updateItem, deleteItem, notify } = useData();
+  const { projects, items: allItems, addItem, updateItem, deleteItem, notify, updateProject } = useData();
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [newItemTitle, setNewItemTitle] = useState('');
   const [newItemPriority, setNewItemPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
+  const [isEditingRepo, setIsEditingRepo] = useState(false);
+  const [repoUrl, setRepoUrl] = useState('');
   
   const inputRef = useRef<HTMLInputElement>(null);
   const project = projects.find(p => p.id === projectId);
   const items = allItems.filter(i => i.projectId === projectId);
+
+  useEffect(() => {
+    if (project?.githubUrl) setRepoUrl(project.githubUrl);
+  }, [project]);
+
+  const handleUpdateRepo = async () => {
+    if (updateProject) {
+        await updateProject(projectId, { githubUrl: repoUrl });
+        setIsEditingRepo(false);
+        notify("Dépôt GitHub lié avec succès", "success");
+    }
+  };
 
   // Génération des jours de la semaine en cours (Lundi à Dimanche)
   const weekDays = useMemo(() => {
@@ -82,9 +96,34 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
         </button>
         
         <header className="mb-10 flex flex-col md:flex-row md:items-start justify-between gap-6">
-            <div>
-                <h1 className="text-4xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">{project.name}</h1>
-                <p className="text-slate-500 dark:text-slate-400 max-w-xl text-lg font-light leading-relaxed border-l-2 border-primary/30 pl-4">{project.objective}</p>
+            <div className="flex-1">
+                <div className="flex items-center gap-4 mb-2">
+                    <h1 className="text-4xl font-bold text-slate-900 dark:text-white tracking-tight">{project.name}</h1>
+                    {project.githubUrl ? (
+                        <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="p-2 bg-emerald-500/10 text-emerald-500 rounded-xl hover:bg-emerald-500 hover:text-white transition-all">
+                            <IconGithub className="w-5 h-5" />
+                        </a>
+                    ) : (
+                        <button onClick={() => setIsEditingRepo(true)} className="p-2 bg-slate-100 dark:bg-white/5 text-slate-400 rounded-xl hover:text-primary transition-all">
+                            <IconGithub className="w-5 h-5" />
+                        </button>
+                    )}
+                </div>
+                
+                {isEditingRepo ? (
+                    <div className="flex items-center gap-2 mt-4 animate-scale-up">
+                        <input 
+                            className="bg-background border border-white/10 rounded-xl px-4 py-2 text-xs font-mono flex-1 focus:border-primary focus:outline-none"
+                            placeholder="https://github.com/user/repo"
+                            value={repoUrl}
+                            onChange={(e) => setRepoUrl(e.target.value)}
+                        />
+                        <button onClick={handleUpdateRepo} className="p-2 bg-emerald-500 text-white rounded-xl"><IconCheckCircle className="w-4 h-4"/></button>
+                        <button onClick={() => setIsEditingRepo(false)} className="p-2 text-slate-500">Annuler</button>
+                    </div>
+                ) : (
+                    <p className="text-slate-500 dark:text-slate-400 max-w-xl text-lg font-light leading-relaxed border-l-2 border-primary/30 pl-4">{project.objective}</p>
+                )}
             </div>
             <button 
                 onClick={() => setIsCreating(true)}

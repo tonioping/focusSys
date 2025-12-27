@@ -34,6 +34,7 @@ interface DataContextType {
   updateItem: (id: string, updates: Partial<Item>) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
   addProject: (project: Omit<Project, 'id' | 'createdAt'>) => Promise<void>;
+  updateProject: (id: string, updates: Partial<Project>) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   addLink: (sourceId: string, targetId: string) => Promise<void>;
   deleteLink: (id: string) => Promise<void>;
@@ -127,6 +128,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try { await db.updateItem(id, updates); } catch (err: any) { refreshData(); notify("Erreur mise à jour", "error"); }
   }, [notify, refreshData]);
 
+  const updateProject = useCallback(async (id: string, updates: Partial<Project>) => {
+    setProjects(prev => prev.map(p => p.id === id ? { ...p, ...updates } : p));
+    try {
+        await supabase.from('projects').update(updates).eq('id', id);
+    } catch (err: any) { refreshData(); notify("Erreur mise à jour projet", "error"); }
+  }, [notify, refreshData]);
+
   const startTimer = useCallback((itemId: string, currentSeconds: number) => {
       setActiveTimers(prev => ({ ...prev, [itemId]: { itemId, startTime: Date.now(), baseSeconds: currentSeconds } }));
   }, []);
@@ -197,8 +205,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const contextValue = useMemo(() => ({
     items, projects, links, loading, isConnected, isImmersive, plan, setIsImmersive, setPlan, error, refreshData, notify,
     addItem, updateItem, deleteItem: async (id: string) => { setItems(prev => prev.filter(i => i.id !== id)); await db.deleteItem(id); },
-    addProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer
-  }), [items, projects, links, loading, isConnected, isImmersive, plan, setIsImmersive, setPlan, error, refreshData, notify, addItem, updateItem, addProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer]);
+    addProject, updateProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer
+  }), [items, projects, links, loading, isConnected, isImmersive, plan, setIsImmersive, setPlan, error, refreshData, notify, addItem, updateItem, addProject, updateProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer]);
 
   return (
     <DataContext.Provider value={contextValue}>

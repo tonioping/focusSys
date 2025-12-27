@@ -39,6 +39,7 @@ export interface Project {
   type: ProjectType;
   status: ProjectStatus;
   createdAt: string;
+  githubUrl?: string;
 }
 
 export interface Link {
