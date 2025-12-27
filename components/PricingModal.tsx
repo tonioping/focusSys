@@ -11,52 +11,31 @@ interface PricingModalProps {
 const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const { plan, notify } = useData();
     const [isLoading, setIsLoading] = useState(false);
-    const [status, setStatus] = useState<'IDLE' | 'ERROR_FALLBACK'>('IDLE');
 
-    const REAL_STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
-    const SUPABASE_URL = "https://qoxktlnpwywgxsaetjqx.supabase.co";
-    const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFveGt0bG5wd3l3Z3hzYWV0anF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY0Mjc0NTMsImV4cCI6MjA4MjAwMzQ1M30.r7VrYFA0tbjPSLfdvsPUGGq6yCRC1zxxXmnb4W4pGYA";
+    // Identifiant de prix Stripe (doit correspondre à votre dashboard Stripe Live ou Test)
+    const STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
 
     const handleUpgrade = async () => {
         setIsLoading(true);
-        setStatus('IDLE');
         
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            const token = session?.access_token;
-            
-            if (!token) {
-                notify("Session manquante. Veuillez vous reconnecter.", "error");
-                setIsLoading(false);
-                return;
-            }
-
-            const response = await fetch(`${SUPABASE_URL}/functions/v1/stripe-checkout`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'apikey': ANON_KEY,
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ priceId: REAL_STRIPE_PRICE_ID })
+            // Utilisation du SDK Supabase pour invoquer la fonction Edge de manière sécurisée
+            const { data, error } = await supabase.functions.invoke('stripe-checkout', {
+                body: { priceId: STRIPE_PRICE_ID }
             });
 
-            const result = await response.json();
+            if (error) throw error;
 
-            if (!response.ok) {
-                console.error("Erreur serveur détaillée:", result);
-                throw new Error(result.error || `Erreur HTTP ${response.status}`);
-            }
-
-            if (result.url) {
-                window.location.href = result.url;
+            if (data?.url) {
+                window.location.href = data.url;
+            } else if (data?.error) {
+                throw new Error(data.error);
             } else {
-                throw new Error("L'URL de paiement n'a pas été générée.");
+                throw new Error("Impossible de créer la session de paiement.");
             }
         } catch (error: any) {
-            console.error("Echec critique de l'upgrade:", error);
-            setStatus('ERROR_FALLBACK');
-            notify(`Erreur: ${error.message}`, "error");
+            console.error("Stripe Checkout Error:", error);
+            notify(`Erreur de paiement : ${error.message || "Service momentanément indisponible."}`, "error");
         } finally {
             setIsLoading(false);
         }

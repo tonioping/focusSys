@@ -33,23 +33,24 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
     const handleOpenPortal = async () => {
         setIsPortalLoading(true);
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            const response = await fetch(`${process.env.SUPABASE_URL}/functions/v1/stripe-portal`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${session?.access_token}`,
-                    'apikey': process.env.SUPABASE_ANON_KEY || ''
-                }
+            // Utilisation du SDK Supabase pour appeler la fonction Edge
+            // C'est beaucoup plus robuste car il connaît déjà l'URL et gère l'auth
+            const { data, error } = await supabase.functions.invoke('stripe-portal', {
+                method: 'POST'
             });
-            const result = await response.json();
-            if (result.url) {
-                window.location.href = result.url;
+
+            if (error) throw error;
+
+            if (data?.url) {
+                window.location.href = data.url;
+            } else if (data?.error) {
+                throw new Error(data.error);
             } else {
-                throw new Error(result.error || "Portail indisponible");
+                throw new Error("Impossible de générer le lien du portail.");
             }
         } catch (e: any) {
-            notify(e.message || "Impossible d'ouvrir le portail de gestion.", "error");
+            console.error("Portal Error:", e);
+            notify(e.message || "Erreur de connexion au service de paiement.", "error");
         } finally {
             setIsPortalLoading(false);
         }
