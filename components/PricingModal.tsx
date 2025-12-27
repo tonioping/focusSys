@@ -87,7 +87,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                             <FeatureItem active={true} pro={true} text="Analytics haute précision" />
                         </ul>
                         <div className="text-2xl font-black mb-4 text-slate-900 dark:text-white">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
-                        <button 
+                      STRIPE_PRICE  <button 
                             onClick={handleUpgrade}
                             disabled={isLoading || plan === 'PRO'}
                             className="w-full py-5 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-50"
