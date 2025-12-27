@@ -20,20 +20,24 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            
-            if (!session?.access_token) {
-                 throw new Error("Session invalide. Veuillez recharger la page.");
-            }
-
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
-                body: { priceId: STRIPE_PRICE_ID },
-                headers: {
-                    Authorization: `Bearer ${session.access_token}`
-                }
+                body: { priceId: STRIPE_PRICE_ID }
             });
 
-            if (error) throw error;
+            if (error) {
+                let errorMessage = error.message;
+                try {
+                    const errorDetails = await error.context?.json();
+                    if (errorDetails?.error) {
+                        errorMessage = errorDetails.error;
+                        if (errorDetails.suggestion) {
+                            console.warn("💡 Suggestion de correction:", errorDetails.suggestion);
+                        }
+                    }
+                } catch (e) { /* ignore parse error */ }
+                
+                throw new Error(errorMessage);
+            }
 
             if (data?.url) {
                 window.location.href = data.url;
@@ -44,18 +48,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             }
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
-            
-            // On ne déconnecte PLUS l'utilisateur. On affiche juste l'erreur.
-            let errorMessage = error.message || "Erreur inconnue";
-            
-            try {
-                if (error.context) {
-                   const errorDetails = await error.context.json();
-                   if (errorDetails?.error) errorMessage = errorDetails.error;
-                }
-            } catch(e) { /* ignore */ }
-
-            notify(errorMessage, "error");
+            notify(error.message, "error");
         } finally {
             setIsLoading(false);
         }

@@ -13,7 +13,7 @@ import LegalView from './pages/LegalView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
 import CookieBanner from './components/CookieBanner.tsx';
-import { supabase, isConfigured } from './services/supabaseClient.ts';
+import { supabase, isConfigured, clearAllAuth } from './services/supabaseClient.ts';
 import { DataProvider, useData } from './context/DataContext.tsx';
 
 type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEGAL';
@@ -90,29 +90,44 @@ const App: React.FC = () => {
         return;
     }
 
-    const initAuth = async () => {
+    const checkSession = async () => {
         try {
-            // On récupère simplement la session locale.
-            // C'est beaucoup plus stable que getUser() qui fait un appel réseau pouvant échouer.
-            const { data: { session } } = await supabase.auth.getSession();
+            const { data: { session }, error } = await supabase.auth.getSession();
+            if (error) throw error;
+            
+            // On vérifie aussi le user pour être sûr que le JWT est valide
+            const { error: userError } = await supabase.auth.getUser();
+            if (userError) throw userError;
+
             setSession(session);
-        } catch (err) {
-            console.error("Erreur lecture session:", err);
-            setSession(null);
+        } catch (err: any) {
+            console.error("Critical Auth Sync Error:", err);
+            // Détection du crash spécifique de session ID
+            const isSessionCorrupt = 
+                err.status === 403 || 
+                err.status === 401 || 
+                err.message?.includes('session_id claim') || 
+                err.message?.includes('JWT');
+
+            if (isSessionCorrupt) {
+                console.warn("Corrupt session detected. Purging...");
+                await clearAllAuth();
+                window.location.reload();
+            }
         } finally {
             setAuthLoading(false);
         }
     };
 
-    initAuth();
+    checkSession();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, newSession: any) => {
-      // On ne réagit qu'aux changements d'état explicites
       if (event === 'SIGNED_OUT') {
           setSession(null);
-      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+      } else {
           setSession(newSession);
       }
+      setAuthLoading(false);
     });
 
     return () => subscription.unsubscribe();
@@ -121,7 +136,7 @@ const App: React.FC = () => {
   if (authLoading) return (
     <div className="h-screen bg-background flex items-center justify-center flex-col gap-4">
         <div className="loader"></div>
-        <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Chargement...</p>
+        <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Initialisation Focus...</p>
     </div>
   );
 

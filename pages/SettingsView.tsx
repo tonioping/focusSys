@@ -17,9 +17,8 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
     const isPremium = plan === 'PRO';
 
     useEffect(() => {
-        // Ici aussi, on utilise la session locale pour l'affichage, plus sûr.
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            setUserEmail(session?.user?.email || null);
+        supabase.auth.getUser().then(({ data: { user } }) => {
+            setUserEmail(user?.email || null);
         });
     }, []);
 
@@ -37,8 +36,8 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
         
         setIsImporting(true);
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.user) throw new Error("Veuillez vous reconnecter.");
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) throw new Error("Veuillez vous reconnecter.");
 
             const localProjects = getLocalData('projects');
             const localItems = getLocalData('items');
@@ -48,20 +47,22 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
                 return;
             }
 
+            // Import Projets
             for (const p of localProjects) {
                 const { id, ...cleanProject } = p;
-                await supabase.from('projects').insert([{ ...cleanProject, user_id: session.user.id }]);
+                await supabase.from('projects').insert([{ ...cleanProject, user_id: user.id }]);
             }
 
+            // Import Items
             for (const i of localItems) {
                 const { id, ...cleanItem } = i;
-                await supabase.from('items').insert([{ ...cleanItem, user_id: session.user.id }]);
+                await supabase.from('items').insert([{ ...cleanItem, user_id: user.id }]);
             }
 
-            notify("Importation réussie !", "success");
+            notify("Importation réussie ! Vos données sont maintenant sur le cloud.", "success");
             refreshData();
         } catch (e: any) {
-            notify("Erreur import : " + e.message, "error");
+            notify("Erreur lors de l'import : " + e.message, "error");
         } finally {
             setIsImporting(false);
         }
@@ -70,30 +71,14 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
     const handleOpenPortal = async () => {
         setIsPortalLoading(true);
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            
-            if (!session?.access_token) {
-                throw new Error("Session introuvable. Rechargez la page.");
-            }
-
             const { data, error } = await supabase.functions.invoke('stripe-portal', {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${session.access_token}`
-                }
+                method: 'POST'
             });
-
             if (error) throw error;
-            
-            if (data?.url) {
-                window.location.href = data.url;
-            } else {
-                throw new Error(data?.error || "Impossible d'accéder au portail.");
-            }
+            if (data?.url) window.location.href = data.url;
+            else throw new Error(data?.error || "Lien indisponible.");
         } catch (e: any) {
-            console.error("Portal Error:", e);
-            // On n'appelle PLUS signOut() ici. On informe juste l'utilisateur.
-            notify(e.message || "Erreur d'accès au portail. Réessayez plus tard.", "error");
+            notify(e.message, "error");
         } finally {
             setIsPortalLoading(false);
         }
