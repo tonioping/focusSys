@@ -1,6 +1,6 @@
 
 <!DOCTYPE html>
-<html lang="fr" class="light">
+<html lang="fr" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -25,30 +25,33 @@
             surface: 'rgb(var(--color-surface) / <alpha-value>)',
             primary: 'rgb(var(--color-primary) / <alpha-value>)',
             secondary: 'rgb(var(--color-secondary) / <alpha-value>)',
+          },
+          animation: {
+            'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
           }
         }
       }
     };
   </script>
   <style>
-    html { font-size: 17px; }
+    html { font-size: 16px; }
     :root {
-        --color-background: 255 255 255;
-        --color-surface: 248 250 252;
+        --color-background: 248 250 252;
+        --color-surface: 255 255 255;
         --color-text: 15 23 42;
-        --color-primary: 99 102 241;
+        --color-primary: 79 70 229;
         --color-secondary: 6 182 212;
     }
     .dark {
-        --color-background: 11 17 32;
-        --color-surface: 30 41 59;
+        --color-background: 8 12 24;
+        --color-surface: 15 23 42;
         --color-text: 226 232 240;
         --color-primary: 139 92 246;
         --color-secondary: 6 182 212;
     }
     .forest {
-        --color-background: 12 24 20;
-        --color-surface: 20 42 34;
+        --color-background: 6 14 12;
+        --color-surface: 12 28 24;
         --color-text: 236 253 245;
         --color-primary: 16 185 129;
         --color-secondary: 52 211 153;
@@ -57,17 +60,26 @@
         background-color: rgb(var(--color-background)); 
         color: rgb(var(--color-text)); 
         margin: 0; 
-        font-family: system-ui, -apple-system, sans-serif; 
+        font-family: 'Inter', system-ui, -apple-system, sans-serif; 
         overflow: hidden; 
-        transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1), color 0.4s ease;
+        transition: background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1), color 0.5s ease;
     }
     #root { height: 100vh; overflow: hidden; }
+    
+    /* Custom Scrollbar Premium */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(var(--color-primary), 0.15); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(var(--color-primary), 0.3); }
+
+    .glass-panel {
+        backdrop-filter: blur(12px);
+        background: rgba(var(--color-surface), 0.7);
+        border: 1px solid rgba(var(--color-primary), 0.1);
+    }
+    
     @keyframes spin { to { transform: rotate(360deg); } }
     .loader { width: 32px; height: 32px; border: 2px solid rgba(var(--color-primary), 0.1); border-top-color: rgb(var(--color-primary)); border-radius: 50%; animation: spin 0.8s linear infinite; }
-    ::-webkit-scrollbar { width: 8px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(var(--color-primary), 0.2); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(var(--color-primary), 0.4); }
   </style>
   <script type="importmap">
 {
@@ -87,7 +99,7 @@
 </head>
 <body>
   <div id="root">
-    <div style="background:#f8fafc;color:#0f172a;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
+    <div style="background:#080C18;color:white;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column">
       <div class="loader"></div>
     </div>
   </div>
