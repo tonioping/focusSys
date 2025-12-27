@@ -9,12 +9,14 @@ import MindMapView from './pages/MindMapView.tsx';
 import SettingsView from './pages/SettingsView.tsx';
 import PersonalTasksView from './pages/PersonalTasksView.tsx';
 import AnalyticsView from './pages/AnalyticsView.tsx';
+import LegalView from './pages/LegalView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
+import CookieBanner from './components/CookieBanner.tsx';
 import { supabase, isConfigured } from './services/supabaseClient.ts';
 import { DataProvider, useData } from './context/DataContext.tsx';
 
-type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS';
+type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEGAL';
 
 const AppContent: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
@@ -22,13 +24,11 @@ const AppContent: React.FC = () => {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const { notify, refreshData } = useData();
 
-  // Détection du succès de paiement Stripe dans l'URL
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('success') === 'true') {
         notify("Paiement réussi ! Votre compte est en cours de mise à jour.", "success");
         refreshData();
-        // Nettoyer l'URL
         window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, [notify, refreshData]);
@@ -60,7 +60,8 @@ const AppContent: React.FC = () => {
         case 'INBOX': return <InboxView />;
         case 'MINDMAP': return <MindMapView />;
         case 'ANALYTICS': return <AnalyticsView />;
-        case 'SETTINGS': return <SettingsView />;
+        case 'SETTINGS': return <SettingsView onNavigateLegal={() => handleNavigate('LEGAL')} />;
+        case 'LEGAL': return <LegalView onBack={() => handleNavigate('SETTINGS')} />;
         default: return <TodayView onSelectProject={handleSelectProject} onNavigate={handleNavigate} />;
     }
   }, [currentView, selectedProjectId, handleSelectProject, handleNavigate]);
@@ -73,6 +74,7 @@ const AppContent: React.FC = () => {
       <div className={`transition-all duration-300 h-full ${isTransitioning ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}>
         {viewContent}
       </div>
+      <CookieBanner />
     </Layout>
   );
 };

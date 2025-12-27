@@ -1,15 +1,16 @@
 
 import React, { useState, useEffect } from 'react';
-import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel } from '../components/ui/Icons';
-import { supabase } from '../services/supabaseClient';
-import { useData } from '../context/DataContext';
-import PricingModal from '../components/PricingModal';
-import { ThemeType } from '../types';
+import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel } from '../components/ui/Icons.tsx';
+import { supabase } from '../services/supabaseClient.ts';
+import { useData } from '../context/DataContext.tsx';
+import PricingModal from '../components/PricingModal.tsx';
+import { ThemeType } from '../types.ts';
 
-const SettingsView: React.FC = () => {
+const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLegal }) => {
     const { plan, notify } = useData();
     const [showPricing, setShowPricing] = useState(false);
     const [userEmail, setUserEmail] = useState<string | null>(null);
+    const [isPortalLoading, setIsPortalLoading] = useState(false);
     const [theme, setTheme] = useState<ThemeType>(() => (localStorage.getItem('theme') as ThemeType) || 'dark');
 
     const isPremium = plan === 'PRO';
@@ -26,6 +27,31 @@ const SettingsView: React.FC = () => {
         document.documentElement.classList.remove('dark', 'forest');
         if (newTheme !== 'light') {
             document.documentElement.classList.add(newTheme);
+        }
+    };
+
+    const handleOpenPortal = async () => {
+        setIsPortalLoading(true);
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
+            const response = await fetch(`${process.env.SUPABASE_URL}/functions/v1/stripe-portal`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session?.access_token}`,
+                    'apikey': process.env.SUPABASE_ANON_KEY || ''
+                }
+            });
+            const result = await response.json();
+            if (result.url) {
+                window.location.href = result.url;
+            } else {
+                throw new Error(result.error || "Portail indisponible");
+            }
+        } catch (e: any) {
+            notify(e.message || "Impossible d'ouvrir le portail de gestion.", "error");
+        } finally {
+            setIsPortalLoading(false);
         }
     };
 
@@ -61,19 +87,30 @@ const SettingsView: React.FC = () => {
                         </h3>
                         <p className="text-sm text-slate-500 max-w-sm leading-relaxed font-medium">
                             {isPremium 
-                                ? 'Moteur de performance débloqué. Vous avez un accès complet à l\'IA et aux Mind Maps HD.' 
+                                ? 'Moteur de performance débloqué par clahshop33. Vous avez un accès complet à l\'IA et aux Mind Maps HD.' 
                                 : 'Passez au niveau supérieur. Accédez aux Mind Maps HD, à l\'IA et gérez vos projets sans limites.'}
                         </p>
                     </div>
 
-                    {!isPremium && (
-                        <button 
-                            onClick={() => setShowPricing(true)}
-                            className="bg-primary text-white px-10 py-5 rounded-[2rem] font-black uppercase tracking-widest text-xs shadow-2xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center gap-3 self-start"
-                        >
-                            <IconSparkles className="w-5 h-5" /> Devenir Maker Pro
-                        </button>
-                    )}
+                    <div className="flex flex-wrap gap-4">
+                        {!isPremium ? (
+                            <button 
+                                onClick={() => setShowPricing(true)}
+                                className="bg-primary text-white px-10 py-5 rounded-[2rem] font-black uppercase tracking-widest text-xs shadow-2xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all flex items-center gap-3"
+                            >
+                                <IconSparkles className="w-5 h-5" /> Devenir Maker Pro
+                            </button>
+                        ) : (
+                            <button 
+                                onClick={handleOpenPortal}
+                                disabled={isPortalLoading}
+                                className="bg-slate-800 text-white px-10 py-5 rounded-[2rem] font-black uppercase tracking-widest text-xs shadow-2xl hover:bg-slate-700 transition-all flex items-center gap-3 disabled:opacity-50"
+                            >
+                                {isPortalLoading ? <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <IconSettings className="w-5 h-5" />}
+                                Gérer mon abonnement
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -84,56 +121,32 @@ const SettingsView: React.FC = () => {
                 </h3>
                 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                    <ThemeButton 
-                        active={theme === 'light'} 
-                        onClick={() => changeTheme('light')} 
-                        label="Clair" 
-                        icon={<IconSun className="w-6 h-6" />}
-                        className="bg-slate-50 border-slate-200 text-slate-600"
-                    />
-                    <ThemeButton 
-                        active={theme === 'dark'} 
-                        onClick={() => changeTheme('dark')} 
-                        label="Sombre" 
-                        icon={<IconMoon className="w-6 h-6" />}
-                        className="bg-slate-900 border-white/5 text-white"
-                    />
-                    <ThemeButton 
-                        active={theme === 'forest'} 
-                        onClick={() => changeTheme('forest')} 
-                        label="Botanical" 
-                        icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.8)]" />}
-                        className="bg-[#020C0A] border-emerald-500/20 text-emerald-100"
-                    />
+                    <ThemeButton active={theme === 'light'} onClick={() => changeTheme('light')} label="Clair" icon={<IconSun className="w-6 h-6" />} className="bg-slate-50 border-slate-200 text-slate-600" />
+                    <ThemeButton active={theme === 'dark'} onClick={() => changeTheme('dark')} label="Sombre" icon={<IconMoon className="w-6 h-6" />} className="bg-slate-900 border-white/5 text-white" />
+                    <ThemeButton active={theme === 'forest'} onClick={() => changeTheme('forest')} label="Botanical" icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.8)]" />} className="bg-[#020C0A] border-emerald-500/20 text-emerald-100" />
                 </div>
             </div>
 
-            {/* INFRASTRUCTURE SECTION */}
-            <div className="bg-surface border border-slate-200 dark:border-white/5 p-10 rounded-[3rem] mb-10 shadow-sm">
-                <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400 mb-8 flex items-center gap-3">
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div> Infrastructure DevOps
+            {/* LEGAL LINKS & COMPANY INFO */}
+            <div className="bg-surface border border-slate-200 dark:border-white/5 p-8 rounded-[2.5rem] mb-10 shadow-sm">
+                <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400 mb-6 flex items-center gap-3">
+                    <div className="w-1.5 h-1.5 rounded-full bg-slate-400"></div> Informations de l'Éditeur
                 </h3>
-                
-                <div className="flex items-center justify-around">
-                    <div className="flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity">
-                        <IconGithub className="w-8 h-8 text-emerald-500" />
-                        <span className="text-[9px] font-black uppercase tracking-widest">GitHub Core</span>
+                <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between mb-4 pb-4 border-b border-white/5">
+                        <span className="text-xs text-slate-500 font-bold uppercase">Éditeur du service</span>
+                        <span className="text-xs font-black text-slate-900 dark:text-white">clahshop33</span>
                     </div>
-                    <div className="flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity">
-                        <IconVercel className="w-8 h-8 text-emerald-500" />
-                        <span className="text-[9px] font-black uppercase tracking-widest">Vercel Edge</span>
-                    </div>
-                    <div className="flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity">
-                        <div className="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center text-white font-bold text-xs shadow-lg">SB</div>
-                        <span className="text-[9px] font-black uppercase tracking-widest">Supabase DB</span>
-                    </div>
+                    <button onClick={onNavigateLegal} className="text-left text-sm font-bold text-slate-500 hover:text-primary transition-colors flex items-center justify-between group">
+                        Politique de confidentialité & CGU
+                        <span className="opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+                    </button>
                 </div>
             </div>
 
-            {/* SESSION INFO */}
             <div className="bg-surface border border-slate-200 dark:border-white/5 p-8 rounded-[2.5rem] flex items-center justify-between shadow-sm">
                 <div>
-                    <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Identité</h3>
+                    <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Identité Connectée</h3>
                     <p className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">{userEmail}</p>
                 </div>
                 <button onClick={() => supabase.auth.signOut()} className="px-6 py-3 rounded-2xl bg-red-500/10 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all shadow-sm">
@@ -145,10 +158,7 @@ const SettingsView: React.FC = () => {
 };
 
 const ThemeButton = ({ active, onClick, label, icon, className }: any) => (
-    <button 
-        onClick={onClick}
-        className={`flex flex-col items-center gap-4 p-6 rounded-[2rem] border transition-all duration-300 ${className} ${active ? 'ring-2 ring-primary scale-105 shadow-2xl z-10' : 'opacity-40 hover:opacity-100'}`}
-    >
+    <button onClick={onClick} className={`flex flex-col items-center gap-4 p-6 rounded-[2rem] border transition-all duration-300 ${className} ${active ? 'ring-2 ring-primary scale-105 shadow-2xl z-10' : 'opacity-40 hover:opacity-100'}`}>
         <div className={`p-3 rounded-2xl ${active ? 'bg-primary/10' : 'bg-transparent'}`}>{icon}</div>
         <span className="text-[10px] font-black uppercase tracking-[0.2em]">{label}</span>
     </button>

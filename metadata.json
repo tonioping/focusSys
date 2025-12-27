@@ -1,7 +1,7 @@
 {
   "name": "Focus System",
   "short_name": "Focus",
-  "description": "Système de productivité haute performance pour ingénieurs et makers. Mind maps, gestion du WIP et insights IA.",
-  "version": "1.0.0",
+  "description": "Système de productivité haute performance édité par clahshop33. Mind maps, gestion du WIP et insights IA.",
+  "version": "1.0.1",
   "requestFramePermissions": []
 }
