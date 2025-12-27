@@ -72,11 +72,31 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
+  const refreshData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [fetchedItems, fetchedProjects, fetchedLinks] = await Promise.all([
+        db.getItems(), db.getProjects(), db.getLinks()
+      ]);
+      setItems(fetchedItems);
+      setProjects(fetchedProjects);
+      setLinks(fetchedLinks);
+    } catch (err: any) {
+      setError(err.message);
+      setIsConnected(false);
+      notify("Erreur de synchronisation", "error");
+    } finally { setLoading(false); }
+  }, [notify]);
+
   useEffect(() => {
     let profileSubscription: any;
-    const syncPlan = async () => {
+    
+    const setupAuth = async () => {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
+            // Re-charger les données dès qu'on a un utilisateur confirmé
+            refreshData();
+
             try {
                 const { data } = await supabase.from('profiles').select('plan').eq('id', user.id).maybeSingle();
                 if (data?.plan) {
@@ -95,33 +115,37 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     }
                 })
                 .subscribe();
+        } else {
+            // Si pas d'utilisateur, on vide tout
+            setItems([]);
+            setProjects([]);
+            setLinks([]);
+            setPlanState('FREE');
         }
     };
-    syncPlan();
-    return () => { if (profileSubscription) supabase.removeChannel(profileSubscription); };
-  }, [notify]);
+
+    setupAuth();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_IN') refreshData();
+        if (event === 'SIGNED_OUT') {
+            setItems([]);
+            setProjects([]);
+            setLinks([]);
+            setPlanState('FREE');
+        }
+    });
+
+    return () => { 
+        if (profileSubscription) supabase.removeChannel(profileSubscription); 
+        subscription.unsubscribe();
+    };
+  }, [notify, refreshData]);
 
   const setPlan = (newPlan: PlanType) => {
     setPlanState(newPlan);
     localStorage.setItem('focus_user_plan', newPlan);
   };
-
-  const refreshData = useCallback(async () => {
-    try {
-      const [fetchedItems, fetchedProjects, fetchedLinks] = await Promise.all([
-        db.getItems(), db.getProjects(), db.getLinks()
-      ]);
-      setItems(fetchedItems);
-      setProjects(fetchedProjects);
-      setLinks(fetchedLinks);
-    } catch (err: any) {
-      setError(err.message);
-      setIsConnected(false);
-      notify("Erreur de synchronisation", "error");
-    } finally { setLoading(false); }
-  }, [notify]);
-
-  useEffect(() => { refreshData(); }, [refreshData]);
 
   const updateItem = useCallback(async (id: string, updates: Partial<Item>) => {
     setItems(prev => prev.map(i => i.id === id ? { ...i, ...updates, updatedAt: new Date().toISOString() } : i));
@@ -145,7 +169,6 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [updateItem]);
 
   const addItem = useCallback(async (itemData: any) => {
-    // Check Limits for FREE users
     if (plan === 'FREE') {
         const isIdea = !itemData.projectId && itemData.type === ItemType.IDEA;
         const isPersonalTask = !itemData.projectId && itemData.type === ItemType.TASK;

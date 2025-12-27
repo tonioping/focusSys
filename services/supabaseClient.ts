@@ -24,15 +24,26 @@ const createMockBuilder = (table: string, currentData: any[]) => {
         _data: [...currentData],
         _isSingle: false,
         select: () => builder,
-        eq: (col: string, val: any) => { builder._data = builder._data.filter((i: any) => i[col] === val); return builder; },
-        is: (col: string, val: any) => { builder._data = builder._data.filter((i: any) => i[col] === val); return builder; },
+        eq: (col: string, val: any) => { 
+            builder._data = builder._data.filter((i: any) => i[col] === val); 
+            return builder; 
+        },
+        is: (col: string, val: any) => { 
+            if (val === null) {
+                builder._data = builder._data.filter((i: any) => i[col] === null || i[col] === undefined);
+            } else {
+                builder._data = builder._data.filter((i: any) => i[col] === val);
+            }
+            return builder; 
+        },
         order: (col: string, { ascending = false } = {}) => {
             builder._data.sort((a: any, b: any) => (ascending ? (a[col] > b[col] ? 1 : -1) : (a[col] < b[col] ? 1 : -1)));
             return builder;
         },
+        maybeSingle: () => { builder._isSingle = true; return builder; },
         single: () => { builder._isSingle = true; return builder; },
         then: (onSuccess: any) => {
-            const result = builder._isSingle ? builder._data[0] : builder._data;
+            const result = builder._isSingle ? builder._data[0] || null : builder._data;
             return Promise.resolve(onSuccess({ data: result, error: null }));
         }
     };
@@ -41,12 +52,32 @@ const createMockBuilder = (table: string, currentData: any[]) => {
 
 const mockSupabase: any = {
     auth: {
-        getSession: async () => ({ data: { session: null }, error: null }),
-        getUser: async () => ({ data: { user: null }, error: null }),
-        signInWithPassword: async () => ({ data: { user: null, session: null }, error: new Error("Mode Mock : Connectez Supabase.") }),
-        signUp: async () => ({ data: { user: null }, error: new Error("Mode Mock : Inscription désactivée.") }),
-        signOut: async () => { localStorage.clear(); window.location.reload(); return { error: null }; },
-        onAuthStateChange: (cb: any) => { return { data: { subscription: { unsubscribe: () => {} } } }; }
+        getSession: async () => {
+            const user = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + 'mock_user') || 'null');
+            return { data: { session: user ? { user } : null }, error: null };
+        },
+        getUser: async () => {
+            const user = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + 'mock_user') || 'null');
+            return { data: { user }, error: null };
+        },
+        signInWithPassword: async ({ email }: any) => {
+            const user = { id: 'mock_' + btoa(email).substring(0, 10), email };
+            localStorage.setItem(STORAGE_KEY_PREFIX + 'mock_user', JSON.stringify(user));
+            return { data: { user, session: { user } }, error: null };
+        },
+        signUp: async ({ email }: any) => {
+            const user = { id: 'mock_' + btoa(email).substring(0, 10), email };
+            localStorage.setItem(STORAGE_KEY_PREFIX + 'mock_user', JSON.stringify(user));
+            return { data: { user }, error: null };
+        },
+        signOut: async () => { 
+            localStorage.removeItem(STORAGE_KEY_PREFIX + 'mock_user');
+            window.location.reload(); 
+            return { error: null }; 
+        },
+        onAuthStateChange: (cb: any) => { 
+            return { data: { subscription: { unsubscribe: () => {} } } }; 
+        }
     },
     from: (table: string) => ({
         select: () => createMockBuilder(table, getLocalData(table)),
@@ -65,29 +96,60 @@ const mockSupabase: any = {
                 }
             })
         }),
+        upsert: (payload: any) => ({
+             then: (onSuccess: any) => {
+                 const currentData = getLocalData(table);
+                 const data = Array.isArray(payload) ? payload : [payload];
+                 const newData = [...currentData];
+                 data.forEach(d => {
+                     const idx = newData.findIndex(item => item.id === d.id);
+                     if (idx > -1) newData[idx] = { ...newData[idx], ...d };
+                     else newData.push(d);
+                 });
+                 setLocalData(table, newData);
+                 return Promise.resolve(onSuccess({ data: payload, error: null }));
+             }
+        }),
         update: (updates: any) => ({
             eq: (col: string, val: any) => ({
-                select: () => ({
-                    single: async () => {
-                        const currentData = getLocalData(table);
-                        let updated = null;
-                        const newData = currentData.map((item: any) => {
-                            if (item[col] === val) {
-                                updated = { ...item, ...updates, updatedAt: new Date().toISOString() };
-                                return updated;
-                            }
-                            return item;
-                        });
-                        setLocalData(table, newData);
-                        return { data: updated, error: null };
-                    }
+                eq: (col2: string, val2: any) => ({
+                    select: () => ({
+                        single: async () => {
+                            const currentData = getLocalData(table);
+                            let updated = null;
+                            const newData = currentData.map((item: any) => {
+                                if (item[col] === val && item[col2] === val2) {
+                                    updated = { ...item, ...updates, updatedAt: new Date().toISOString() };
+                                    return updated;
+                                }
+                                return item;
+                            });
+                            setLocalData(table, newData);
+                            return { data: updated, error: null };
+                        }
+                    })
                 })
             })
         }),
-        delete: () => ({ eq: (col: string, val: any) => { setLocalData(table, getLocalData(table).filter((i: any) => i[col] !== val)); return { error: null }; } })
+        delete: () => ({ 
+            eq: (col: string, val: any) => ({
+                eq: (col2: string, val2: any) => { 
+                    const filtered = getLocalData(table).filter((i: any) => !(i[col] === val && i[col2] === val2));
+                    setLocalData(table, filtered); 
+                    return { error: null }; 
+                }
+            })
+        })
     }),
+    channel: () => ({
+        on: () => ({
+            subscribe: () => ({ unsubscribe: () => {} })
+        }),
+        subscribe: () => {}
+    }),
+    removeChannel: () => {},
     functions: {
-        invoke: async () => ({ data: null, error: new Error("Mode Mock : Les fonctions Edge ne sont pas disponibles sans connexion réelle.") })
+        invoke: async () => ({ data: null, error: new Error("Mode Mock : Edge Functions désactivées.") })
     }
 };
 
