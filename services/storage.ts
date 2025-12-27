@@ -7,10 +7,11 @@ class StorageService {
     try {
         const { data: { user }, error } = await supabase.auth.getUser();
         if (error) {
-            // Si erreur critique d'auth, on nettoie tout pour éviter les 403 en boucle
-            if (error.status === 403 || error.message?.includes('session_id')) {
-                console.warn("StorageService: Invalid session detected, clearing...");
+            // Si l'erreur est liée au session_id, on nuke l'auth immédiatement
+            if (error.message?.includes('session_id') || error.status === 403) {
+                console.error("StorageService: Critical Session Mismatch. Nuking auth.");
                 await clearAllAuth();
+                window.location.reload();
             }
             return null;
         }
@@ -30,7 +31,10 @@ class StorageService {
       .eq('user_id', userId)
       .order('createdAt', { ascending: false });
     
-    if (error) console.error("Error fetching projects:", error);
+    if (error) {
+        console.error("Error fetching projects:", error);
+        return [];
+    }
     return data || [];
   }
 
@@ -68,7 +72,10 @@ class StorageService {
       .eq('user_id', userId)
       .order('updatedAt', { ascending: false });
     
-    if (error) console.error("Error fetching items:", error);
+    if (error) {
+        console.error("Error fetching items:", error);
+        return [];
+    }
     return data || [];
   }
 
@@ -112,7 +119,8 @@ class StorageService {
   async getLinks(): Promise<Link[]> {
     const userId = await this.getUserId();
     if (!userId) return [];
-    const { data } = await supabase.from('links').select('*').eq('user_id', userId);
+    const { data, error } = await supabase.from('links').select('*').eq('user_id', userId);
+    if (error) return [];
     return data || [];
   }
 

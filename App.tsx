@@ -94,12 +94,23 @@ const App: React.FC = () => {
         try {
             const { data: { session }, error } = await supabase.auth.getSession();
             if (error) throw error;
+            
+            // On vérifie aussi le user pour être sûr que le JWT est valide
+            const { error: userError } = await supabase.auth.getUser();
+            if (userError) throw userError;
+
             setSession(session);
         } catch (err: any) {
-            console.error("Auth Session Error Critical:", err);
-            // Détection spécifique des erreurs de JWT corrompus (403, 401 ou message spécifique)
-            const isCorrupt = err.status === 403 || err.status === 401 || err.message?.includes('session_id claim');
-            if (isCorrupt) {
+            console.error("Critical Auth Sync Error:", err);
+            // Détection du crash spécifique de session ID
+            const isSessionCorrupt = 
+                err.status === 403 || 
+                err.status === 401 || 
+                err.message?.includes('session_id claim') || 
+                err.message?.includes('JWT');
+
+            if (isSessionCorrupt) {
+                console.warn("Corrupt session detected. Purging...");
                 await clearAllAuth();
                 window.location.reload();
             }
@@ -111,7 +122,11 @@ const App: React.FC = () => {
     checkSession();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, newSession: any) => {
-      setSession(newSession);
+      if (event === 'SIGNED_OUT') {
+          setSession(null);
+      } else {
+          setSession(newSession);
+      }
       setAuthLoading(false);
     });
 

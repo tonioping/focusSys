@@ -96,15 +96,21 @@ export const supabase = (url && key) ? createClient(url, key) : mockSupabase;
 export const isConfigured = () => !!(url && key);
 
 export const clearAllAuth = async () => {
+    console.warn("🚀 Initiating Full Auth Nuke...");
     try {
-        // Purge locale brutale pour éviter les erreurs persistantes de JWT
-        Object.keys(localStorage).forEach(k => {
-            if (k.includes('auth-token') || k.includes('supabase.auth')) {
+        // Nettoyage agressif du LocalStorage pour toutes les clés Supabase
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && (k.startsWith('sb-') || k.includes('supabase.auth'))) {
                 localStorage.removeItem(k);
+                i--; // Réajustement de l'index suite à suppression
             }
-        });
-        await supabase.auth.signOut();
-    } catch (e) {}
+        }
+        // Tentative de déconnexion propre au cas où le serveur répondrait quand même
+        await supabase.auth.signOut().catch(() => {});
+    } catch (e) {
+        console.error("Nuke failed:", e);
+    }
 };
 
 export const configureSupabase = (url: string, key: string): boolean => {
