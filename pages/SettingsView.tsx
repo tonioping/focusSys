@@ -33,8 +33,6 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
     const handleOpenPortal = async () => {
         setIsPortalLoading(true);
         try {
-            // Utilisation du SDK Supabase pour appeler la fonction Edge
-            // C'est beaucoup plus robuste car il connaît déjà l'URL et gère l'auth
             const { data, error } = await supabase.functions.invoke('stripe-portal', {
                 method: 'POST'
             });
@@ -88,8 +86,8 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
                         </h3>
                         <p className="text-sm text-slate-500 max-w-sm leading-relaxed font-medium">
                             {isPremium 
-                                ? 'Moteur de performance débloqué par clahshop33. Vous avez un accès complet à l\'IA et aux Mind Maps HD.' 
-                                : 'Passez au niveau supérieur. Accédez aux Mind Maps HD, à l\'IA et gérez vos projets sans limites.'}
+                                ? 'Moteur de performance débloqué par clahshop33. Vous avez un accès complet aux Mind Maps HD et aux outils d\'analyse avancés.' 
+                                : 'Passez au niveau supérieur. Accédez aux Mind Maps HD, aux outils d\'analyse haute précision et gérez vos projets sans limites.'}
                         </p>
                     </div>
 

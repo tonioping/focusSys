@@ -1,16 +1,13 @@
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useData } from '../context/DataContext';
 import { Item, ItemState, MAX_IN_PROGRESS } from '../types';
-import { IconSparkles, IconClock, IconTarget, IconLayout, IconAlertTriangle, IconX, IconCheckCircle, IconMoreHorizontal } from '../components/ui/Icons';
-import { generatePerformanceInsight } from '../services/geminiService';
+import { IconClock, IconTarget, IconLayout, IconAlertTriangle, IconX, IconCheckCircle, IconMoreHorizontal } from '../components/ui/Icons';
 
 const AnalyticsView: React.FC = () => {
   const { items, projects, plan } = useData();
   const [activeTooltip, setActiveTooltip] = useState<{ label: string, value: string, x: number, y: number } | null>(null);
   const [showScoreExplainer, setShowScoreExplainer] = useState(false);
-  const [aiInsight, setAiInsight] = useState<string | null>(null);
-  const [isInsightLoading, setIsInsightLoading] = useState(false);
 
   const isPro = plan === 'PRO';
 
@@ -68,16 +65,6 @@ const AnalyticsView: React.FC = () => {
     };
   }, [items]);
 
-  useEffect(() => {
-    if (isPro && !aiInsight && stats.doneCount > 0) {
-        setIsInsightLoading(true);
-        generatePerformanceInsight(stats).then(res => {
-            setAiInsight(res);
-            setIsInsightLoading(false);
-        });
-    }
-  }, [isPro, stats, aiInsight]);
-
   const sortedProjects = useMemo(() => {
       return (Object.entries(stats.projectTime) as [string, number][])
         .map(([id, time]) => ({
@@ -108,14 +95,12 @@ const AnalyticsView: React.FC = () => {
           </div>
       )}
 
-      {/* HEADER AVEC AI INSIGHT POUR PRO */}
       <header className="mb-12">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
                 <div className="flex items-center gap-2 mb-2">
-                    <IconSparkles className={`w-5 h-5 ${isPro ? 'text-amber-500 animate-pulse' : 'text-primary'}`} />
                     <span className={`text-[10px] font-black uppercase tracking-[0.3em] ${isPro ? 'text-amber-500' : 'text-slate-500'}`}>
-                        {isPro ? 'MAKER PRO INTELLIGENCE' : 'Analyse Standard'}
+                        {isPro ? 'MAKER PRO PERFORMANCE' : 'Analyse Standard'}
                     </span>
                 </div>
                 <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">Focus <span className="italic font-light">Engine.</span></h2>
@@ -126,28 +111,6 @@ const AnalyticsView: React.FC = () => {
                 <div className="text-4xl font-black tracking-tighter">{stats.focusScore}<span className="text-sm opacity-40 ml-1">/100</span></div>
             </div>
         </div>
-
-        {isPro && (
-            <div className="relative group overflow-hidden bg-gradient-to-r from-amber-500 to-orange-600 p-[1px] rounded-[2rem] shadow-2xl shadow-amber-500/10">
-                <div className="bg-slate-900/90 backdrop-blur-3xl p-6 rounded-[1.95rem] flex items-center gap-6">
-                    <div className="w-12 h-12 bg-amber-500/20 rounded-2xl flex items-center justify-center shrink-0">
-                        <IconSparkles className="w-6 h-6 text-amber-500" />
-                    </div>
-                    <div className="flex-1">
-                        <h4 className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-1">Coach IA Pro</h4>
-                        {isInsightLoading ? (
-                            <div className="flex gap-1 items-center">
-                                <div className="w-1.5 h-1.5 bg-amber-500/40 rounded-full animate-bounce"></div>
-                                <div className="w-1.5 h-1.5 bg-amber-500/40 rounded-full animate-bounce [animation-delay:0.2s]"></div>
-                                <div className="w-1.5 h-1.5 bg-amber-500/40 rounded-full animate-bounce [animation-delay:0.4s]"></div>
-                            </div>
-                        ) : (
-                            <p className="text-sm text-slate-200 font-medium italic leading-relaxed">"{aiInsight || 'Analyse en cours...'}"</p>
-                        )}
-                    </div>
-                </div>
-            </div>
-        )}
       </header>
 
       {/* GRILLE ANALYTIQUE */}
@@ -217,10 +180,6 @@ const AnalyticsView: React.FC = () => {
         {/* SECTION PRO EXCLUSIVE : PERFORMANCE FORECAST & VELOCITY */}
         {isPro && (
             <div className="lg:col-span-2 p-12 rounded-[3rem] bg-gradient-to-br from-slate-900 to-slate-950 border border-amber-500/30 relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-12 opacity-10">
-                    <IconSparkles className="w-32 h-32 text-amber-500" />
-                </div>
-                
                 <h3 className="text-xs font-black text-amber-500 uppercase tracking-widest mb-10 flex items-center gap-2">
                     <IconTarget className="w-4 h-4" /> Vitesse de Production Hebdomadaire
                 </h3>
@@ -239,14 +198,14 @@ const AnalyticsView: React.FC = () => {
 
                 <div className="mt-12 pt-10 border-t border-white/5 grid grid-cols-1 md:grid-cols-3 gap-8">
                     <div>
-                        <div className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-2">Prédicteur Pro</div>
+                        <div className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-2">Prédicteur Performance</div>
                         <div className="text-xl font-bold text-white">Maintenance Focus</div>
-                        <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">Vitesse stable de 1.4 items/jour</p>
+                        <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">Vitesse stable</p>
                     </div>
                     <div>
-                        <div className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-2">Qualité Focus</div>
+                        <div className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-2">Qualité Système</div>
                         <div className="text-xl font-bold text-white">Haut Débit</div>
-                        <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">Taux de rejet estimé &lt; 5%</p>
+                        <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">Taux de complétion optimal</p>
                     </div>
                     <div className="flex flex-col items-end justify-center">
                         <div className="px-4 py-2 bg-amber-500/10 border border-amber-500/20 rounded-full text-amber-500 text-[10px] font-black uppercase tracking-widest">
@@ -268,7 +227,7 @@ const AnalyticsView: React.FC = () => {
                 </button>
                 <div className="flex items-center gap-3 mb-6">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isPro ? 'bg-amber-500/20' : 'bg-primary/20'}`}>
-                        <IconSparkles className={`w-5 h-5 ${isPro ? 'text-amber-500' : 'text-primary'}`} />
+                        <IconTarget className={`w-5 h-5 ${isPro ? 'text-amber-500' : 'text-primary'}`} />
                     </div>
                     <h3 className="text-xl font-bold">Focus Score</h3>
                 </div>

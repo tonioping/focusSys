@@ -75,7 +75,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                             <FeatureItem active={true} text="3 Idées maximum" />
                             <FeatureItem active={true} text="3 Tâches perso" />
                             <FeatureItem active={false} text="Atelier Mind Map HD" />
-                            <FeatureItem active={false} text="Coach IA Performance" />
+                            <FeatureItem active={false} text="Analytics haute précision" />
                         </ul>
                         <div className="text-2xl font-black mb-2 text-slate-900 dark:text-white">0€<span className="text-sm font-bold text-slate-400">/mois</span></div>
                         <div className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-center text-[10px]">Plan Actif</div>
@@ -96,8 +96,8 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         <ul className="space-y-4 mb-12 flex-1">
                             <FeatureItem active={true} pro={true} text="Projets ILLIMITÉS" />
                             <FeatureItem active={true} pro={true} text="Atelier Mind Map HD" />
-                            <FeatureItem active={true} pro={true} text="Coach IA (Gemini 3)" />
                             <FeatureItem active={true} pro={true} text="Analytics haute précision" />
+                            <FeatureItem active={true} pro={true} text="Export PDF Illimité" />
                         </ul>
 
                         <div className="text-2xl font-black mb-4 text-slate-900 dark:text-white">
