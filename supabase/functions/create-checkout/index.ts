@@ -1,5 +1,4 @@
 
-// Declaration to fix "Cannot find name 'Deno'" in environments without Deno types
 declare const Deno: any;
 import Stripe from 'https://esm.sh/stripe@14.10.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -15,34 +14,37 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY');
-    if (!stripeSecret) throw new Error('STRIPE_SECRET_KEY not configured');
+    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+    
+    if (!stripeKey || !stripeKey.startsWith('sk_')) {
+      throw new Error("Clé STRIPE_SECRET_KEY invalide ou mal configurée (doit commencer par sk_).");
+    }
 
-    const stripe = new Stripe(stripeSecret, {
+    const stripe = new Stripe(stripeKey, {
       apiVersion: '2023-10-16',
       httpClient: Stripe.createFetchHttpClient(),
     });
 
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) throw new Error('Authentification requise.');
+
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      { global: { headers: { Authorization: req.headers.get('Authorization')! } } }
+      { global: { headers: { Authorization: authHeader } } }
     );
 
     const { data: { user } } = await supabaseClient.auth.getUser();
-    if (!user) throw new Error('User not authenticated');
+    if (!user) throw new Error('Utilisateur non identifié.');
 
     const { priceId } = await req.json();
-    if (!priceId) throw new Error('PriceId is required');
-
-    const origin = req.headers.get('origin') || 'https://focus-system.vercel.app';
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       mode: 'subscription',
-      success_url: `${origin}/?success=true`,
-      cancel_url: `${origin}/`,
+      success_url: `${req.headers.get('origin')}/?success=true`,
+      cancel_url: `${req.headers.get('origin')}/`,
       metadata: {
         supabase_user_id: user.id,
       },

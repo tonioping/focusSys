@@ -12,10 +12,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const { plan, notify } = useData();
     const [isLoading, setIsLoading] = useState(false);
 
-    /** 
-     * ID DE PRIX DE PRODUCTION (LIVE)
-     * Assurez-vous que votre STRIPE_SECRET_KEY dans Supabase commence par sk_live_
-     */
+    // Identifiant de prix Stripe validé pour le plan à 4,90€/mois
     const STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
 
     const handleUpgrade = async () => {
@@ -23,31 +20,22 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
-            console.log("🚀 Lancement du checkout PRO (Mode Live)");
-            
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
                 body: { priceId: STRIPE_PRICE_ID }
             });
 
-            if (error) {
-                let errorMessage = "Erreur de configuration Stripe.";
-                try {
-                    const errorJson = await error.context.json();
-                    if (errorJson.error) errorMessage = errorJson.error;
-                } catch (e) {
-                    errorMessage = error.message || errorMessage;
-                }
-                throw new Error(errorMessage);
-            }
+            if (error) throw error;
 
             if (data?.url) {
                 window.location.href = data.url;
+            } else if (data?.error) {
+                throw new Error(data.error);
             } else {
                 throw new Error("Réponse invalide du serveur de paiement.");
             }
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
-            notify(error.message, "error");
+            notify(`Erreur : ${error.message || "Problème lors du paiement."}`, "error");
         } finally {
             setIsLoading(false);
         }
@@ -63,31 +51,24 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </button>
 
                 <div className="grid grid-cols-1 md:grid-cols-2">
-                    {/* Colonne Free */}
+                    {/* Colonne Plan Gratuit */}
                     <div className="p-12 border-r border-slate-100 dark:border-white/5 bg-slate-50/30 dark:bg-transparent">
                         <div className="mb-8">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Statut Actuel</h3>
                             <h2 className="text-4xl font-black text-slate-900 dark:text-white">Focus <span className="text-slate-400 italic font-light">Free</span></h2>
                         </div>
                         <ul className="space-y-4 mb-12">
-                            <li className="flex items-center gap-3 text-sm text-slate-900 dark:text-white">
-                                <IconCheckCircle className="w-4 h-4 text-emerald-500" />
-                                <span className="font-medium">1 Projet unique</span>
-                            </li>
-                            <li className="flex items-center gap-3 text-sm text-slate-900 dark:text-white">
-                                <IconCheckCircle className="w-4 h-4 text-emerald-500" />
-                                <span className="font-medium">3 Idées maximum</span>
-                            </li>
-                            <li className="flex items-center gap-3 text-sm text-slate-400 line-through opacity-50">
-                                <IconCheckCircle className="w-4 h-4 text-slate-300" />
-                                <span className="font-medium">Atelier Mind Map HD</span>
-                            </li>
+                            <FeatureItem active={true} text="1 Projet unique" />
+                            <FeatureItem active={true} text="3 Idées maximum" />
+                            <FeatureItem active={true} text="3 Tâches perso" />
+                            <FeatureItem active={false} text="Atelier Mind Map HD" />
+                            <FeatureItem active={false} text="Coach IA Performance" />
                         </ul>
                         <div className="text-2xl font-black mb-2 text-slate-900 dark:text-white">0€<span className="text-sm font-bold text-slate-400">/mois</span></div>
                         <div className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-center text-[10px]">Plan Actif</div>
                     </div>
 
-                    {/* Colonne Pro */}
+                    {/* Colonne Plan Pro */}
                     <div className="p-12 bg-primary/[0.03] relative overflow-hidden flex flex-col">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -z-10"></div>
                         
@@ -100,20 +81,15 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         </div>
                         
                         <ul className="space-y-4 mb-12 flex-1">
-                            <li className="flex items-center gap-3 text-sm text-slate-900 dark:text-white">
-                                <IconCheckCircle className="w-4 h-4 text-primary" />
-                                <span className="font-bold">Projets ILLIMITÉS</span>
-                            </li>
-                            <li className="flex items-center gap-3 text-sm text-slate-900 dark:text-white">
-                                <IconCheckCircle className="w-4 h-4 text-primary" />
-                                <span className="font-bold">Atelier Mind Map HD</span>
-                            </li>
-                            <li className="flex items-center gap-3 text-sm text-slate-900 dark:text-white">
-                                <IconCheckCircle className="w-4 h-4 text-primary" />
-                                <span className="font-bold">Coach IA Performance</span>
-                            </li>
+                            <FeatureItem active={true} pro={true} text="Projets ILLIMITÉS" />
+                            <FeatureItem active={true} pro={true} text="Atelier Mind Map HD" />
+                            <FeatureItem active={true} pro={true} text="Coach IA (Gemini 3)" />
+                            <FeatureItem active={true} pro={true} text="Analytics haute précision" />
                         </ul>
-                        <div className="text-2xl font-black mb-4 text-slate-900 dark:text-white">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
+
+                        <div className="text-2xl font-black mb-4 text-slate-900 dark:text-white">
+                            4,90€<span className="text-sm font-bold text-slate-400">/mois</span>
+                        </div>
                         
                         <button 
                             onClick={handleUpgrade}
@@ -129,12 +105,19 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                                 </>
                             )}
                         </button>
-                        <p className="text-[9px] text-slate-500 text-center mt-4 uppercase tracking-widest opacity-50 italic">Paiement sécurisé Live par Stripe</p>
+                        <p className="text-[9px] text-slate-500 text-center mt-4 uppercase tracking-widest opacity-50 italic">Paiement sécurisé par Stripe</p>
                     </div>
                 </div>
             </div>
         </div>
     );
 };
+
+const FeatureItem = ({ text, active, pro }: { text: string, active: boolean, pro?: boolean }) => (
+    <li className={`flex items-center gap-3 text-sm ${active ? 'text-slate-900 dark:text-white' : 'text-slate-400 line-through opacity-50'}`}>
+        <IconCheckCircle className={`w-4 h-4 ${pro ? 'text-primary' : active ? 'text-emerald-500' : 'text-slate-300'}`} />
+        <span className="font-medium">{text}</span>
+    </li>
+);
 
 export default PricingModal;

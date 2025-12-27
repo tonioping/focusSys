@@ -10,15 +10,24 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req: Request) => {
-  // Gestion CORS
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
   try {
     const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+    
+    // VALIDATION DU FORMAT DE LA CLÉ
     if (!stripeKey) {
-      throw new Error("STRIPE_SECRET_KEY non configurée dans Supabase.");
+      throw new Error("STRIPE_SECRET_KEY manquante. Configurez-la dans Supabase > Edge Functions > Secrets.");
+    }
+
+    if (stripeKey.startsWith('mk_')) {
+      throw new Error("Erreur de configuration : Vous avez utilisé une clé commençant par 'mk_'. Les clés Stripe valides commencent par 'sk_test_' ou 'sk_live_'.");
+    }
+
+    if (!stripeKey.startsWith('sk_')) {
+      throw new Error("Clé Stripe invalide. Elle doit commencer par 'sk_'. Vérifiez vos secrets Supabase.");
     }
 
     const stripe = new Stripe(stripeKey, {
@@ -43,24 +52,19 @@ Deno.serve(async (req: Request) => {
     
     if (!priceId) throw new Error('PriceId manquant dans la requête.');
 
-    // Construction propre des URLs de redirection
-    const origin = req.headers.get('origin') || 'https://focus-system.vercel.app';
-
-    console.log(`🛒 Checkout Request: User=${user.email}, Price=${priceId}`);
+    console.log(`🛒 Checkout pour ${user.email} avec la clé: ${stripeKey.substring(0, 7)}...`);
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       mode: 'subscription',
-      success_url: `${origin}/?success=true`,
-      cancel_url: `${origin}/SETTINGS`,
+      success_url: `${req.headers.get('origin')}/?success=true`,
+      cancel_url: `${req.headers.get('origin')}/SETTINGS`,
       metadata: {
         supabase_user_id: user.id,
       },
       customer_email: user.email,
     });
-
-    console.log(`✅ Session Stripe créée : ${session.id}`);
 
     return new Response(JSON.stringify({ url: session.url }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -68,11 +72,10 @@ Deno.serve(async (req: Request) => {
     });
 
   } catch (error: any) {
-    console.error(`❌ [Checkout Error]: ${error.message}`);
-    
+    console.error(`❌ [Checkout Config Error]: ${error.message}`);
     return new Response(JSON.stringify({ 
       error: error.message,
-      details: error.raw?.message || "Erreur Stripe inconnue"
+      suggestion: "Vérifiez que STRIPE_SECRET_KEY dans Supabase Secrets commence par sk_test_ ou sk_live_."
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
