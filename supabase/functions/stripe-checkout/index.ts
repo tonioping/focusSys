@@ -17,17 +17,15 @@ Deno.serve(async (req: Request) => {
   try {
     const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
     
-    // VALIDATION DU FORMAT DE LA CLÉ
+    // --- PROTECTION CONTRE LA CLÉ MK_ ---
     if (!stripeKey) {
-      throw new Error("STRIPE_SECRET_KEY manquante. Configurez-la dans Supabase > Edge Functions > Secrets.");
+      throw new Error("Clé STRIPE_SECRET_KEY manquante dans Supabase.");
     }
-
     if (stripeKey.startsWith('mk_')) {
-      throw new Error("Erreur de configuration : Vous avez utilisé une clé commençant par 'mk_'. Les clés Stripe valides commencent par 'sk_test_' ou 'sk_live_'.");
+      throw new Error(`Clé Stripe invalide détectée (${stripeKey.substring(0, 3)}...). Les clés valides commencent par sk_test_ ou sk_live_. Corrigez vos Secrets Supabase.`);
     }
-
     if (!stripeKey.startsWith('sk_')) {
-      throw new Error("Clé Stripe invalide. Elle doit commencer par 'sk_'. Vérifiez vos secrets Supabase.");
+      throw new Error("Clé Stripe invalide (doit commencer par sk_).");
     }
 
     const stripe = new Stripe(stripeKey, {
@@ -52,8 +50,6 @@ Deno.serve(async (req: Request) => {
     
     if (!priceId) throw new Error('PriceId manquant dans la requête.');
 
-    console.log(`🛒 Checkout pour ${user.email} avec la clé: ${stripeKey.substring(0, 7)}...`);
-
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
@@ -72,10 +68,10 @@ Deno.serve(async (req: Request) => {
     });
 
   } catch (error: any) {
-    console.error(`❌ [Checkout Config Error]: ${error.message}`);
+    console.error(`❌ [Stripe Checkout Error]: ${error.message}`);
     return new Response(JSON.stringify({ 
       error: error.message,
-      suggestion: "Vérifiez que STRIPE_SECRET_KEY dans Supabase Secrets commence par sk_test_ ou sk_live_."
+      details: "Assurez-vous que STRIPE_SECRET_KEY est une Secret Key Stripe valide (sk_...) dans votre dashboard Supabase."
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
