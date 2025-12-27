@@ -1,13 +1,7 @@
 
-// Declaration for Deno environment
 declare const Deno: any;
 import Stripe from 'https://esm.sh/stripe@14.10.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') || '', {
-  apiVersion: '2023-10-16',
-  httpClient: Stripe.createFetchHttpClient(),
-});
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,45 +10,36 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req: Request) => {
-  // 1. Gestion du CORS Preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
   try {
-    const authHeader = req.headers.get('Authorization');
-    const apiKey = req.headers.get('apikey');
-
-    if (!authHeader) {
-      console.error("ERREUR : Header Authorization manquant");
-      return new Response(JSON.stringify({ error: 'Authorization header required' }), { status: 401, headers: corsHeaders });
+    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+    if (!stripeKey) {
+      throw new Error("STRIPE_SECRET_KEY manquante. Vérifiez vos 'Edge Function Secrets' dans Supabase.");
     }
 
-    // Création du client admin pour vérifier l'utilisateur si besoin ou client normal avec le JWT
+    const stripe = new Stripe(stripeKey, {
+      apiVersion: '2023-10-16',
+      httpClient: Stripe.createFetchHttpClient(),
+    });
+
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) throw new Error('Header Authorization manquant');
+
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       { global: { headers: { Authorization: authHeader } } }
     );
 
-    // 2. Vérification de l'utilisateur
     const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
-    
-    if (authError || !user) {
-      console.error("ERREUR AUTH INTERNE :", authError?.message);
-      return new Response(JSON.stringify({ error: 'Invalid or expired token', details: authError?.message }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 401,
-      });
-    }
+    if (authError || !user) throw new Error('Session invalide ou expirée');
 
-    // 3. Récupération des paramètres
     const { priceId } = await req.json();
-    if (!priceId) throw new Error('priceId is required');
+    if (!priceId) throw new Error('Identifiant de prix (priceId) requis');
 
-    console.log(`✅ Création session Stripe pour : ${user.email}`);
-
-    // 4. Création de la session Stripe
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
@@ -73,7 +58,7 @@ Deno.serve(async (req: Request) => {
     });
 
   } catch (error: any) {
-    console.error(`❌ EXCEPTION : ${error.message}`);
+    console.error(`[Checkout Error]: ${error.message}`);
     return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
