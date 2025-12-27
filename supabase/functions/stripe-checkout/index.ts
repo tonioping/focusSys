@@ -10,6 +10,7 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req: Request) => {
+  // Gestion CORS
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -17,7 +18,7 @@ Deno.serve(async (req: Request) => {
   try {
     const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
     if (!stripeKey) {
-      throw new Error("STRIPE_SECRET_KEY non configurée. Allez dans Supabase > Edge Functions > Secrets.");
+      throw new Error("STRIPE_SECRET_KEY non configurée dans Supabase.");
     }
 
     const stripe = new Stripe(stripeKey, {
@@ -42,14 +43,17 @@ Deno.serve(async (req: Request) => {
     
     if (!priceId) throw new Error('PriceId manquant dans la requête.');
 
-    console.log(`🛒 Création de session pour ${user.email} (Price: ${priceId})`);
+    // Construction propre des URLs de redirection
+    const origin = req.headers.get('origin') || 'https://focus-system.vercel.app';
+
+    console.log(`🛒 Checkout Request: User=${user.email}, Price=${priceId}`);
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       mode: 'subscription',
-      success_url: `${req.headers.get('origin')}/?success=true`,
-      cancel_url: `${req.headers.get('origin')}/SETTINGS`,
+      success_url: `${origin}/?success=true`,
+      cancel_url: `${origin}/SETTINGS`,
       metadata: {
         supabase_user_id: user.id,
       },
@@ -64,13 +68,11 @@ Deno.serve(async (req: Request) => {
     });
 
   } catch (error: any) {
-    // Logging détaillé pour le développeur dans le dashboard Supabase
     console.error(`❌ [Checkout Error]: ${error.message}`);
-    if (error.raw) console.error("Stripe Raw Error:", JSON.stringify(error.raw));
-
+    
     return new Response(JSON.stringify({ 
       error: error.message,
-      code: error.code || 'unknown'
+      details: error.raw?.message || "Erreur Stripe inconnue"
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,

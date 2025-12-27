@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { IconSparkles, IconCheckCircle, IconX } from './ui/Icons';
+import { IconSparkles, IconCheckCircle, IconX, IconAlertTriangle } from './ui/Icons';
 import { useData } from '../context/DataContext';
 import { supabase } from '../services/supabaseClient';
 
@@ -12,7 +12,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     const { plan, notify } = useData();
     const [isLoading, setIsLoading] = useState(false);
 
-    // Identifiant de prix Stripe validé pour le plan à 4,90€/mois
+    // Identifiant de prix Stripe mis à jour : 4,90€/mois
     const STRIPE_PRICE_ID = 'price_1SiaH3IrnpQPLsRPW4mfqnSu'; 
 
     const handleUpgrade = async () => {
@@ -20,22 +20,37 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         setIsLoading(true);
         
         try {
+            console.log("🚀 Lancement du checkout avec l'ID:", STRIPE_PRICE_ID);
+            
+            // Invocation de l'Edge Function
             const { data, error } = await supabase.functions.invoke('stripe-checkout', {
                 body: { priceId: STRIPE_PRICE_ID }
             });
 
-            if (error) throw error;
+            // Si Supabase retourne une erreur de fonction (4xx, 5xx)
+            if (error) {
+                let errorMessage = "Erreur serveur (400). Vérifiez que le prix existe dans votre compte Stripe.";
+                
+                // Essayer d'extraire le message d'erreur JSON si disponible
+                try {
+                    const body = await error.context.json();
+                    if (body && body.error) errorMessage = body.error;
+                } catch (e) {
+                    // Fallback sur le message d'erreur standard
+                    errorMessage = error.message || errorMessage;
+                }
+                
+                throw new Error(errorMessage);
+            }
 
             if (data?.url) {
                 window.location.href = data.url;
-            } else if (data?.error) {
-                throw new Error(data.error);
             } else {
-                throw new Error("Réponse invalide du serveur de paiement.");
+                throw new Error("Réponse invalide du service de paiement.");
             }
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
-            notify(`Erreur : ${error.message || "Problème lors du paiement."}`, "error");
+            notify(`Échec : ${error.message}`, "error");
         } finally {
             setIsLoading(false);
         }
@@ -51,7 +66,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </button>
 
                 <div className="grid grid-cols-1 md:grid-cols-2">
-                    {/* Colonne Plan Gratuit */}
+                    {/* Colonne Free */}
                     <div className="p-12 border-r border-slate-100 dark:border-white/5 bg-slate-50/30 dark:bg-transparent">
                         <div className="mb-8">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Statut Actuel</h3>
@@ -68,7 +83,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                         <div className="w-full py-4 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 font-bold uppercase tracking-widest text-center text-[10px]">Plan Actif</div>
                     </div>
 
-                    {/* Colonne Plan Pro */}
+                    {/* Colonne Pro */}
                     <div className="p-12 bg-primary/[0.03] relative overflow-hidden flex flex-col">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -z-10"></div>
                         
@@ -86,10 +101,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                             <FeatureItem active={true} pro={true} text="Coach IA (Gemini 3)" />
                             <FeatureItem active={true} pro={true} text="Analytics haute précision" />
                         </ul>
-
-                        <div className="text-2xl font-black mb-4 text-slate-900 dark:text-white">
-                            4,90€<span className="text-sm font-bold text-slate-400">/mois</span>
-                        </div>
+                        <div className="text-2xl font-black mb-4 text-slate-900 dark:text-white">4,90€<span className="text-sm font-bold text-slate-400">/mois</span></div>
                         
                         <button 
                             onClick={handleUpgrade}
