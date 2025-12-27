@@ -25,11 +25,15 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             });
 
             if (error) {
-                // Tentative d'extraction du message d'erreur JSON renvoyé par la fonction
                 let errorMessage = error.message;
                 try {
                     const errorDetails = await error.context?.json();
-                    if (errorDetails?.error) errorMessage = errorDetails.error;
+                    if (errorDetails?.error) {
+                        errorMessage = errorDetails.error;
+                        if (errorDetails.suggestion) {
+                            console.warn("💡 Suggestion de correction:", errorDetails.suggestion);
+                        }
+                    }
                 } catch (e) { /* ignore parse error */ }
                 
                 throw new Error(errorMessage);
@@ -44,8 +48,7 @@ const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             }
         } catch (error: any) {
             console.error("Stripe Checkout Error:", error);
-            // On affiche le message exact (ex: "Clé invalide mk_...") pour aider l'utilisateur
-            notify(`Paiement : ${error.message}`, "error");
+            notify(error.message, "error");
         } finally {
             setIsLoading(false);
         }

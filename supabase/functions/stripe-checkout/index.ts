@@ -15,12 +15,18 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    // Récupération et nettoyage de la clé (trim supprime les espaces/new-lines invisibles)
     const rawKey = Deno.env.get('STRIPE_SECRET_KEY');
     const stripeKey = rawKey?.trim();
     
     if (!stripeKey) {
-      throw new Error("Clé STRIPE_SECRET_KEY manquante dans Supabase.");
+      throw new Error("Clé STRIPE_SECRET_KEY manquante dans Supabase > Edge Functions > Secrets.");
+    }
+
+    // DIAGNOSTIC DE LONGUEUR
+    // Une clé Stripe sk_live fait généralement moins de 110 caractères.
+    // Une clé Supabase (JWT) fait généralement plus de 150 caractères.
+    if (stripeKey.length > 130) {
+      throw new Error(`La clé fournie est trop longue (${stripeKey.length} chars). Vous avez probablement copié une clé Supabase (Anon/Service Role) au lieu de la clé Stripe Secret Key.`);
     }
     
     if (stripeKey.startsWith('mk_')) {
@@ -28,8 +34,10 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!stripeKey.startsWith('sk_')) {
-      throw new Error(`Format de clé invalide. La clé commence par '${stripeKey.substring(0, 3)}' au lieu de 'sk_'.`);
+      throw new Error(`Format de clé invalide. La clé commence par '${stripeKey.substring(0, 7)}...' au lieu de 'sk_'.`);
     }
+
+    console.log(`Initialisation Stripe avec clé finissant par ...${stripeKey.slice(-4)} (Longueur: ${stripeKey.length})`);
 
     const stripe = new Stripe(stripeKey, {
       apiVersion: '2023-10-16',
@@ -69,10 +77,12 @@ Deno.serve(async (req: Request) => {
     });
 
   } catch (error: any) {
-    console.error(`❌ [Stripe Error]: ${error.message}`);
+    console.error(`❌ [Stripe Configuration Error]: ${error.message}`);
+    
+    // Retourne l'erreur précise au frontend
     return new Response(JSON.stringify({ 
       error: error.message,
-      hint: "Vérifiez qu'il n'y a pas d'espaces dans votre secret STRIPE_SECRET_KEY sur Supabase."
+      suggestion: "Vérifiez vos secrets Supabase. Assurez-vous que STRIPE_SECRET_KEY contient bien la 'Secret Key' de votre Dashboard Stripe (sk_live_...) et non une clé Supabase."
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
