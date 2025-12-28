@@ -4,7 +4,7 @@ import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
 import FocusTimer from '../components/FocusTimer';
 import FocusStats from '../components/FocusStats';
-import { IconPlus, IconTarget, IconLayout, IconSparkles, IconCalendar, IconAlertTriangle, IconX, IconCheckCircle } from '../components/ui/Icons';
+import { IconPlus, IconTarget, IconLayout, IconSparkles, IconCalendar, IconAlertTriangle, IconX, IconCheckCircle, IconChevronLeft, IconChevronRight } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface TodayViewProps {
@@ -31,16 +31,40 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
       return projects.find(p => p.id === id)?.name || null;
   }
 
+  // Fonction utilitaire pour obtenir le lundi de la semaine
+  const getStartOfWeek = (d: Date) => {
+      const date = new Date(d);
+      const day = date.getDay();
+      const diff = date.getDate() - day + (day === 0 ? -6 : 1); // Ajuster au Lundi
+      date.setDate(diff);
+      date.setHours(0, 0, 0, 0);
+      return date;
+  };
+
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => getStartOfWeek(new Date()));
   const todayStr = useMemo(() => new Date().toDateString(), []);
+
+  const handlePrevWeek = () => {
+      const newDate = new Date(currentWeekStart);
+      newDate.setDate(newDate.getDate() - 7);
+      setCurrentWeekStart(newDate);
+  };
+
+  const handleNextWeek = () => {
+      const newDate = new Date(currentWeekStart);
+      newDate.setDate(newDate.getDate() + 7);
+      setCurrentWeekStart(newDate);
+  };
+  
+  const handleToday = () => {
+      setCurrentWeekStart(getStartOfWeek(new Date()));
+  };
 
   // Calcul du planning de la semaine
   const weekPlanning = useMemo(() => {
-    const startOfWeek = new Date();
-    const day = startOfWeek.getDay();
-    const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
-    startOfWeek.setDate(diff);
-    startOfWeek.setHours(0,0,0,0);
-
+    // On utilise currentWeekStart au lieu de new Date()
+    const startOfWeek = new Date(currentWeekStart);
+    
     const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
     
     return Array.from({ length: 7 }).map((_, i) => {
@@ -56,7 +80,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
             tasks: dayTasks
         };
     });
-  }, [items, todayStr]);
+  }, [items, currentWeekStart, todayStr]);
 
   const focusStats = useMemo(() => {
     const completedToday = items.filter(item => {
@@ -195,6 +219,14 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
             <div className="flex items-center gap-3 mb-6">
                 <IconCalendar className="w-4 h-4 text-primary/40" />
                 <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Calendrier</h3>
+                
+                {/* Navigation Controls - Identique à ProjectDetailView */}
+                <div className="flex items-center gap-1 ml-4 bg-white/5 rounded-lg p-0.5 border border-white/5">
+                  <button onClick={handlePrevWeek} className="p-1 hover:bg-white/10 rounded-md text-slate-400 hover:text-white transition-colors"><IconChevronLeft className="w-4 h-4" /></button>
+                  <button onClick={handleToday} className="px-2 text-[10px] font-bold text-slate-400 hover:text-white transition-colors uppercase">Auj.</button>
+                  <button onClick={handleNextWeek} className="p-1 hover:bg-white/10 rounded-md text-slate-400 hover:text-white transition-colors"><IconChevronRight className="w-4 h-4" /></button>
+                </div>
+
                 <div className="h-[1px] flex-1 bg-white/5"></div>
             </div>
 
