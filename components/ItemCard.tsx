@@ -22,6 +22,9 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
   const [editPriority, setEditPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>(item.priority);
   const [editEstimated, setEditEstimated] = useState(item.estimatedTime?.toString() || '');
 
+  // Identifier si c'est une tâche de projet (pour le tooltip Kanban)
+  const isProjectTask = !!item.projectId;
+
   const handleSaveEdit = (e: React.FormEvent) => {
       e.preventDefault();
       onUpdateDetails(item.id, { 
@@ -97,21 +100,23 @@ const ItemCard = memo(({ item, projects = [], projectName, isCompact = false, on
       onDragStart={(e) => e.dataTransfer.setData('text/plain', item.id)}
       className={`group relative flex flex-col bg-surface border border-white/5 rounded-2xl transition-all duration-300 hover:shadow-2xl hover:border-primary/20 hover:-translate-y-1 ${isCompact ? 'p-3' : 'p-5'} ${item.state === ItemState.DONE ? 'opacity-60' : ''}`}
     >
-      {/* DRAG TOOLTIP */}
-      <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-0 pointer-events-none z-[60]">
-          <div className="bg-slate-900 text-white text-[9px] font-bold py-1.5 px-3 rounded-xl shadow-xl border border-white/10 whitespace-nowrap flex items-center gap-2 backdrop-blur-md">
-             <div className="grid grid-cols-2 gap-0.5 opacity-50">
-                 <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
-                 <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
-                 <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
-                 <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
-                 <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
-                 <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
-             </div>
-             <span>Glisser pour déplacer</span>
+      {/* DRAG TOOLTIP - Uniquement pour les tâches de projet (Kanban) */}
+      {isProjectTask && (
+          <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-0 pointer-events-none z-[60]">
+              <div className="bg-slate-900 text-white text-[9px] font-bold py-1.5 px-3 rounded-xl shadow-xl border border-white/10 whitespace-nowrap flex items-center gap-2 backdrop-blur-md">
+                 <div className="grid grid-cols-2 gap-0.5 opacity-50">
+                     <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
+                     <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
+                     <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
+                     <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
+                     <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
+                     <div className="w-0.5 h-0.5 bg-white rounded-full"></div>
+                 </div>
+                 <span>Glisser : Prêt → En cours → Fini</span>
+              </div>
+              <div className="w-2 h-2 bg-slate-900 transform rotate-45 absolute -bottom-1 left-1/2 -translate-x-1/2 border-b border-r border-white/10"></div>
           </div>
-          <div className="w-2 h-2 bg-slate-900 transform rotate-45 absolute -bottom-1 left-1/2 -translate-x-1/2 border-b border-r border-white/10"></div>
-      </div>
+      )}
 
       <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
