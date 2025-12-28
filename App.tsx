@@ -12,6 +12,7 @@ import AnalyticsView from './pages/AnalyticsView.tsx';
 import LegalView from './pages/LegalView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
+import LandingPage from './pages/LandingPage.tsx';
 import CookieBanner from './components/CookieBanner.tsx';
 import { supabase, isConfigured, clearAllAuth } from './services/supabaseClient.ts';
 import { DataProvider, useData } from './context/DataContext.tsx';
@@ -83,6 +84,7 @@ const App: React.FC = () => {
   const [isSetup, setIsSetup] = useState<boolean>(!!isConfigured());
   const [session, setSession] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [showAuth, setShowAuth] = useState(false);
   
   useEffect(() => {
     if (!isSetup) {
@@ -100,14 +102,12 @@ const App: React.FC = () => {
                 return;
             }
 
-            // On vérifie aussi le user pour être sûr que le JWT est valide
             const { error: userError } = await supabase.auth.getUser();
             if (userError) throw userError;
 
             setSession(session);
         } catch (err: any) {
             console.error("Critical Auth Sync Error:", err);
-            // Détection du crash spécifique de session ID
             const isSessionCorrupt = 
                 err.status === 403 || 
                 err.status === 401 || 
@@ -129,6 +129,7 @@ const App: React.FC = () => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, newSession: any) => {
       if (event === 'SIGNED_OUT') {
           setSession(null);
+          setShowAuth(false);
       } else {
           setSession(newSession);
       }
@@ -146,7 +147,13 @@ const App: React.FC = () => {
   );
 
   if (!isSetup) return <SetupView onConfigured={() => setIsSetup(true)} />;
-  if (!session) return <AuthView />;
+  
+  if (!session) {
+    if (showAuth) {
+      return <AuthView onBack={() => setShowAuth(false)} />;
+    }
+    return <LandingPage onLogin={() => setShowAuth(true)} />;
+  }
 
   return (
     <DataProvider>

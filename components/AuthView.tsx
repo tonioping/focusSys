@@ -1,9 +1,13 @@
 
 import React, { useState } from 'react';
 import { supabase } from '../services/supabaseClient.ts';
-import { IconSparkles, IconAlertTriangle, IconCheckCircle } from './ui/Icons.tsx';
+import { IconSparkles, IconAlertTriangle, IconCheckCircle, IconX } from './ui/Icons.tsx';
 
-const AuthView: React.FC = () => {
+interface AuthViewProps {
+  onBack?: () => void;
+}
+
+const AuthView: React.FC<AuthViewProps> = ({ onBack }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -55,6 +59,15 @@ const AuthView: React.FC = () => {
       
       {/* Noise Texture */}
       <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[url('https://grainy-gradients.vercel.app/noise.svg')]"></div>
+
+      {onBack && (
+        <button 
+          onClick={onBack}
+          className="absolute top-8 left-8 z-50 flex items-center gap-2 text-slate-500 hover:text-white transition-colors text-xs font-black uppercase tracking-widest"
+        >
+          <IconX className="w-4 h-4" /> Retour accueil
+        </button>
+      )}
 
       <div className="w-full max-w-md relative z-10 animate-fade-in">
         <div className="text-center mb-10">
