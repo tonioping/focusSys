@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { IconSparkles, IconTarget, IconLayout, IconMap, IconCheckCircle, IconX } from '../components/ui/Icons';
 
 interface LandingPageProps {
   onLogin: () => void;
@@ -7,244 +8,233 @@ interface LandingPageProps {
 
 const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
   return (
-    <div className="h-full w-full overflow-y-auto bg-[#0B0F19] text-white font-sans selection:bg-orange-500 selection:text-black scroll-smooth">
+    <div className="h-full w-full overflow-y-auto bg-[#0B1120] text-slate-200 font-sans selection:bg-primary/30 scroll-smooth">
       <style>{`
-        .text-glow-orange {
-            text-shadow: 0 0 20px rgba(249, 115, 22, 0.4);
-        }
-        .card-glass {
-            background: rgba(255, 255, 255, 0.03);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-        }
-        @keyframes pulse-soft {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-        .animate-pulse-soft {
-            animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
-        
-        /* Custom Scrollbar */
+        /* Custom Scrollbar adaptée au thème original */
         ::-webkit-scrollbar {
           width: 8px;
         }
         ::-webkit-scrollbar-track {
-          background: #0B0F19; 
+          background: #0B1120; 
         }
         ::-webkit-scrollbar-thumb {
           background: #1e293b; 
           border-radius: 4px;
         }
         ::-webkit-scrollbar-thumb:hover {
-          background: #f97316; 
+          background: #4f46e5; 
         }
       `}</style>
-
-      {/* NAVIGATION */}
-      <nav className="fixed w-full z-50 bg-[#0B0F19]/80 backdrop-blur-md border-b border-white/5">
-        <div className="container mx-auto px-6 py-4 flex justify-between items-center">
-            <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-orange-500 rounded flex items-center justify-center shadow-[0_0_15px_rgba(249,115,22,0.4)]">
-                    <span className="text-black font-black text-xs">FS</span>
-                </div>
-                <span className="font-black uppercase tracking-tighter text-xl italic">Focus<span className="text-orange-500">Sys</span></span>
+      
+      {/* HEADER */}
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#0B1120]/80 backdrop-blur-md border-b border-white/5">
+        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-primary to-secondary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
+              <span className="font-bold text-white text-lg">FS</span>
             </div>
-            <div className="hidden md:flex gap-8 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
-                <a href="#features" className="hover:text-orange-500 transition-colors">Focus Engine</a>
-                <a href="#comparaison" className="hover:text-orange-500 transition-colors">Performance</a>
-                <a href="#analyse" className="hover:text-orange-500 transition-colors">Analyse</a>
-            </div>
-            <button onClick={onLogin} className="px-5 py-2 border border-orange-500/50 text-orange-500 hover:bg-orange-500 hover:text-black transition-all rounded font-bold uppercase text-[10px] tracking-widest">
-                Start Free
+            <span className="font-bold text-xl tracking-tight text-white hidden sm:block">Focus System</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <a href="#pricing" className="text-sm font-medium text-slate-400 hover:text-white transition-colors hidden md:block">Tarifs</a>
+            <button 
+              onClick={onLogin}
+              className="bg-white text-slate-900 px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-200 transition-all active:scale-95"
+            >
+              Connexion
             </button>
+          </div>
         </div>
       </nav>
 
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden pt-32 pb-20 md:pt-48 md:pb-32">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-orange-500/10 blur-[120px] rounded-full pointer-events-none"></div>
-        <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-blue-500/5 blur-[120px] rounded-full pointer-events-none"></div>
-
-        <div className="container mx-auto px-6 relative z-10 text-center">
-            <div className="inline-flex items-center px-3 py-1 mb-8 rounded-full border border-orange-500/30 bg-orange-500/10">
-                <span className="text-[10px] font-bold tracking-[0.2em] text-orange-500 uppercase">Maker Pro Performance System</span>
-            </div>
-
-            <h1 className="text-5xl md:text-8xl font-black tracking-tighter mb-8 uppercase italic leading-[0.85]">
-                Transforme ton focus en <br/>
-                <span className="text-orange-500 not-italic text-glow-orange">performance réelle.</span>
-            </h1>
-
-            <p className="max-w-2xl mx-auto text-lg md:text-xl text-gray-400 mb-12 leading-relaxed">
-                Focus-Sys est un <strong className="text-white font-semibold">Focus Engine</strong> conçu pour les makers et solopreneurs qui veulent réduire leur charge mentale et livrer chaque semaine.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
-                <button onClick={onLogin} className="w-full sm:w-auto px-10 py-5 bg-orange-500 hover:bg-orange-400 text-black font-black rounded transition-all transform hover:scale-105 uppercase tracking-widest text-sm shadow-[0_0_30px_rgba(249,115,22,0.3)]">
-                    Activer mon Focus Engine
-                </button>
-                <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest italic opacity-60">
-                    — No CC. Conçu pour ceux qui produisent.
-                </span>
-            </div>
+      <section className="relative pt-40 pb-20 md:pt-52 md:pb-32 px-6 overflow-hidden">
+        {/* Background Gradients */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[600px] bg-primary/20 rounded-full blur-[120px] -z-10 pointer-events-none opacity-50"></div>
+        
+        <div className="max-w-5xl mx-auto text-center">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 mb-8 animate-fade-in">
+            <IconSparkles className="w-4 h-4 text-amber-400" />
+            <span className="text-xs font-bold uppercase tracking-widest text-amber-400">Maker Pro Edition</span>
+          </div>
+          
+          <h1 className="text-5xl md:text-7xl font-black text-white tracking-tight mb-8 leading-[1.1] animate-slide-up">
+            Ne gérez plus vos tâches. <br/>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Accomplissez-les.</span>
+          </h1>
+          
+          <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-12 leading-relaxed animate-slide-up" style={{ animationDelay: '0.1s' }}>
+            L'OS de productivité radical pour les développeurs et les makers. 
+            Combinez Mind Mapping, contraintes WIP et Intelligence Artificielle pour expédier vos projets.
+          </p>
+          
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-slide-up" style={{ animationDelay: '0.2s' }}>
+            <button 
+              onClick={onLogin}
+              className="w-full sm:w-auto px-8 py-4 bg-primary text-white text-sm font-black uppercase tracking-widest rounded-2xl shadow-[0_0_30px_rgba(79,70,229,0.4)] hover:scale-105 transition-transform"
+            >
+              Commencer Gratuitement
+            </button>
+            <a href="#features" className="w-full sm:w-auto px-8 py-4 bg-white/5 border border-white/10 text-white text-sm font-black uppercase tracking-widest rounded-2xl hover:bg-white/10 transition-colors">
+              Découvrir le système
+            </a>
+          </div>
         </div>
       </section>
 
-      {/* FEATURES SECTION */}
-      <section id="features" className="py-24 bg-[#080B12]">
-        <div className="container mx-auto px-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                
-                {/* Charge Mentale */}
-                <div className="group p-8 rounded-2xl card-glass hover:border-orange-500/30 transition-all">
-                    <div className="w-12 h-12 bg-orange-500/10 rounded-lg flex items-center justify-center mb-6 text-orange-500 group-hover:scale-110 transition-transform">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+      {/* UI PREVIEW */}
+      <section className="px-4 mb-32">
+        <div className="max-w-6xl mx-auto relative group">
+            <div className="absolute -inset-1 bg-gradient-to-r from-primary via-purple-500 to-secondary rounded-[2.5rem] opacity-30 blur-xl group-hover:opacity-50 transition-opacity duration-1000"></div>
+            <div className="relative bg-[#0F172A] border border-white/10 rounded-[2rem] overflow-hidden shadow-2xl aspect-[16/9] flex items-center justify-center">
+                 {/* Abstract UI representation */}
+                 <div className="w-full h-full p-8 grid grid-cols-12 gap-6 opacity-80">
+                    <div className="col-span-3 hidden md:flex flex-col gap-4 border-r border-white/5 pr-6">
+                        <div className="h-10 w-full bg-white/5 rounded-xl"></div>
+                        <div className="h-8 w-3/4 bg-white/5 rounded-lg"></div>
+                        <div className="h-8 w-full bg-white/5 rounded-lg"></div>
+                        <div className="h-8 w-5/6 bg-white/5 rounded-lg"></div>
+                        <div className="mt-auto h-20 w-full bg-gradient-to-br from-amber-500/20 to-orange-600/20 rounded-2xl border border-amber-500/20"></div>
                     </div>
-                    <h3 className="text-lg font-black mb-3 uppercase italic tracking-tight">Charge mentale</h3>
-                    <p className="text-gray-400 text-sm leading-relaxed">Maîtrise ton flux en limitant tes priorités. Moins de bruit, plus d'exécution concrète.</p>
-                </div>
-
-                {/* Focus Score */}
-                <div className="group p-8 rounded-2xl card-glass hover:border-orange-500/30 transition-all">
-                    <div className="w-12 h-12 bg-orange-500/10 rounded-lg flex items-center justify-center mb-6 text-orange-500 group-hover:scale-110 transition-transform">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    <div className="col-span-12 md:col-span-9 flex flex-col gap-6">
+                        <div className="flex justify-between items-end">
+                            <div className="h-16 w-1/2 bg-white/5 rounded-2xl"></div>
+                            <div className="h-24 w-1/3 bg-white/5 rounded-2xl border border-primary/20"></div>
+                        </div>
+                        <div className="flex-1 bg-white/5 rounded-2xl border border-white/5 p-6 grid grid-cols-3 gap-6">
+                             <div className="bg-[#0B1120] rounded-xl border border-white/5"></div>
+                             <div className="bg-[#0B1120] rounded-xl border border-primary/30 relative overflow-hidden">
+                                <div className="absolute inset-0 bg-primary/5"></div>
+                             </div>
+                             <div className="bg-[#0B1120] rounded-xl border border-white/5"></div>
+                        </div>
                     </div>
-                    <h3 className="text-lg font-black mb-3 uppercase italic tracking-tight">Focus Score</h3>
-                    <p className="text-gray-400 text-sm leading-relaxed">Un algorithme qui mesure ton efficience réelle quotidienne par rapport à ton potentiel.</p>
-                </div>
-
-                {/* Mind Map */}
-                <div className="group p-8 rounded-2xl card-glass hover:border-orange-500/30 transition-all">
-                    <div className="w-12 h-12 bg-orange-500/10 rounded-lg flex items-center justify-center mb-6 text-orange-500 group-hover:scale-110 transition-transform">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.172-1.172a4 4 0 115.656 5.656L17 13"></path></svg>
-                    </div>
-                    <h3 className="text-lg font-black mb-3 uppercase italic tracking-tight">Mind Map</h3>
-                    <p className="text-gray-400 text-sm leading-relaxed">Connecte tes idées à tes projets pour une architecture de production sans friction.</p>
-                </div>
-
-                {/* Analyse */}
-                <div id="analyse" className="group p-8 rounded-2xl card-glass hover:border-orange-500/30 transition-all">
-                    <div className="w-12 h-12 bg-orange-500/10 rounded-lg flex items-center justify-center mb-6 text-orange-500 group-hover:scale-110 transition-transform">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
-                    </div>
-                    <h3 className="text-lg font-black mb-3 uppercase italic tracking-tight">Analyse</h3>
-                    <p className="text-gray-400 text-sm leading-relaxed">Visualise où va ton énergie et ajuste ton système pour une performance continue.</p>
-                </div>
-            </div>
-        </div>
-      </section>
-
-      {/* COMPARAISON SECTION */}
-      <section id="comparaison" className="py-24 bg-[#0B0F19]">
-        <div className="container mx-auto px-6 text-center">
-            <h2 className="text-3xl md:text-5xl font-black uppercase italic mb-16 leading-tight">
-                Arrête d'organiser. <br className="md:hidden"/> <span className="text-orange-500 not-italic">Commence à produire.</span>
-            </h2>
-
-            <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-px bg-white/10 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
-                {/* Old Way */}
-                <div className="bg-[#0D111C] p-10 text-left">
-                    <div className="text-gray-600 font-black uppercase tracking-[0.2em] text-[10px] mb-8">Outils Classiques</div>
-                    <ul className="space-y-8">
-                        <li className="flex flex-col opacity-40">
-                            <span className="font-bold text-sm uppercase tracking-wider text-white">Gèrent des listes</span>
-                            <span class="text-xs text-gray-500 mt-1">Accumulation infinie de tâches sans direction claire.</span>
-                        </li>
-                        <li className="flex flex-col opacity-40">
-                            <span class="font-bold text-sm uppercase tracking-wider text-white">Encouragent l'empilement</span>
-                            <span class="text-xs text-gray-500 mt-1">Sensation constante de surcharge et de retard.</span>
-                        </li>
-                        <li className="flex flex-col opacity-40">
-                            <span class="font-bold text-sm uppercase tracking-wider text-white">Mesurent l'activité</span>
-                            <span class="text-xs text-gray-500 mt-1">On se sent occupé, mais on ne livre rien de concret.</span>
-                        </li>
-                    </ul>
-                </div>
-                {/* New Way */}
-                <div className="bg-[#0F131E] p-10 text-left relative border-t-4 md:border-t-0 md:border-l-4 border-orange-500">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/5 blur-3xl rounded-full"></div>
-                    <div className="text-orange-500 font-black uppercase tracking-[0.2em] text-[10px] mb-8 flex items-center">
-                        <span className="w-2 h-2 bg-orange-500 rounded-full mr-2 animate-pulse"></span> Focus-Sys
-                    </div>
-                    <ul className="space-y-8">
-                        <li className="flex flex-col">
-                            <span className="font-bold text-sm uppercase tracking-wider text-white italic">Gère ton système cognitif</span>
-                            <span class="text-xs text-gray-400 mt-1">Structure tes idées via le Mind Map pour agir sans friction.</span>
-                        </li>
-                        <li className="flex flex-col">
-                            <span className="font-bold text-sm uppercase tracking-wider text-white italic text-glow-orange">Limite la dispersion</span>
-                            <span class="text-xs text-gray-400 mt-1 text-orange-500/80 italic font-medium">Le Focus Engine force le flux optimal (Rule of 3).</span>
-                        </li>
-                        <li className="flex flex-col">
-                            <span className="font-bold text-sm uppercase tracking-wider text-white italic">Mesure la performance</span>
-                            <span class="text-xs text-gray-400 mt-1">Analyse basée sur l'efficience réelle, pas le temps de présence.</span>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-      </section>
-
-      {/* FINAL CTA */}
-      <section className="py-24">
-        <div className="container mx-auto px-6">
-            <div className="card-glass rounded-[2rem] p-12 md:p-24 text-center relative overflow-hidden border border-orange-500/20">
-                <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-orange-500/10 blur-[100px] rounded-full pointer-events-none"></div>
-                <div className="absolute -top-24 -left-24 w-80 h-80 bg-blue-500/5 blur-[100px] rounded-full pointer-events-none"></div>
-                
-                <h2 className="text-4xl md:text-7xl font-black uppercase italic mb-10 relative z-10 leading-[0.9]">
-                    Prêt à activer ton <br/><span class="text-orange-500 not-italic">Focus Engine ?</span>
-                </h2>
-                
-                <div className="relative z-10 flex flex-col items-center gap-8">
-                    <button onClick={onLogin} className="w-full sm:w-auto px-12 py-6 bg-orange-500 hover:bg-orange-400 text-black font-black rounded transition-all transform hover:scale-105 uppercase tracking-[0.2em] text-sm shadow-[0_0_50px_rgba(249,115,22,0.2)]">
-                        Join the beta — Maker Pro
+                 </div>
+                 <div className="absolute inset-0 flex items-center justify-center">
+                    <button onClick={onLogin} className="px-8 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-full text-white font-bold hover:bg-white/20 transition-all flex items-center gap-2 group-hover:scale-110">
+                        <IconLayout className="w-5 h-5" /> Explorer l'interface
                     </button>
-                    <p className="text-[10px] text-gray-500 uppercase tracking-[0.4em] font-black opacity-60 flex items-center gap-3">
-                        <span className="w-1 h-1 bg-gray-600 rounded-full"></span>
-                        V1.0 INITIAL RELEASE
-                        <span className="w-1 h-1 bg-gray-600 rounded-full"></span>
-                    </p>
+                 </div>
+            </div>
+        </div>
+      </section>
+
+      {/* FEATURES */}
+      <section id="features" className="py-24 px-6 relative">
+        <div className="max-w-7xl mx-auto">
+            <div className="text-center mb-20">
+                <h2 className="text-3xl md:text-5xl font-black text-white mb-6">Un Workflow <span className="text-primary">Supérieur.</span></h2>
+                <p className="text-slate-400 max-w-2xl mx-auto">La plupart des outils vous noient sous les listes. Focus System vous force à prioriser.</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <FeatureCard 
+                    icon={<IconTarget className="w-8 h-8 text-primary" />}
+                    title="Limite WIP Radicale"
+                    desc="Vous ne pouvez pas avoir plus de 3 tâches en cours. Finissez avant de commencer autre chose. Le système vous bloque physiquement."
+                />
+                <FeatureCard 
+                    icon={<IconMap className="w-8 h-8 text-secondary" />}
+                    title="Atelier Visuel HD"
+                    desc="Transformez vos idées en plans d'action avec notre moteur de Mind Mapping infini intégré nativement aux tâches."
+                />
+                <FeatureCard 
+                    icon={<IconSparkles className="w-8 h-8 text-amber-500" />}
+                    title="Assistant IA Natif"
+                    desc="Utilisez Gemini pour décomposer une tâche complexe en sous-étapes ou obtenir un audit de votre productivité."
+                />
+            </div>
+        </div>
+      </section>
+
+      {/* SOCIAL PROOF / STATS */}
+      <section className="py-20 border-y border-white/5 bg-white/[0.02]">
+        <div className="max-w-5xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-12 text-center">
+            <div>
+                <div className="text-4xl font-black text-white mb-2">3</div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Slots Focus Max</div>
+            </div>
+            <div>
+                <div className="text-4xl font-black text-white mb-2">∞</div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Projets (Pro)</div>
+            </div>
+            <div>
+                <div className="text-4xl font-black text-white mb-2">AI</div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Powered</div>
+            </div>
+            <div>
+                <div className="text-4xl font-black text-white mb-2">100%</div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Offline Ready</div>
+            </div>
+        </div>
+      </section>
+
+      {/* PRICING */}
+      <section id="pricing" className="py-32 px-6">
+        <div className="max-w-5xl mx-auto">
+             <div className="text-center mb-16">
+                <h2 className="text-3xl md:text-5xl font-black text-white mb-6">Investissez dans votre <span className="text-amber-500">Focus.</span></h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                {/* FREE */}
+                <div className="bg-slate-900/50 border border-white/10 rounded-[2.5rem] p-10 hover:border-white/20 transition-all">
+                    <h3 className="text-2xl font-bold text-white mb-2">Starter</h3>
+                    <div className="text-4xl font-black text-slate-500 mb-6">0€</div>
+                    <ul className="space-y-4 mb-8">
+                        <li className="flex gap-3 text-slate-300 text-sm"><IconCheckCircle className="w-5 h-5 text-emerald-500" /> 1 Projet Actif</li>
+                        <li className="flex gap-3 text-slate-300 text-sm"><IconCheckCircle className="w-5 h-5 text-emerald-500" /> Gestion WIP (Max 3)</li>
+                        <li className="flex gap-3 text-slate-300 text-sm"><IconCheckCircle className="w-5 h-5 text-emerald-500" /> 3 Idées en Inbox</li>
+                        <li className="flex gap-3 text-slate-500 text-sm"><IconX className="w-5 h-5" /> Pas de Mind Map</li>
+                        <li className="flex gap-3 text-slate-500 text-sm"><IconX className="w-5 h-5" /> Pas d'IA</li>
+                    </ul>
+                    <button onClick={onLogin} className="w-full py-4 rounded-xl border border-white/10 text-white font-bold hover:bg-white/5 transition-colors">
+                        Créer un compte
+                    </button>
+                </div>
+
+                {/* PRO */}
+                <div className="bg-slate-900 border border-amber-500/30 rounded-[2.5rem] p-12 relative overflow-hidden shadow-2xl shadow-amber-900/20 scale-105">
+                    <div className="absolute top-0 right-0 bg-amber-500 text-white text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-bl-2xl">
+                        Populaire
+                    </div>
+                    <h3 className="text-2xl font-bold text-white mb-2">Maker Pro</h3>
+                    <div className="text-5xl font-black text-white mb-6">4,90€ <span className="text-lg text-slate-500 font-normal">/mois</span></div>
+                    <p className="text-amber-500 text-xs font-bold uppercase tracking-widest mb-8">Tout illimité + Intelligence Artificielle</p>
+                    
+                    <ul className="space-y-4 mb-10">
+                        <li className="flex gap-3 text-white text-sm"><IconCheckCircle className="w-5 h-5 text-amber-500" /> Projets Illimités</li>
+                        <li className="flex gap-3 text-white text-sm"><IconCheckCircle className="w-5 h-5 text-amber-500" /> Mind Mapping Infini HD</li>
+                        <li className="flex gap-3 text-white text-sm"><IconCheckCircle className="w-5 h-5 text-amber-500" /> Assistant IA (Gemini)</li>
+                        <li className="flex gap-3 text-white text-sm"><IconCheckCircle className="w-5 h-5 text-amber-500" /> Analytics Avancés</li>
+                    </ul>
+                    <button onClick={onLogin} className="w-full py-4 rounded-xl bg-amber-500 text-white font-black uppercase tracking-widest shadow-lg shadow-amber-500/20 hover:bg-amber-400 transition-colors">
+                        Devenir Pro
+                    </button>
                 </div>
             </div>
         </div>
       </section>
 
       {/* FOOTER */}
-      <footer className="py-16 border-t border-white/5 bg-[#080B12]">
-        <div className="container mx-auto px-6">
-            <div className="flex flex-col md:flex-row justify-between items-center gap-12">
-                <div className="text-center md:text-left">
-                    <div className="flex items-center gap-3 mb-6 justify-center md:justify-start">
-                        <div className="w-8 h-8 bg-orange-500 rounded flex items-center justify-center">
-                            <span className="text-black font-black text-xs">FS</span>
-                        </div>
-                        <span className="font-black uppercase tracking-tighter text-2xl italic">Focus<span class="text-orange-500">Sys</span></span>
-                    </div>
-                    <p className="text-[10px] text-gray-600 uppercase tracking-[0.3em] font-black italic">Performance Engine for High-Output Makers.</p>
-                </div>
-
-                <div className="flex flex-col items-center md:items-end gap-6">
-                    <div className="flex items-center gap-4 px-5 py-2.5 rounded-full border border-white/5 bg-white/5 shadow-inner">
-                        <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse-soft shadow-[0_0_8px_rgba(34,197,94,0.6)]"></span>
-                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">Engine Operational</span>
-                    </div>
-                    <div className="flex gap-8 text-[10px] font-black text-gray-500 uppercase tracking-widest italic">
-                        <a href="#" className="hover:text-orange-500 transition-colors">Manifesto</a>
-                        <a href="#" className="hover:text-orange-500 transition-colors">Twitter</a>
-                        <a href="#" className="hover:text-orange-500 transition-colors">Terms</a>
-                    </div>
-                </div>
-            </div>
-            
-            <div className="mt-16 pt-8 border-t border-white/5 text-center">
-                <p className="text-[9px] text-gray-700 uppercase tracking-[0.5em] font-black">© 2025 Focus-Sys System Infrastructure. All rights reserved.</p>
-            </div>
-        </div>
+      <footer className="py-12 border-t border-white/5 text-center px-6">
+        <p className="text-slate-500 text-xs">
+            © 2025 Focus System. Construit pour les bâtisseurs.
+        </p>
       </footer>
+
     </div>
   );
 };
+
+const FeatureCard = ({ icon, title, desc }: any) => (
+    <div className="p-8 rounded-3xl bg-white/[0.02] border border-white/5 hover:border-primary/30 transition-all hover:-translate-y-1">
+        <div className="mb-6 bg-[#0B1120] w-16 h-16 rounded-2xl flex items-center justify-center border border-white/10 shadow-lg">
+            {icon}
+        </div>
+        <h3 className="text-xl font-bold text-white mb-3">{title}</h3>
+        <p className="text-sm text-slate-400 leading-relaxed">{desc}</p>
+    </div>
+);
 
 export default LandingPage;
