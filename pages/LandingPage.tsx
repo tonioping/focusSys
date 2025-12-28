@@ -7,7 +7,7 @@ interface LandingPageProps {
 
 const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white font-sans selection:bg-orange-500 selection:text-black scroll-smooth">
+    <div className="h-full w-full overflow-y-auto bg-[#0B0F19] text-white font-sans selection:bg-orange-500 selection:text-black scroll-smooth">
       <style>{`
         .text-glow-orange {
             text-shadow: 0 0 20px rgba(249, 115, 22, 0.4);
@@ -23,6 +23,21 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
         }
         .animate-pulse-soft {
             animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+          width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: #0B0F19; 
+        }
+        ::-webkit-scrollbar-thumb {
+          background: #1e293b; 
+          border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: #f97316; 
         }
       `}</style>
 
