@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { IconSparkles, IconTarget, IconLayout, IconMap, IconCheckCircle, IconX, IconLightbulb, IconAlertTriangle } from '../components/ui/Icons';
+import { IconSparkles, IconTarget, IconLayout, IconMap, IconCheckCircle, IconX, IconLightbulb, IconAlertTriangle, IconSettings } from '../components/ui/Icons';
 
 interface LandingPageProps {
   onLogin: () => void;
@@ -84,73 +84,203 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
       {/* IMAGE INTERFACE & FONCTIONNALITES */}
       <section className="px-4 mb-32 -mt-10 relative z-10">
         <div className="max-w-7xl mx-auto">
-            {/* L'IMAGE (Simulation Interface) */}
+            {/* L'IMAGE (Simulation Interface Réaliste) */}
             <div className="relative rounded-[2rem] bg-[#0F172A] border border-white/10 shadow-2xl shadow-primary/10 overflow-hidden mb-24 group transform hover:scale-[1.01] transition-transform duration-700">
                  {/* Browser Header */}
-                 <div className="h-12 bg-slate-900 border-b border-white/5 flex items-center px-6 gap-2">
+                 <div className="h-12 bg-[#02040a] border-b border-white/5 flex items-center px-6 gap-2">
                     <div className="flex gap-2">
                         <div className="w-3 h-3 rounded-full bg-red-500/20"></div>
                         <div className="w-3 h-3 rounded-full bg-amber-500/20"></div>
                         <div className="w-3 h-3 rounded-full bg-emerald-500/20"></div>
                     </div>
-                    <div className="ml-4 px-4 py-1.5 bg-black/20 rounded-md text-[10px] text-slate-500 font-mono w-64 border border-white/5 flex items-center justify-center">focus-system.app/dashboard</div>
+                    <div className="ml-4 px-4 py-1.5 bg-white/5 rounded-md text-[10px] text-slate-500 font-mono w-64 border border-white/5 flex items-center justify-center">focus-system.vercel.app/dashboard</div>
                  </div>
 
-                 {/* App Content Mockup */}
-                 <div className="aspect-[16/9] md:aspect-[21/9] bg-[#0B1120] relative p-6 flex">
-                    {/* Mock Sidebar */}
-                    <div className="w-64 hidden md:flex flex-col gap-4 border-r border-white/5 pr-6 h-full">
-                        <div className="h-10 w-full bg-gradient-to-r from-primary/20 to-secondary/20 rounded-xl mb-4"></div>
-                        <div className="space-y-2">
-                             <div className="h-8 w-full bg-white/5 rounded-lg"></div>
-                             <div className="h-8 w-3/4 bg-white/5 rounded-lg"></div>
-                             <div className="h-8 w-5/6 bg-white/5 rounded-lg opacity-60"></div>
+                 {/* App Content Mockup - Reproduction fidèle du screenshot */}
+                 <div className="aspect-[16/9] md:aspect-[16/10] bg-[#0B1120] relative flex font-sans text-slate-200">
+                    
+                    {/* SIDEBAR */}
+                    <div className="w-64 hidden md:flex flex-col border-r border-white/5 bg-[#0F172A] p-4 relative z-20">
+                        <div className="flex items-center gap-3 px-2 mb-8">
+                            <div className="w-8 h-8 bg-gradient-to-br from-amber-500 to-orange-600 rounded-lg flex items-center justify-center text-white font-bold text-xs shadow-lg shadow-amber-500/20">FS</div>
+                            <div>
+                                <div className="font-bold text-sm text-white">FocusSys</div>
+                                <div className="text-[8px] font-black text-amber-500 uppercase tracking-widest">Maker Pro</div>
+                            </div>
                         </div>
-                        <div className="mt-auto p-4 bg-gradient-to-br from-amber-500/10 to-orange-500/5 border border-amber-500/20 rounded-2xl">
-                             <div className="h-2 w-12 bg-amber-500/20 rounded mb-2"></div>
-                             <div className="h-4 w-20 bg-amber-500/20 rounded"></div>
+                        
+                        <div className="space-y-1">
+                             <div className="flex items-center gap-3 px-3 py-2 bg-amber-500/10 text-amber-500 rounded-xl border border-amber-500/20 shadow-[0_0_15px_rgba(245,158,11,0.1)]">
+                                <IconTarget className="w-4 h-4" />
+                                <span className="text-xs font-bold">Focus</span>
+                             </div>
+                             <div className="flex items-center gap-3 px-3 py-2 text-slate-400 opacity-60">
+                                <IconLayout className="w-4 h-4" />
+                                <span className="text-xs font-medium">Projets</span>
+                             </div>
+                             <div className="flex items-center gap-3 px-3 py-2 text-slate-400 opacity-60">
+                                <IconLightbulb className="w-4 h-4" />
+                                <span className="text-xs font-medium">Idées</span>
+                             </div>
+                             <div className="flex items-center gap-3 px-3 py-2 text-slate-400 opacity-60">
+                                <IconMap className="w-4 h-4" />
+                                <span className="text-xs font-medium">Mind Map</span>
+                             </div>
+                             <div className="flex items-center gap-3 px-3 py-2 text-slate-400 opacity-60">
+                                <IconCheckCircle className="w-4 h-4" />
+                                <span className="text-xs font-medium">Tâches Perso</span>
+                             </div>
+                              <div className="flex items-center gap-3 px-3 py-2 text-slate-400 opacity-60">
+                                <IconSparkles className="w-4 h-4" />
+                                <span className="text-xs font-medium">Analyse</span>
+                             </div>
+                        </div>
+
+                        <div className="mt-auto space-y-2">
+                            <div className="p-4 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 border border-amber-500/20 mb-2">
+                                 <div className="flex items-center gap-2 text-amber-500 mb-1">
+                                    <IconSparkles className="w-3 h-3" />
+                                    <span className="text-[9px] font-black uppercase tracking-widest">Premium</span>
+                                 </div>
+                                 <div className="text-[8px] text-slate-500">Accès illimité aux fonctions IA & Map.</div>
+                            </div>
+                            <div className="flex items-center gap-3 px-3 py-2 text-slate-500 opacity-60">
+                                <IconSettings className="w-4 h-4" />
+                                <span className="text-xs font-bold">Paramètres</span>
+                            </div>
+                             <div className="flex items-center gap-3 px-3 py-2 text-slate-500 opacity-40">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                                <span className="text-[9px] font-black uppercase tracking-widest">Quitter</span>
+                            </div>
                         </div>
                     </div>
 
-                    {/* Mock Board */}
-                    <div className="flex-1 pl-6 grid grid-cols-3 gap-6 h-full overflow-hidden">
-                        <div className="bg-slate-900/50 rounded-2xl border border-white/5 p-4 flex flex-col gap-3">
-                             <div className="flex justify-between items-center mb-2">
-                                <div className="h-4 w-20 bg-white/10 rounded"></div>
-                                <div className="h-4 w-6 bg-white/10 rounded-full"></div>
-                             </div>
-                             <div className="h-24 bg-[#0B1120] rounded-xl border border-white/5 p-3 relative overflow-hidden">
-                                <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
-                             </div>
-                             <div className="h-24 bg-[#0B1120] rounded-xl border border-white/5 p-3 relative overflow-hidden">
-                                <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
-                             </div>
-                        </div>
-                        <div className="bg-blue-900/10 rounded-2xl border border-blue-500/20 p-4 flex flex-col gap-3 relative">
-                             <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-500 text-[9px] font-bold px-2 py-0.5 rounded text-white">FOCUS MODE</div>
-                             <div className="flex justify-between items-center mb-2">
-                                <div className="h-4 w-24 bg-blue-500/20 rounded"></div>
-                             </div>
-                             <div className="h-32 bg-[#0B1120] rounded-xl border border-blue-500/30 p-4 shadow-lg shadow-blue-500/10">
-                                <div className="h-4 w-3/4 bg-white/20 rounded mb-3"></div>
-                                <div className="h-2 w-full bg-white/5 rounded mb-1"></div>
-                                <div className="h-2 w-5/6 bg-white/5 rounded"></div>
-                                <div className="mt-4 flex gap-2">
-                                    <div className="h-6 w-16 bg-blue-500/20 rounded"></div>
+                    {/* MAIN CONTENT */}
+                    <div className="flex-1 bg-[#0B1120] p-8 overflow-hidden relative flex flex-col">
+                        
+                        {/* TOP HEADER */}
+                        <div className="flex justify-between items-end mb-12">
+                            <div>
+                                <div className="text-[10px] font-black text-amber-500 uppercase tracking-[0.3em] mb-1">Maker Pro Dashboard</div>
+                                <h2 className="text-4xl font-light text-white tracking-tight">Votre <span className="font-bold italic text-amber-500">Focus.</span></h2>
+                            </div>
+                            
+                            {/* HEALTH WIDGET */}
+                            <div className="bg-[#0B1120] border border-amber-500/30 rounded-xl p-4 w-72 shadow-lg shadow-amber-900/10">
+                                <div className="flex justify-between items-center mb-2">
+                                    <div className="flex items-center gap-2">
+                                        <IconSparkles className="w-3 h-3 text-amber-500" />
+                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Santé du Système</span>
+                                    </div>
+                                    <span className="text-[10px] font-bold text-amber-500">0 / 3</span>
                                 </div>
-                             </div>
+                                <div className="h-1.5 w-full bg-slate-800 rounded-full mb-3 overflow-hidden">
+                                    <div className="h-full w-1/3 bg-amber-500 rounded-full"></div>
+                                </div>
+                                 <div className="flex justify-between items-center">
+                                    <span className="text-[8px] font-bold text-slate-500 uppercase tracking-widest">Performance Index</span>
+                                    <span className="text-[10px] font-bold text-amber-500 font-mono">40%</span>
+                                </div>
+                            </div>
                         </div>
-                        <div className="bg-slate-900/50 rounded-2xl border border-white/5 p-4 flex flex-col gap-3 opacity-60">
-                             <div className="flex justify-between items-center mb-2">
-                                <div className="h-4 w-20 bg-white/10 rounded"></div>
-                             </div>
-                             <div className="h-24 bg-[#0B1120] rounded-xl border border-white/5 grayscale"></div>
+
+                        {/* CALENDAR STRIP */}
+                        <div className="mb-12">
+                            <div className="flex items-center gap-2 mb-4 opacity-50">
+                                 <div className="w-4 h-4 flex items-center justify-center"><IconLayout className="w-3 h-3 text-slate-400" /></div>
+                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Calendrier</span>
+                                 <div className="h-px bg-white/10 flex-1 ml-2"></div>
+                            </div>
+                            <div className="grid grid-cols-7 gap-3">
+                                {['LUN 22', 'MAR 23', 'MER 24', 'JEU 25', 'VEN 26', 'SAM 27', 'DIM 28'].map((day, i) => (
+                                    <div key={i} className={`rounded-2xl border p-3 flex flex-col items-center justify-center transition-transform ${i === 6 ? 'bg-amber-500 border-amber-500 text-white shadow-lg shadow-amber-500/20 scale-105' : 'bg-[#0B1120] border-white/5 text-slate-400'}`}>
+                                        <span className={`text-[9px] font-black uppercase tracking-widest mb-1 ${i === 6 ? 'text-white/80' : 'opacity-50'}`}>{day.split(' ')[0]}</span>
+                                        <span className="text-xl font-bold">{day.split(' ')[1]}</span>
+                                        {i === 6 ? (
+                                             <div className="mt-2 flex gap-1"><div className="w-1 h-1 bg-white rounded-full"></div><div className="w-1 h-1 bg-white rounded-full"></div><div className="w-1 h-1 bg-white rounded-full"></div></div>
+                                        ) : (
+                                            <div className="mt-2 w-1 h-1 bg-white/10 rounded-full"></div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
                         </div>
+
+                        {/* PRIORITIES */}
+                        <div>
+                             <div className="flex items-center gap-2 mb-6 opacity-50">
+                                 <IconTarget className="w-3 h-3 text-slate-400" />
+                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Les 3 Priorités Actives</span>
+                                 <div className="h-px bg-white/10 flex-1 ml-2"></div>
+                            </div>
+                            
+                            <div className="space-y-4">
+                                {/* Task 1 */}
+                                <div>
+                                    <div className="bg-[#0F172A] border border-white/5 rounded-2xl p-5 flex items-center justify-between mb-2">
+                                        <div>
+                                            <div className="flex items-center gap-2 mb-1.5">
+                                                <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider border text-orange-500 bg-orange-500/10 border-orange-500/20">Medium</span>
+                                                <span className="text-[9px] font-mono font-bold text-primary/60 truncate uppercase tracking-widest">/ Focus</span>
+                                            </div>
+                                            <div className="text-sm font-bold text-white">Thread X</div>
+                                        </div>
+                                        <div className="w-6 h-6 rounded-lg text-slate-400 border border-slate-700 flex items-center justify-center hover:bg-emerald-500/10 hover:text-emerald-500 transition-colors">
+                                            <IconCheckCircle className="w-4 h-4" />
+                                        </div>
+                                    </div>
+                                     {/* Timer Mock */}
+                                     <div className="bg-primary/10 border border-primary/40 rounded-xl p-3 flex items-center justify-between shadow-[0_0_15px_rgba(139,92,246,0.1)]">
+                                         <div className="flex flex-col">
+                                            <span className="text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1 text-primary">
+                                                <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Session Focus
+                                            </span>
+                                            <div className="flex items-baseline gap-2">
+                                                <span className="text-xl font-mono font-bold tabular-nums text-primary">0:00</span>
+                                                <span className="text-[10px] text-slate-400 font-medium">0 cycles</span>
+                                            </div>
+                                         </div>
+                                         <div className="w-10 h-10 rounded-full bg-primary text-white shadow-lg shadow-primary/20 flex items-center justify-center">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m7 3 14 9-14 9z"/></svg>
+                                         </div>
+                                     </div>
+                                </div>
+
+                                {/* Task 2 */}
+                                <div className="bg-[#0F172A] border border-white/5 rounded-2xl p-5 flex items-center justify-between opacity-80">
+                                     <div>
+                                        <div className="flex items-center gap-2 mb-1.5">
+                                            <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider border text-orange-500 bg-orange-500/10 border-orange-500/20">Medium</span>
+                                             <span className="text-[9px] font-mono font-bold text-primary/60 truncate uppercase tracking-widest">/ Focus</span>
+                                        </div>
+                                        <div className="text-sm font-bold text-white">Features</div>
+                                    </div>
+                                    <div className="w-6 h-6 rounded-lg border border-slate-700 flex items-center justify-center text-slate-500">
+                                        <IconCheckCircle className="w-4 h-4" />
+                                    </div>
+                                </div>
+
+                                {/* Task 3 */}
+                                <div className="bg-[#0F172A] border border-white/5 rounded-2xl p-5 flex items-center justify-between opacity-60">
+                                     <div>
+                                        <div className="flex items-center gap-2 mb-1.5">
+                                            <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider border text-orange-500 bg-orange-500/10 border-orange-500/20">Medium</span>
+                                             <span className="text-[9px] font-mono font-bold text-primary/60 truncate uppercase tracking-widest">/ Focus</span>
+                                        </div>
+                                        <div className="text-sm font-bold text-white">landing page</div>
+                                    </div>
+                                    <div className="w-6 h-6 rounded-lg border border-slate-700 flex items-center justify-center text-slate-500">
+                                        <IconCheckCircle className="w-4 h-4" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
                  </div>
                  
-                 {/* Overlay Gradient */}
-                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-transparent to-transparent pointer-events-none"></div>
+                 {/* Overlay Gradient pour fondre le bas si besoin */}
+                 <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[#0F172A] to-transparent pointer-events-none opacity-50"></div>
             </div>
 
             {/* FEATURES GRID */}
