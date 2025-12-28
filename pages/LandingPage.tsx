@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { IconSparkles, IconTarget, IconLayout, IconMap, IconCheckCircle, IconX, IconLightbulb } from '../components/ui/Icons';
+import { IconSparkles, IconTarget, IconLayout, IconMap, IconCheckCircle, IconX, IconLightbulb, IconAlertTriangle } from '../components/ui/Icons';
 
 interface LandingPageProps {
   onLogin: () => void;
@@ -19,6 +19,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
             backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.05);
         }
+        .glow-text {
+            text-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+        }
       `}</style>
       
       {/* HEADER */}
@@ -31,6 +34,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
             <span className="font-bold text-xl tracking-tight text-white hidden sm:block">Focus System</span>
           </div>
           <div className="flex items-center gap-4">
+            <a href="#comparison" className="text-sm font-medium text-slate-400 hover:text-white transition-colors hidden md:block">Méthode</a>
             <a href="#pricing" className="text-sm font-medium text-slate-400 hover:text-white transition-colors hidden md:block">Tarifs</a>
             <button 
               onClick={onLogin}
@@ -192,26 +196,65 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
         </div>
       </section>
 
-      {/* SOCIAL PROOF / STATS */}
-      <section className="py-20 border-y border-white/5 bg-white/[0.02]">
-        <div className="max-w-5xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-12 text-center">
-            <div>
-                <div className="text-4xl font-black text-white mb-2">3</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Slots Focus Max</div>
+      {/* COMPARISON SECTION */}
+      <section id="comparison" className="py-24 px-6 relative bg-[#080B14] border-y border-white/5">
+         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[500px] bg-primary/10 rounded-full blur-[120px] pointer-events-none opacity-40"></div>
+         
+         <div className="max-w-7xl mx-auto relative z-10">
+            <div className="text-center mb-20">
+                <h2 className="text-3xl md:text-5xl font-black text-white mb-6 uppercase italic tracking-tight leading-[0.9]">
+                    Arrête d'organiser. <br className="hidden md:block"/>
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500 not-italic glow-text">Commence à produire.</span>
+                </h2>
             </div>
-            <div>
-                <div className="text-4xl font-black text-white mb-2">∞</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Projets (Pro)</div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-white/10 border border-white/10 rounded-[2.5rem] overflow-hidden shadow-2xl">
+                {/* OLD WAY */}
+                <div className="bg-[#0F172A] p-10 md:p-16 flex flex-col justify-center">
+                    <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-500 mb-10 flex items-center gap-2">
+                        <IconX className="w-4 h-4" /> Outils Classiques
+                    </div>
+                    <ul className="space-y-10">
+                        <li className="group opacity-60 hover:opacity-100 transition-opacity">
+                            <h4 className="text-white font-bold text-lg mb-2">Gèrent des listes</h4>
+                            <p className="text-slate-500 text-sm leading-relaxed">Accumulation infinie de tâches sans direction claire.</p>
+                        </li>
+                        <li className="group opacity-60 hover:opacity-100 transition-opacity">
+                            <h4 className="text-white font-bold text-lg mb-2">Encouragent l'empilement</h4>
+                            <p className="text-slate-500 text-sm leading-relaxed">Sensation constante de surcharge et de retard.</p>
+                        </li>
+                        <li className="group opacity-60 hover:opacity-100 transition-opacity">
+                            <h4 className="text-white font-bold text-lg mb-2">Mesurent l'activité</h4>
+                            <p className="text-slate-500 text-sm leading-relaxed">On se sent occupé, mais on ne livre rien de concret.</p>
+                        </li>
+                    </ul>
+                </div>
+
+                {/* NEW WAY */}
+                <div className="bg-[#111827] p-10 md:p-16 relative overflow-hidden flex flex-col justify-center">
+                    <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 blur-[80px] rounded-full pointer-events-none"></div>
+                    
+                    <div className="text-xs font-black uppercase tracking-[0.2em] text-amber-500 mb-10 flex items-center gap-2 relative z-10">
+                        <div className="w-2 h-2 bg-amber-500 rounded-full animate-pulse"></div> Focus-Sys
+                    </div>
+                    
+                    <ul className="space-y-10 relative z-10">
+                        <li>
+                            <h4 className="text-white font-black text-xl mb-2 italic">Gère ton système cognitif</h4>
+                            <p className="text-slate-400 text-sm leading-relaxed">Structure tes idées via le <span className="text-white font-bold">Mind Map</span> pour agir sans friction.</p>
+                        </li>
+                        <li>
+                            <h4 className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500 font-black text-xl mb-2 italic glow-text">Limite la dispersion</h4>
+                            <p className="text-amber-500/80 text-sm leading-relaxed font-medium">Le Focus Engine force le flux optimal (Rule of 3).</p>
+                        </li>
+                        <li>
+                            <h4 className="text-white font-black text-xl mb-2 italic">Mesure la performance</h4>
+                            <p className="text-slate-400 text-sm leading-relaxed">Analyse basée sur l'<span className="text-white font-bold">efficience réelle</span>, pas le temps de présence.</p>
+                        </li>
+                    </ul>
+                </div>
             </div>
-            <div>
-                <div className="text-4xl font-black text-white mb-2">AI</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Powered</div>
-            </div>
-            <div>
-                <div className="text-4xl font-black text-white mb-2">100%</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Offline Ready</div>
-            </div>
-        </div>
+         </div>
       </section>
 
       {/* PRICING */}
