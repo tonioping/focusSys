@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconPlus, IconClock, IconCalendar, IconGithub, IconEdit, IconCheckCircle } from '../components/ui/Icons';
+import { IconPlus, IconClock, IconCalendar, IconGithub, IconEdit, IconCheckCircle, IconTrash } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface ProjectDetailViewProps {
@@ -11,7 +11,7 @@ interface ProjectDetailViewProps {
 }
 
 const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack }) => {
-  const { projects, items: allItems, addItem, updateItem, deleteItem, notify, updateProject } = useData();
+  const { projects, items: allItems, addItem, updateItem, deleteItem, notify, updateProject, deleteProject } = useData();
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [newItemTitle, setNewItemTitle] = useState('');
@@ -33,6 +33,13 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
         setIsEditingRepo(false);
         notify("Dépôt GitHub lié avec succès", "success");
     }
+  };
+
+  const handleDeleteProject = async () => {
+      if (window.confirm("Êtes-vous sûr de vouloir supprimer ce projet ? Toutes les tâches associées seront également supprimées. Cette action est irréversible.")) {
+          await deleteProject(projectId);
+          onBack();
+      }
   };
 
   // Génération des jours de la semaine en cours (Lundi à Dimanche)
@@ -99,15 +106,24 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
             <div className="flex-1">
                 <div className="flex items-center gap-4 mb-2">
                     <h1 className="text-4xl font-bold text-slate-900 dark:text-white tracking-tight">{project.name}</h1>
-                    {project.githubUrl ? (
-                        <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="p-2 bg-emerald-500/10 text-emerald-500 rounded-xl hover:bg-emerald-500 hover:text-white transition-all">
-                            <IconGithub className="w-5 h-5" />
-                        </a>
-                    ) : (
-                        <button onClick={() => setIsEditingRepo(true)} className="p-2 bg-slate-100 dark:bg-white/5 text-slate-400 rounded-xl hover:text-primary transition-all">
-                            <IconGithub className="w-5 h-5" />
+                    <div className="flex items-center gap-2">
+                        {project.githubUrl ? (
+                            <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="p-2 bg-emerald-500/10 text-emerald-500 rounded-xl hover:bg-emerald-500 hover:text-white transition-all">
+                                <IconGithub className="w-5 h-5" />
+                            </a>
+                        ) : (
+                            <button onClick={() => setIsEditingRepo(true)} className="p-2 bg-slate-100 dark:bg-white/5 text-slate-400 rounded-xl hover:text-primary transition-all">
+                                <IconGithub className="w-5 h-5" />
+                            </button>
+                        )}
+                        <button 
+                            onClick={handleDeleteProject}
+                            className="p-2 bg-red-500/10 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition-all"
+                            title="Supprimer le projet"
+                        >
+                            <IconTrash className="w-5 h-5" />
                         </button>
-                    )}
+                    </div>
                 </div>
                 
                 {isEditingRepo ? (

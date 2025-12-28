@@ -95,6 +95,11 @@ const App: React.FC = () => {
             const { data: { session }, error } = await supabase.auth.getSession();
             if (error) throw error;
             
+            if (!session) {
+                setSession(null);
+                return;
+            }
+
             // On vérifie aussi le user pour être sûr que le JWT est valide
             const { error: userError } = await supabase.auth.getUser();
             if (userError) throw userError;
