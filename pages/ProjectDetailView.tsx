@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconPlus, IconClock, IconCalendar, IconEdit, IconCheckCircle, IconTrash } from '../components/ui/Icons';
+import { IconPlus, IconClock, IconCalendar, IconEdit, IconCheckCircle, IconTrash, IconLayout } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface ProjectDetailViewProps {
@@ -179,6 +179,26 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
                 })}
             </div>
         </section>
+
+        {/* --- INSTRUCTION FIXE WORKFLOW --- */}
+        <div className="mb-8 flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/10">
+             <div className="flex items-center gap-4">
+                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                    <IconLayout className="w-5 h-5" />
+                 </div>
+                 <div>
+                     <h4 className="text-[10px] font-black uppercase tracking-widest text-primary mb-1">Workflow Kanban</h4>
+                     <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Glissez les cartes d'une colonne à l'autre pour faire progresser vos tâches.</p>
+                 </div>
+             </div>
+             <div className="hidden md:flex items-center gap-2 text-[10px] font-bold text-slate-600 dark:text-slate-500 uppercase tracking-widest opacity-60">
+                <span>Prêt</span>
+                <span className="text-slate-700 dark:text-slate-300">→</span>
+                <span>En cours</span>
+                <span className="text-slate-700 dark:text-slate-300">→</span>
+                <span>Terminé</span>
+             </div>
+        </div>
 
         {/* --- COLONNES KANBAN --- */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-[500px]">
