@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
-import { IconPlus, IconClock, IconCalendar, IconEdit, IconCheckCircle, IconTrash, IconLayout } from '../components/ui/Icons';
+import { IconPlus, IconClock, IconCalendar, IconEdit, IconCheckCircle, IconTrash, IconLayout, IconChevronLeft, IconChevronRight } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface ProjectDetailViewProps {
@@ -21,6 +21,18 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
   const project = projects.find(p => p.id === projectId);
   const items = allItems.filter(i => i.projectId === projectId);
 
+  // Fonction utilitaire pour obtenir le lundi de la semaine d'une date donnée
+  const getStartOfWeek = (d: Date) => {
+      const date = new Date(d);
+      const day = date.getDay();
+      const diff = date.getDate() - day + (day === 0 ? -6 : 1); // Ajuster au Lundi
+      date.setDate(diff);
+      date.setHours(0, 0, 0, 0);
+      return date;
+  };
+
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => getStartOfWeek(new Date()));
+
   const handleDeleteProject = async () => {
       if (window.confirm("Êtes-vous sûr de vouloir supprimer ce projet ? Toutes les tâches associées seront également supprimées. Cette action est irréversible.")) {
           await deleteProject(projectId);
@@ -28,20 +40,30 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
       }
   };
 
-  // Génération des jours de la semaine en cours (Lundi à Dimanche)
+  // Génération des jours de la semaine courante en fonction de la navigation
   const weekDays = useMemo(() => {
-    const startOfWeek = new Date();
-    const day = startOfWeek.getDay();
-    const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1); // Ajuster au Lundi
-    startOfWeek.setDate(diff);
-    startOfWeek.setHours(0, 0, 0, 0);
-
     return Array.from({ length: 7 }).map((_, i) => {
-        const d = new Date(startOfWeek);
-        d.setDate(startOfWeek.getDate() + i);
+        const d = new Date(currentWeekStart);
+        d.setDate(currentWeekStart.getDate() + i);
         return d;
     });
-  }, []);
+  }, [currentWeekStart]);
+
+  const handlePrevWeek = () => {
+      const newDate = new Date(currentWeekStart);
+      newDate.setDate(newDate.getDate() - 7);
+      setCurrentWeekStart(newDate);
+  };
+
+  const handleNextWeek = () => {
+      const newDate = new Date(currentWeekStart);
+      newDate.setDate(newDate.getDate() + 7);
+      setCurrentWeekStart(newDate);
+  };
+  
+  const handleToday = () => {
+      setCurrentWeekStart(getStartOfWeek(new Date()));
+  };
 
   const dayNames = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
@@ -119,6 +141,14 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
             <div className="flex items-center gap-3 mb-6">
                 <IconCalendar className="w-4 h-4 text-primary" />
                 <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">Planning Hebdomadaire</h3>
+                
+                {/* Navigation controls */}
+                <div className="flex items-center gap-1 ml-4 bg-white/5 rounded-lg p-0.5 border border-white/5">
+                  <button onClick={handlePrevWeek} className="p-1 hover:bg-white/10 rounded-md text-slate-400 hover:text-white transition-colors"><IconChevronLeft className="w-4 h-4" /></button>
+                  <button onClick={handleToday} className="px-2 text-[10px] font-bold text-slate-400 hover:text-white transition-colors uppercase">Auj.</button>
+                  <button onClick={handleNextWeek} className="p-1 hover:bg-white/10 rounded-md text-slate-400 hover:text-white transition-colors"><IconChevronRight className="w-4 h-4" /></button>
+                </div>
+
                 <div className="h-[1px] flex-1 bg-slate-200 dark:bg-white/5"></div>
             </div>
             
