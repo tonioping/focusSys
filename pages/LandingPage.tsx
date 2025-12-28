@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { IconSparkles, IconTarget, IconLayout, IconMap, IconCheckCircle, IconX } from '../components/ui/Icons';
+import { IconSparkles, IconTarget, IconLayout, IconMap, IconCheckCircle, IconX, IconLightbulb } from '../components/ui/Icons';
 
 interface LandingPageProps {
   onLogin: () => void;
@@ -10,19 +10,14 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
   return (
     <div className="h-full w-full overflow-y-auto bg-[#0B1120] text-slate-200 font-sans selection:bg-primary/30 scroll-smooth">
       <style>{`
-        /* Custom Scrollbar adaptée au thème original */
-        ::-webkit-scrollbar {
-          width: 8px;
-        }
-        ::-webkit-scrollbar-track {
-          background: #0B1120; 
-        }
-        ::-webkit-scrollbar-thumb {
-          background: #1e293b; 
-          border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-          background: #4f46e5; 
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0B1120; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4f46e5; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
         }
       `}</style>
       
@@ -82,67 +77,117 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
         </div>
       </section>
 
-      {/* UI PREVIEW */}
-      <section className="px-4 mb-32">
-        <div className="max-w-6xl mx-auto relative group">
-            <div className="absolute -inset-1 bg-gradient-to-r from-primary via-purple-500 to-secondary rounded-[2.5rem] opacity-30 blur-xl group-hover:opacity-50 transition-opacity duration-1000"></div>
-            <div className="relative bg-[#0F172A] border border-white/10 rounded-[2rem] overflow-hidden shadow-2xl aspect-[16/9] flex items-center justify-center">
-                 {/* Abstract UI representation */}
-                 <div className="w-full h-full p-8 grid grid-cols-12 gap-6 opacity-80">
-                    <div className="col-span-3 hidden md:flex flex-col gap-4 border-r border-white/5 pr-6">
-                        <div className="h-10 w-full bg-white/5 rounded-xl"></div>
-                        <div className="h-8 w-3/4 bg-white/5 rounded-lg"></div>
-                        <div className="h-8 w-full bg-white/5 rounded-lg"></div>
-                        <div className="h-8 w-5/6 bg-white/5 rounded-lg"></div>
-                        <div className="mt-auto h-20 w-full bg-gradient-to-br from-amber-500/20 to-orange-600/20 rounded-2xl border border-amber-500/20"></div>
-                    </div>
-                    <div className="col-span-12 md:col-span-9 flex flex-col gap-6">
-                        <div className="flex justify-between items-end">
-                            <div className="h-16 w-1/2 bg-white/5 rounded-2xl"></div>
-                            <div className="h-24 w-1/3 bg-white/5 rounded-2xl border border-primary/20"></div>
-                        </div>
-                        <div className="flex-1 bg-white/5 rounded-2xl border border-white/5 p-6 grid grid-cols-3 gap-6">
-                             <div className="bg-[#0B1120] rounded-xl border border-white/5"></div>
-                             <div className="bg-[#0B1120] rounded-xl border border-primary/30 relative overflow-hidden">
-                                <div className="absolute inset-0 bg-primary/5"></div>
-                             </div>
-                             <div className="bg-[#0B1120] rounded-xl border border-white/5"></div>
-                        </div>
-                    </div>
-                 </div>
-                 <div className="absolute inset-0 flex items-center justify-center">
-                    <button onClick={onLogin} className="px-8 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-full text-white font-bold hover:bg-white/20 transition-all flex items-center gap-2 group-hover:scale-110">
-                        <IconLayout className="w-5 h-5" /> Explorer l'interface
-                    </button>
-                 </div>
-            </div>
-        </div>
-      </section>
-
-      {/* FEATURES */}
-      <section id="features" className="py-24 px-6 relative">
+      {/* IMAGE INTERFACE & FONCTIONNALITES */}
+      <section className="px-4 mb-32 -mt-10 relative z-10">
         <div className="max-w-7xl mx-auto">
-            <div className="text-center mb-20">
-                <h2 className="text-3xl md:text-5xl font-black text-white mb-6">Un Workflow <span className="text-primary">Supérieur.</span></h2>
-                <p className="text-slate-400 max-w-2xl mx-auto">La plupart des outils vous noient sous les listes. Focus System vous force à prioriser.</p>
+            {/* L'IMAGE (Simulation Interface) */}
+            <div className="relative rounded-[2rem] bg-[#0F172A] border border-white/10 shadow-2xl shadow-primary/10 overflow-hidden mb-24 group transform hover:scale-[1.01] transition-transform duration-700">
+                 {/* Browser Header */}
+                 <div className="h-12 bg-slate-900 border-b border-white/5 flex items-center px-6 gap-2">
+                    <div className="flex gap-2">
+                        <div className="w-3 h-3 rounded-full bg-red-500/20"></div>
+                        <div className="w-3 h-3 rounded-full bg-amber-500/20"></div>
+                        <div className="w-3 h-3 rounded-full bg-emerald-500/20"></div>
+                    </div>
+                    <div className="ml-4 px-4 py-1.5 bg-black/20 rounded-md text-[10px] text-slate-500 font-mono w-64 border border-white/5 flex items-center justify-center">focus-system.app/dashboard</div>
+                 </div>
+
+                 {/* App Content Mockup */}
+                 <div className="aspect-[16/9] md:aspect-[21/9] bg-[#0B1120] relative p-6 flex">
+                    {/* Mock Sidebar */}
+                    <div className="w-64 hidden md:flex flex-col gap-4 border-r border-white/5 pr-6 h-full">
+                        <div className="h-10 w-full bg-gradient-to-r from-primary/20 to-secondary/20 rounded-xl mb-4"></div>
+                        <div className="space-y-2">
+                             <div className="h-8 w-full bg-white/5 rounded-lg"></div>
+                             <div className="h-8 w-3/4 bg-white/5 rounded-lg"></div>
+                             <div className="h-8 w-5/6 bg-white/5 rounded-lg opacity-60"></div>
+                        </div>
+                        <div className="mt-auto p-4 bg-gradient-to-br from-amber-500/10 to-orange-500/5 border border-amber-500/20 rounded-2xl">
+                             <div className="h-2 w-12 bg-amber-500/20 rounded mb-2"></div>
+                             <div className="h-4 w-20 bg-amber-500/20 rounded"></div>
+                        </div>
+                    </div>
+
+                    {/* Mock Board */}
+                    <div className="flex-1 pl-6 grid grid-cols-3 gap-6 h-full overflow-hidden">
+                        <div className="bg-slate-900/50 rounded-2xl border border-white/5 p-4 flex flex-col gap-3">
+                             <div className="flex justify-between items-center mb-2">
+                                <div className="h-4 w-20 bg-white/10 rounded"></div>
+                                <div className="h-4 w-6 bg-white/10 rounded-full"></div>
+                             </div>
+                             <div className="h-24 bg-[#0B1120] rounded-xl border border-white/5 p-3 relative overflow-hidden">
+                                <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
+                             </div>
+                             <div className="h-24 bg-[#0B1120] rounded-xl border border-white/5 p-3 relative overflow-hidden">
+                                <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
+                             </div>
+                        </div>
+                        <div className="bg-blue-900/10 rounded-2xl border border-blue-500/20 p-4 flex flex-col gap-3 relative">
+                             <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-500 text-[9px] font-bold px-2 py-0.5 rounded text-white">FOCUS MODE</div>
+                             <div className="flex justify-between items-center mb-2">
+                                <div className="h-4 w-24 bg-blue-500/20 rounded"></div>
+                             </div>
+                             <div className="h-32 bg-[#0B1120] rounded-xl border border-blue-500/30 p-4 shadow-lg shadow-blue-500/10">
+                                <div className="h-4 w-3/4 bg-white/20 rounded mb-3"></div>
+                                <div className="h-2 w-full bg-white/5 rounded mb-1"></div>
+                                <div className="h-2 w-5/6 bg-white/5 rounded"></div>
+                                <div className="mt-4 flex gap-2">
+                                    <div className="h-6 w-16 bg-blue-500/20 rounded"></div>
+                                </div>
+                             </div>
+                        </div>
+                        <div className="bg-slate-900/50 rounded-2xl border border-white/5 p-4 flex flex-col gap-3 opacity-60">
+                             <div className="flex justify-between items-center mb-2">
+                                <div className="h-4 w-20 bg-white/10 rounded"></div>
+                             </div>
+                             <div className="h-24 bg-[#0B1120] rounded-xl border border-white/5 grayscale"></div>
+                        </div>
+                    </div>
+                 </div>
+                 
+                 {/* Overlay Gradient */}
+                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-transparent to-transparent pointer-events-none"></div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <FeatureCard 
-                    icon={<IconTarget className="w-8 h-8 text-primary" />}
-                    title="Limite WIP Radicale"
-                    desc="Vous ne pouvez pas avoir plus de 3 tâches en cours. Finissez avant de commencer autre chose. Le système vous bloque physiquement."
-                />
-                <FeatureCard 
-                    icon={<IconMap className="w-8 h-8 text-secondary" />}
-                    title="Atelier Visuel HD"
-                    desc="Transformez vos idées en plans d'action avec notre moteur de Mind Mapping infini intégré nativement aux tâches."
-                />
-                <FeatureCard 
-                    icon={<IconSparkles className="w-8 h-8 text-amber-500" />}
-                    title="Assistant IA Natif"
-                    desc="Utilisez Gemini pour décomposer une tâche complexe en sous-étapes ou obtenir un audit de votre productivité."
-                />
+            {/* FEATURES GRID */}
+            <div id="features" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                
+                {/* Charge Mentale */}
+                <div className="glass-panel p-8 rounded-3xl hover:border-primary/40 transition-all group">
+                    <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-6 text-primary group-hover:scale-110 transition-transform">
+                        <IconLayout className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-lg font-black mb-3 text-white uppercase tracking-tight">Charge mentale</h3>
+                    <p className="text-slate-400 text-sm leading-relaxed">Maîtrise ton flux en limitant tes priorités. Moins de bruit, plus d'exécution concrète.</p>
+                </div>
+
+                {/* Focus Score */}
+                <div className="glass-panel p-8 rounded-3xl hover:border-emerald-500/40 transition-all group">
+                    <div className="w-12 h-12 bg-emerald-500/10 rounded-xl flex items-center justify-center mb-6 text-emerald-500 group-hover:scale-110 transition-transform">
+                        <IconTarget className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-lg font-black mb-3 text-white uppercase tracking-tight">Focus Score</h3>
+                    <p className="text-slate-400 text-sm leading-relaxed">Un algorithme qui mesure ton efficience réelle quotidienne par rapport à ton potentiel.</p>
+                </div>
+
+                {/* Mind Map */}
+                <div className="glass-panel p-8 rounded-3xl hover:border-fuchsia-500/40 transition-all group">
+                    <div className="w-12 h-12 bg-fuchsia-500/10 rounded-xl flex items-center justify-center mb-6 text-fuchsia-500 group-hover:scale-110 transition-transform">
+                        <IconMap className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-lg font-black mb-3 text-white uppercase tracking-tight">Mind Map</h3>
+                    <p className="text-slate-400 text-sm leading-relaxed">Connecte tes idées à tes projets pour une architecture de production sans friction.</p>
+                </div>
+
+                {/* Analyse */}
+                <div className="glass-panel p-8 rounded-3xl hover:border-amber-500/40 transition-all group">
+                    <div className="w-12 h-12 bg-amber-500/10 rounded-xl flex items-center justify-center mb-6 text-amber-500 group-hover:scale-110 transition-transform">
+                        <IconSparkles className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-lg font-black mb-3 text-white uppercase tracking-tight">Analyse</h3>
+                    <p className="text-slate-400 text-sm leading-relaxed">Visualise où va ton énergie et ajuste ton système pour une performance continue.</p>
+                </div>
+
             </div>
         </div>
       </section>
@@ -226,15 +271,5 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
     </div>
   );
 };
-
-const FeatureCard = ({ icon, title, desc }: any) => (
-    <div className="p-8 rounded-3xl bg-white/[0.02] border border-white/5 hover:border-primary/30 transition-all hover:-translate-y-1">
-        <div className="mb-6 bg-[#0B1120] w-16 h-16 rounded-2xl flex items-center justify-center border border-white/10 shadow-lg">
-            {icon}
-        </div>
-        <h3 className="text-xl font-bold text-white mb-3">{title}</h3>
-        <p className="text-sm text-slate-400 leading-relaxed">{desc}</p>
-    </div>
-);
 
 export default LandingPage;
