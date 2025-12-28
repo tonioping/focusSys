@@ -413,12 +413,6 @@ const MindMapView: React.FC = () => {
                 }}
             >
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible">
-                    <defs>
-                        <linearGradient id="linkGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stopColor="rgba(var(--color-primary), 0.5)" />
-                            <stop offset="100%" stopColor="rgba(var(--color-secondary), 0.5)" />
-                        </linearGradient>
-                    </defs>
                     {mapLinks.map(link => {
                         const start = getNodeCenter(link.sourceId);
                         const end = getNodeCenter(link.targetId);
@@ -426,11 +420,11 @@ const MindMapView: React.FC = () => {
                         return (
                             <g key={link.id} className="group/link cursor-pointer pointer-events-auto" onClick={(e) => { e.stopPropagation(); handleLinkDelete(link.id); }}>
                                 <path d={pathData} stroke="transparent" strokeWidth="15" fill="none" />
-                                <path d={pathData} stroke="url(#linkGradient)" strokeWidth="2.5" fill="none" strokeDasharray="8 4" className="animate-dash group-hover/link:stroke-red-500 group-hover/link:stroke-solid transition-colors duration-200" />
+                                <path d={pathData} stroke="white" strokeWidth="2" fill="none" strokeDasharray="8 4" className="opacity-60 animate-dash group-hover/link:stroke-red-500 group-hover/link:opacity-100 group-hover/link:stroke-solid transition-all duration-200" />
                             </g>
                         );
                     })}
-                    {linkingSourceId && <path d={getPath(getNodeCenter(linkingSourceId), mousePos)} stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeDasharray="4 4" fill="none" />}
+                    {linkingSourceId && <path d={getPath(getNodeCenter(linkingSourceId), mousePos)} stroke="rgba(255,255,255,0.5)" strokeWidth="2" strokeDasharray="4 4" fill="none" />}
                 </svg>
                 {mapItems.map(item => (
                     <NodeComponent key={item.id} item={item} isSelected={selectedId === item.id} onDown={handleNodeDown} onUpdate={updateItem} onDelete={deleteItem} onLink={(e: any, id: string) => { e.stopPropagation(); setLinkingSourceId(id); notify("Cliquez sur un autre nœud pour lier", "info"); }} />
