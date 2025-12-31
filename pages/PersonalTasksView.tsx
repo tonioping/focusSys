@@ -1,12 +1,12 @@
 
 import React, { useState, useMemo } from 'react';
-import { ItemType, ItemState } from '../types';
+import { ItemType, ItemState, MAX_IN_PROGRESS } from '../types';
 import { useData } from '../context/DataContext';
-import { IconPlus, IconListCheck, IconTrash, IconCheckCircle } from '../components/ui/Icons';
+import { IconPlus, IconListCheck, IconTrash, IconCheckCircle, IconTarget, IconX } from '../components/ui/Icons';
 import ItemCard from '../components/ItemCard';
 
 const PersonalTasksView: React.FC = () => {
-  const { items, addItem, updateItem, deleteItem, projects } = useData();
+  const { items, addItem, updateItem, deleteItem, projects, notify } = useData();
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
 
@@ -17,7 +17,10 @@ const PersonalTasksView: React.FC = () => {
 
   const sortedTasks = useMemo(() => {
     return [...personalTasks].sort((a, b) => {
-      // Les non-terminés d'abord
+      // Les focus (IN_PROGRESS) d'abord
+      if (a.state === ItemState.IN_PROGRESS && b.state !== ItemState.IN_PROGRESS) return -1;
+      if (a.state !== ItemState.IN_PROGRESS && b.state === ItemState.IN_PROGRESS) return 1;
+      // Les non-terminés ensuite
       if (a.state === ItemState.DONE && b.state !== ItemState.DONE) return 1;
       if (a.state !== ItemState.DONE && b.state === ItemState.DONE) return -1;
       // Puis par date de création
@@ -30,6 +33,8 @@ const PersonalTasksView: React.FC = () => {
     const done = personalTasks.filter(t => t.state === ItemState.DONE).length;
     return Math.round((done / personalTasks.length) * 100);
   }, [personalTasks]);
+
+  const wipCount = items.filter(i => i.state === ItemState.IN_PROGRESS).length;
 
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,6 +50,22 @@ const PersonalTasksView: React.FC = () => {
 
     setNewTaskTitle('');
     setNewTaskPriority('MEDIUM');
+  };
+
+  const toggleFocus = async (id: string, currentState: ItemState) => {
+      if (currentState === ItemState.IN_PROGRESS) {
+          // Retirer du focus
+          await updateItem(id, { state: ItemState.BACKLOG });
+          notify("Tâche retirée du Focus", "info");
+      } else {
+          // Ajouter au focus
+          if (wipCount >= MAX_IN_PROGRESS) {
+              notify(`Impossible : Limite de ${MAX_IN_PROGRESS} priorités atteinte sur le Dashboard.`, "error");
+              return;
+          }
+          await updateItem(id, { state: ItemState.IN_PROGRESS });
+          notify("Tâche ajoutée aux priorités du Dashboard", "success");
+      }
   };
 
   return (
@@ -110,19 +131,57 @@ const PersonalTasksView: React.FC = () => {
         </div>
       </form>
 
-      <div className="space-y-3">
-        {sortedTasks.map((task) => (
-          <div key={task.id} className="animate-fade-in">
-             <ItemCard 
-                isCompact={true}
-                item={task}
-                projects={projects}
-                onUpdateState={(id, s) => updateItem(id, { state: s })}
-                onUpdateDetails={(id, d) => updateItem(id, d)}
-                onDelete={deleteItem}
-             />
-          </div>
-        ))}
+      <div className="space-y-4">
+        {sortedTasks.map((task) => {
+            const isFocus = task.state === ItemState.IN_PROGRESS;
+            const isDone = task.state === ItemState.DONE;
+
+            return (
+              <div key={task.id} className="animate-fade-in relative group/item">
+                 {/* Badge Focus */}
+                 {isFocus && (
+                     <div className="absolute -top-2.5 right-4 z-20 bg-primary text-white text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full shadow-lg border border-white/10 flex items-center gap-1">
+                         <IconTarget className="w-3 h-3" /> Sur le Dashboard
+                     </div>
+                 )}
+                 
+                 <div className={`transition-all duration-300 ${isFocus ? 'ring-2 ring-primary rounded-2xl shadow-[0_0_15px_rgba(var(--color-primary),0.2)]' : ''}`}>
+                    <ItemCard 
+                        isCompact={true}
+                        item={task}
+                        projects={projects}
+                        onUpdateState={(id, s) => updateItem(id, { state: s })}
+                        onUpdateDetails={(id, d) => updateItem(id, d)}
+                        onDelete={deleteItem}
+                    />
+                 </div>
+
+                 {/* Barre d'action Focus */}
+                 {!isDone && (
+                     <div className="mt-1 flex justify-end">
+                        <button 
+                            onClick={() => toggleFocus(task.id, task.state)}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${
+                                isFocus 
+                                ? 'bg-white/5 text-slate-400 hover:bg-red-500/10 hover:text-red-500' 
+                                : 'bg-white/5 text-slate-500 hover:bg-primary/10 hover:text-primary'
+                            }`}
+                        >
+                            {isFocus ? (
+                                <>
+                                    <IconX className="w-3 h-3" /> Retirer du focus
+                                </>
+                            ) : (
+                                <>
+                                    <IconTarget className="w-3 h-3" /> Mettre en priorité
+                                </>
+                            )}
+                        </button>
+                     </div>
+                 )}
+              </div>
+            );
+        })}
 
         {personalTasks.length === 0 && (
           <div className="py-20 text-center border-2 border-dashed border-slate-100 dark:border-white/5 rounded-3xl">
