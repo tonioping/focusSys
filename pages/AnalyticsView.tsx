@@ -13,6 +13,9 @@ const AnalyticsView: React.FC = () => {
 
   const stats = useMemo(() => {
     const now = new Date();
+    // Normaliser 'maintenant' à minuit pour comparer les dates sans l'heure
+    const todayMidnight = new Date(now);
+    todayMidnight.setHours(0, 0, 0, 0);
     const todayStr = now.toDateString();
     
     let totalFocusSeconds: number = 0;
@@ -42,7 +45,21 @@ const AnalyticsView: React.FC = () => {
       }
     });
 
-    const wipCount = items.filter(i => i.state === ItemState.IN_PROGRESS).length;
+    // Calcul du WIP intelligent (Charge Mentale)
+    // On ne compte que ce qui est EN COURS et (QUI N'A PAS DE DATE ou QUI EST POUR AUJOURD'HUI/PASSÉ)
+    // Les tâches futures ne polluent plus la charge mentale actuelle.
+    const wipCount = items.filter(i => {
+        if (i.state !== ItemState.IN_PROGRESS) return false;
+        
+        if (!i.dueDate) return true; // Pas de date = Charge mentale active
+
+        const dueDate = new Date(i.dueDate);
+        dueDate.setHours(0, 0, 0, 0); // Normaliser la date de la tâche
+
+        // Si la date est aujourd'hui ou dans le passé, on compte. Sinon (futur), on ignore.
+        return dueDate.getTime() <= todayMidnight.getTime();
+    }).length;
+
     const efficiency = totalEstimatedMinutes > 0 ? Math.round(((totalFocusSeconds / 60) / totalEstimatedMinutes) * 100) : 0;
     
     const productivityPoints = Math.min(60, (doneToday / 3) * 60);
@@ -116,7 +133,7 @@ const AnalyticsView: React.FC = () => {
       {/* GRILLE ANALYTIQUE */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
         <MetricCard 
-            title="Charge Mentale" 
+            title="Charge Mentale Actuelle" 
             value={stats.wipCount} 
             max={MAX_IN_PROGRESS} 
             isPro={isPro}
@@ -243,7 +260,7 @@ const AnalyticsView: React.FC = () => {
                         <IconAlertTriangle className={`w-5 h-5 shrink-0 ${stats.wipCount > MAX_IN_PROGRESS ? 'text-red-500' : 'text-blue-500'}`} />
                         <div>
                             <h4 className="text-sm font-bold mb-1">Hygiène Cognitive (40 pts)</h4>
-                            <p className="text-xs text-slate-500 leading-relaxed">Bonus si vous travaillez sur moins de {MAX_IN_PROGRESS} tâches simultanément. Statut : +{stats.wipPoints} pts.</p>
+                            <p className="text-xs text-slate-500 leading-relaxed">Bonus si vous travaillez sur moins de {MAX_IN_PROGRESS} tâches (actives aujourd'hui) simultanément. Statut : +{stats.wipPoints} pts.</p>
                         </div>
                     </div>
                 </div>

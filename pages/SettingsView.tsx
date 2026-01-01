@@ -1,17 +1,16 @@
 
 import React, { useState, useEffect } from 'react';
-import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel, IconBook } from '../components/ui/Icons.tsx';
-import { supabase, getLocalData } from '../services/supabaseClient.ts';
+import { IconSettings, IconSparkles, IconSun, IconMoon, IconBook } from '../components/ui/Icons.tsx';
+import { supabase } from '../services/supabaseClient.ts';
 import { useData } from '../context/DataContext.tsx';
 import PricingModal from '../components/PricingModal.tsx';
-import { ThemeType, ItemType } from '../types.ts';
+import { ThemeType } from '../types.ts';
 
 const SettingsView: React.FC<{ onNavigateLegal: () => void, onNavigateHelp: () => void }> = ({ onNavigateLegal, onNavigateHelp }) => {
-    const { plan, notify, refreshData } = useData();
+    const { plan, notify } = useData();
     const [showPricing, setShowPricing] = useState(false);
     const [userEmail, setUserEmail] = useState<string | null>(null);
     const [isPortalLoading, setIsPortalLoading] = useState(false);
-    const [isImporting, setIsImporting] = useState(false);
     const [theme, setTheme] = useState<ThemeType>(() => (localStorage.getItem('theme') as ThemeType) || 'dark');
 
     const isPremium = plan === 'PRO';
@@ -28,43 +27,6 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void, onNavigateHelp: () =
         document.documentElement.classList.remove('dark', 'forest');
         if (newTheme !== 'light') {
             document.documentElement.classList.add(newTheme);
-        }
-    };
-
-    const handleImportLocalData = async () => {
-        if (!window.confirm("Voulez-vous importer vos données locales (projets, tâches, idées) vers votre compte cloud ? Cela fusionnera les données.")) return;
-        
-        setIsImporting(true);
-        try {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user) throw new Error("Veuillez vous reconnecter.");
-
-            const localProjects = getLocalData('projects');
-            const localItems = getLocalData('items');
-
-            if (localProjects.length === 0 && localItems.length === 0) {
-                notify("Aucune donnée locale trouvée à importer.", "info");
-                return;
-            }
-
-            // Import Projets
-            for (const p of localProjects) {
-                const { id, ...cleanProject } = p;
-                await supabase.from('projects').insert([{ ...cleanProject, user_id: user.id }]);
-            }
-
-            // Import Items
-            for (const i of localItems) {
-                const { id, ...cleanItem } = i;
-                await supabase.from('items').insert([{ ...cleanItem, user_id: user.id }]);
-            }
-
-            notify("Importation réussie ! Vos données sont maintenant sur le cloud.", "success");
-            refreshData();
-        } catch (e: any) {
-            notify("Erreur lors de l'import : " + e.message, "error");
-        } finally {
-            setIsImporting(false);
         }
     };
 
@@ -149,21 +111,6 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void, onNavigateHelp: () =
                     <ThemeButton active={theme === 'dark'} onClick={() => changeTheme('dark')} label="Sombre" icon={<IconMoon className="w-6 h-6" />} className="bg-slate-900 border-white/5 text-white" />
                     <ThemeButton active={theme === 'forest'} onClick={() => changeTheme('forest')} label="Botanical" icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.8)]" />} className="bg-[#020C0A] border-emerald-500/20 text-emerald-100" />
                 </div>
-            </div>
-
-            {/* DIAGNOSTIC & RÉCUPÉRATION */}
-            <div className="bg-surface border border-slate-200 dark:border-white/5 p-8 rounded-[2.5rem] mb-10 shadow-sm">
-                <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400 mb-6 flex items-center gap-3">
-                    <IconAlertTriangle className="w-4 h-4 text-orange-500" /> Diagnostic & Récupération
-                </h3>
-                <p className="text-xs text-slate-500 mb-6 font-medium">Si vous ne voyez pas vos anciennes données, elles sont peut-être restées en stockage local. Utilisez ce bouton pour les synchroniser avec votre compte Cloud.</p>
-                <button 
-                    onClick={handleImportLocalData}
-                    disabled={isImporting}
-                    className="flex items-center gap-2 px-6 py-3 bg-orange-500/10 text-orange-500 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-500 hover:text-white transition-all disabled:opacity-50"
-                >
-                    {isImporting ? "Synchronisation..." : "Importer les données locales"}
-                </button>
             </div>
 
             {/* AIDE & SUPPORT */}
