@@ -1,12 +1,12 @@
 
 import React, { useState, useEffect } from 'react';
-import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel } from '../components/ui/Icons.tsx';
+import { IconSettings, IconTrash, IconSparkles, IconCheckCircle, IconX, IconAlertTriangle, IconSun, IconMoon, IconTarget, IconGithub, IconVercel, IconBook } from '../components/ui/Icons.tsx';
 import { supabase, getLocalData } from '../services/supabaseClient.ts';
 import { useData } from '../context/DataContext.tsx';
 import PricingModal from '../components/PricingModal.tsx';
 import { ThemeType, ItemType } from '../types.ts';
 
-const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLegal }) => {
+const SettingsView: React.FC<{ onNavigateLegal: () => void, onNavigateHelp: () => void }> = ({ onNavigateLegal, onNavigateHelp }) => {
     const { plan, notify, refreshData } = useData();
     const [showPricing, setShowPricing] = useState(false);
     const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -156,7 +156,7 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
                 <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400 mb-6 flex items-center gap-3">
                     <IconAlertTriangle className="w-4 h-4 text-orange-500" /> Diagnostic & Récupération
                 </h3>
-                <p className="text-xs text-slate-500 mb-6">Si vous ne voyez pas vos anciennes données, elles sont peut-être restées en stockage local. Utilisez ce bouton pour les synchroniser avec votre compte Cloud.</p>
+                <p className="text-xs text-slate-500 mb-6 font-medium">Si vous ne voyez pas vos anciennes données, elles sont peut-être restées en stockage local. Utilisez ce bouton pour les synchroniser avec votre compte Cloud.</p>
                 <button 
                     onClick={handleImportLocalData}
                     disabled={isImporting}
@@ -166,14 +166,36 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void }> = ({ onNavigateLeg
                 </button>
             </div>
 
-            <div className="bg-surface border border-slate-200 dark:border-white/5 p-8 rounded-[2.5rem] flex items-center justify-between shadow-sm">
-                <div>
+            {/* AIDE & SUPPORT */}
+            <div 
+                onClick={onNavigateHelp}
+                className="bg-surface border border-slate-200 dark:border-white/5 p-6 rounded-[2rem] mb-10 shadow-sm cursor-pointer hover:border-primary/30 group flex items-center justify-between"
+            >
+                <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/5 flex items-center justify-center group-hover:bg-primary/10 transition-colors">
+                        <IconBook className="w-5 h-5 text-slate-400 group-hover:text-primary transition-colors" />
+                    </div>
+                    <div>
+                         <h3 className="text-sm font-bold text-slate-900 dark:text-white">Aide & Guide du Système</h3>
+                         <p className="text-xs text-slate-500">Comprendre le fonctionnement de l'OS</p>
+                    </div>
+                </div>
+                <div className="text-slate-400 group-hover:translate-x-1 transition-transform">→</div>
+            </div>
+
+            <div className="bg-surface border border-slate-200 dark:border-white/5 p-8 rounded-[2.5rem] flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
+                <div className="w-full md:w-auto">
                     <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Identité Connectée</h3>
                     <p className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">{userEmail}</p>
                 </div>
-                <button onClick={() => supabase.auth.signOut()} className="px-6 py-3 rounded-2xl bg-red-500/10 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all shadow-sm">
-                    Déconnexion
-                </button>
+                <div className="flex items-center gap-3 w-full md:w-auto">
+                    <button onClick={onNavigateLegal} className="flex-1 md:flex-none px-6 py-3 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-500 text-[10px] font-black uppercase tracking-widest hover:text-white hover:bg-slate-700 transition-all">
+                        Mentions Légales
+                    </button>
+                    <button onClick={() => supabase.auth.signOut()} className="flex-1 md:flex-none px-6 py-3 rounded-2xl bg-red-500/10 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all shadow-sm">
+                        Déconnexion
+                    </button>
+                </div>
             </div>
         </div>
     );

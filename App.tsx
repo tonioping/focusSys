@@ -11,6 +11,7 @@ import PersonalTasksView from './pages/PersonalTasksView.tsx';
 import AnalyticsView from './pages/AnalyticsView.tsx';
 import LearningView from './pages/LearningView.tsx';
 import LegalView from './pages/LegalView.tsx';
+import HelpView from './pages/HelpView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
 import LandingPage from './pages/LandingPage.tsx';
@@ -18,7 +19,7 @@ import CookieBanner from './components/CookieBanner.tsx';
 import { supabase, isConfigured, clearAllAuth } from './services/supabaseClient.ts';
 import { DataProvider, useData } from './context/DataContext.tsx';
 
-type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEARNING' | 'LEGAL';
+type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEARNING' | 'LEGAL' | 'HELP';
 
 const AppContent: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
@@ -63,8 +64,9 @@ const AppContent: React.FC = () => {
         case 'INBOX': return <InboxView />;
         case 'MINDMAP': return <MindMapView />;
         case 'ANALYTICS': return <AnalyticsView />;
-        case 'SETTINGS': return <SettingsView onNavigateLegal={() => handleNavigate('LEGAL')} />;
+        case 'SETTINGS': return <SettingsView onNavigateLegal={() => handleNavigate('LEGAL')} onNavigateHelp={() => handleNavigate('HELP')} />;
         case 'LEGAL': return <LegalView onBack={() => handleNavigate('SETTINGS')} />;
+        case 'HELP': return <HelpView onBack={() => handleNavigate('SETTINGS')} />;
         default: return <TodayView onSelectProject={handleSelectProject} onNavigate={handleNavigate} />;
     }
   }, [currentView, selectedProjectId, handleSelectProject, handleNavigate]);
