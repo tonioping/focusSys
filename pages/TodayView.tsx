@@ -220,7 +220,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                 <IconCalendar className="w-4 h-4 text-primary/40" />
                 <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Calendrier</h3>
                 
-                {/* Navigation Controls - Identique à ProjectDetailView */}
+                {/* Navigation Controls */}
                 <div className="flex items-center gap-1 ml-4 bg-white/5 rounded-lg p-0.5 border border-white/5">
                   <button onClick={handlePrevWeek} className="p-1 hover:bg-white/10 rounded-md text-slate-400 hover:text-white transition-colors"><IconChevronLeft className="w-4 h-4" /></button>
                   <button onClick={handleToday} className="px-2 text-[10px] font-bold text-slate-400 hover:text-white transition-colors uppercase">Auj.</button>
@@ -234,19 +234,32 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                 {weekPlanning.map((day, i) => (
                     <div 
                         key={i}
-                        className={`min-w-[100px] flex-1 rounded-2xl border p-3 flex flex-col items-center transition-all ${
+                        className={`min-w-[120px] md:min-w-0 flex-1 rounded-2xl border p-3 flex flex-col transition-all ${
                             day.isToday ? (isPro ? 'bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/20 scale-105 z-10' : 'bg-primary text-white border-primary shadow-lg shadow-primary/20 scale-105 z-10') : 'bg-surface border-white/5'
                         }`}
                     >
-                        <span className={`text-[10px] font-black uppercase tracking-widest mb-1 ${day.isToday ? 'text-white/80' : 'text-slate-400'}`}>{day.name}</span>
-                        <span className="text-xl font-bold mb-3">{day.date}</span>
-                        <div className="flex flex-wrap justify-center gap-1">
+                        <div className="flex justify-between items-center mb-2">
+                             <span className={`text-[10px] font-black uppercase tracking-widest ${day.isToday ? 'text-white/80' : 'text-slate-400'}`}>{day.name}</span>
+                             <span className={`text-xl font-bold leading-none ${day.isToday ? 'text-white' : 'text-slate-700 dark:text-slate-300'}`}>{day.date}</span>
+                        </div>
+                        
+                        <div className="flex flex-col gap-1.5 w-full flex-1 min-h-[60px]">
                             {day.tasks.length > 0 ? (
-                                day.tasks.slice(0, 3).map(t => (
-                                    <div key={t.id} className={`w-1.5 h-1.5 rounded-full ${day.isToday ? 'bg-white' : isPro ? 'bg-amber-500' : 'bg-primary'}`} />
+                                day.tasks.map(t => (
+                                    <div key={t.id} className={`text-[8px] font-bold truncate px-2 py-1.5 rounded-lg w-full text-left transition-colors ${
+                                        day.isToday 
+                                        ? 'bg-black/10 text-white' 
+                                        : t.state === ItemState.DONE 
+                                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 line-through decoration-emerald-500/50' 
+                                            : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300'
+                                    }`}>
+                                        {t.title}
+                                    </div>
                                 ))
                             ) : (
-                                <div className={`w-1.5 h-1.5 rounded-full ${day.isToday ? 'bg-white/20' : 'bg-white/5'}`} />
+                                <div className={`flex-1 border border-dashed rounded-lg flex items-center justify-center opacity-30 ${day.isToday ? 'border-white' : 'border-slate-300 dark:border-white/10'}`}>
+                                    <span className="text-[8px] uppercase tracking-wider">Libre</span>
+                                </div>
                             )}
                         </div>
                     </div>

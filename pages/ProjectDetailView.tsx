@@ -90,8 +90,23 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId, onBack
     setDragOverColumn(null);
     const id = e.dataTransfer.getData('text/plain');
     if (id) {
-        updateItem(id, { dueDate: date.toISOString() });
-        notify(`Tâche programmée pour le ${date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}`, "success");
+        const item = items.find(i => i.id === id);
+        
+        // Si l'item n'est pas déjà en cours, on vérifie la limite WIP
+        if (item && item.state !== ItemState.IN_PROGRESS) {
+            const wipItemsCount = items.filter(i => i.state === ItemState.IN_PROGRESS).length;
+            if (wipItemsCount >= MAX_IN_PROGRESS) {
+                notify(`Limite de ${MAX_IN_PROGRESS} tâches en cours atteinte ! Impossible de planifier.`, "error");
+                return;
+            }
+        }
+
+        updateItem(id, { 
+            dueDate: date.toISOString(),
+            state: ItemState.IN_PROGRESS 
+        });
+        
+        notify(`Planifiée et passée "En cours" pour le ${date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })}`, "success");
     }
   };
 
