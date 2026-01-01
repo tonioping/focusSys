@@ -125,8 +125,11 @@ const MindMapView: React.FC = () => {
       const counts: Record<string, number> = { 'INBOX': 0 };
       allItems.forEach(i => {
           if ([ItemType.MINDMAP_NODE, ItemType.IDEA, ItemType.TASK, ItemType.DECISION, ItemType.NOTE].includes(i.type)) {
-              const key = i.projectId || 'INBOX';
-              counts[key] = (counts[key] || 0) + 1;
+              // On compte uniquement les items positionnés
+              if (i.position) {
+                  const key = i.projectId || 'INBOX';
+                  counts[key] = (counts[key] || 0) + 1;
+              }
           }
       });
       return counts;
@@ -138,10 +141,14 @@ const MindMapView: React.FC = () => {
       const mapTypes = [ItemType.MINDMAP_NODE, ItemType.IDEA, ItemType.TASK, ItemType.DECISION, ItemType.NOTE];
       
       return allItems
-          .filter(i => mapTypes.includes(i.type) && (isInbox ? !i.projectId : i.projectId === activeMap.id))
-          .map((item, idx) => ({
+          .filter(i => 
+              mapTypes.includes(i.type) && 
+              (isInbox ? !i.projectId : i.projectId === activeMap.id) &&
+              i.position // NOTE: Seuls les éléments avec une position explicite sont affichés
+          )
+          .map((item) => ({
               ...item,
-              position: item.position || { x: 2000 + (idx * 40), y: 2000 + (idx * 40) }
+              position: item.position! // On est sûr qu'il y a une position grâce au filtre
           }));
   }, [activeMap, allItems]);
 
