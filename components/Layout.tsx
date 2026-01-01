@@ -1,10 +1,10 @@
 
 import React, { ReactNode, useState, useEffect, useRef } from 'react';
-import { IconLayout, IconTarget, IconLightbulb, IconMap, IconSettings, IconSun, IconMoon, IconListCheck, IconX, IconSparkles } from './ui/Icons.tsx';
+import { IconLayout, IconTarget, IconLightbulb, IconMap, IconSettings, IconSun, IconMoon, IconListCheck, IconX, IconSparkles, IconBook } from './ui/Icons.tsx';
 import { supabase } from '../services/supabaseClient.ts';
 import { useData } from '../context/DataContext.tsx';
 
-type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS';
+type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEARNING';
 
 interface LayoutProps {
   children: ReactNode;
@@ -95,6 +95,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
               <nav className="flex-1 space-y-2">
                   <MobileDrawerButton active={currentView === 'TODAY'} onClick={() => navigateAndClose('TODAY')} icon={<IconTarget className="w-5 h-5" />} label="Focus" />
                   <MobileDrawerButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-5 h-5" />} label="Projets" />
+                  <MobileDrawerButton active={currentView === 'LEARNING'} onClick={() => navigateAndClose('LEARNING')} icon={<IconBook className="w-5 h-5" />} label="Apprendre" />
                   <MobileDrawerButton active={currentView === 'INBOX'} onClick={() => navigateAndClose('INBOX')} icon={<IconLightbulb className="w-5 h-5" />} label="Idées" />
                   <MobileDrawerButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-5 h-5" />} label="Mind Map" isPro={!isPro} />
                   <MobileDrawerButton active={currentView === 'PERSONAL_TASKS'} onClick={() => navigateAndClose('PERSONAL_TASKS')} icon={<IconListCheck className="w-5 h-5" />} label="Tâches Perso" />
@@ -128,6 +129,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
         <nav className="flex-1 space-y-2 w-full">
           <NavButton active={currentView === 'TODAY'} onClick={() => onNavigate('TODAY')} icon={<IconTarget className="w-5 h-5" />} label="Focus" collapsed={isSidebarCollapsed} />
           <NavButton active={currentView === 'PROJECTS'} onClick={() => onNavigate('PROJECTS')} icon={<IconLayout className="w-5 h-5" />} label="Projets" collapsed={isSidebarCollapsed} />
+          <NavButton active={currentView === 'LEARNING'} onClick={() => onNavigate('LEARNING')} icon={<IconBook className="w-5 h-5" />} label="Apprendre" collapsed={isSidebarCollapsed} />
           <NavButton active={currentView === 'INBOX'} onClick={() => onNavigate('INBOX')} icon={<IconLightbulb className="w-5 h-5" />} label="Idées" collapsed={isSidebarCollapsed} />
           <NavButton active={currentView === 'MINDMAP'} onClick={() => onNavigate('MINDMAP')} icon={<IconMap className="w-5 h-5" />} label="Mind Map" collapsed={isSidebarCollapsed} isPro={!isPro} />
           <NavButton active={currentView === 'PERSONAL_TASKS'} onClick={() => onNavigate('PERSONAL_TASKS')} icon={<IconListCheck className="w-5 h-5" />} label="Tâches Perso" collapsed={isSidebarCollapsed} />
@@ -175,7 +177,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
             <MobileNavButton active={currentView === 'TODAY'} onClick={() => navigateAndClose('TODAY')} icon={<IconTarget className="w-6 h-6" />} label="Focus" />
             <MobileNavButton active={currentView === 'PROJECTS'} onClick={() => navigateAndClose('PROJECTS')} icon={<IconLayout className="w-6 h-6" />} label="Projets" />
             <div className={`w-[1px] h-6 ${isPro ? 'bg-amber-500/30' : 'bg-white/10'}`} />
-            <MobileNavButton active={currentView === 'MINDMAP'} onClick={() => navigateAndClose('MINDMAP')} icon={<IconMap className="w-6 h-6" />} label="Map" isPro={!isPro} />
+            <MobileNavButton active={currentView === 'LEARNING'} onClick={() => navigateAndClose('LEARNING')} icon={<IconBook className="w-6 h-6" />} label="Apprendre" />
             <MobileNavButton active={currentView === 'PERSONAL_TASKS'} onClick={() => navigateAndClose('PERSONAL_TASKS')} icon={<IconListCheck className="w-6 h-6" />} label="Tâches" />
         </nav>
       )}

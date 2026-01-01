@@ -9,6 +9,7 @@ import MindMapView from './pages/MindMapView.tsx';
 import SettingsView from './pages/SettingsView.tsx';
 import PersonalTasksView from './pages/PersonalTasksView.tsx';
 import AnalyticsView from './pages/AnalyticsView.tsx';
+import LearningView from './pages/LearningView.tsx';
 import LegalView from './pages/LegalView.tsx';
 import AuthView from './components/AuthView.tsx';
 import SetupView from './components/SetupView.tsx';
@@ -17,7 +18,7 @@ import CookieBanner from './components/CookieBanner.tsx';
 import { supabase, isConfigured, clearAllAuth } from './services/supabaseClient.ts';
 import { DataProvider, useData } from './context/DataContext.tsx';
 
-type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEGAL';
+type View = 'TODAY' | 'PROJECTS' | 'INBOX' | 'PROJECT_DETAIL' | 'MINDMAP' | 'PERSONAL_TASKS' | 'SETTINGS' | 'ANALYTICS' | 'LEARNING' | 'LEGAL';
 
 const AppContent: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('TODAY');
@@ -58,6 +59,7 @@ const AppContent: React.FC = () => {
         case 'PROJECTS': return <ProjectsView onSelectProject={handleSelectProject} />;
         case 'PROJECT_DETAIL': return selectedProjectId ? <ProjectDetailView projectId={selectedProjectId} onBack={() => handleNavigate('PROJECTS')} /> : null;
         case 'PERSONAL_TASKS': return <PersonalTasksView />;
+        case 'LEARNING': return <LearningView />;
         case 'INBOX': return <InboxView />;
         case 'MINDMAP': return <MindMapView />;
         case 'ANALYTICS': return <AnalyticsView />;

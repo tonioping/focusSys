@@ -19,6 +19,7 @@ export enum ItemType {
   BLOCKER = 'BLOCKER',
   MINDMAP_NODE = 'MINDMAP_NODE',
   NOTE = 'NOTE',
+  LEARNING = 'LEARNING',
 }
 
 export enum ItemState {

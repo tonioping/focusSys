@@ -4,7 +4,7 @@ import { ItemState, ItemType, MAX_IN_PROGRESS, Item } from '../types';
 import ItemCard from '../components/ItemCard';
 import FocusTimer from '../components/FocusTimer';
 import FocusStats from '../components/FocusStats';
-import { IconPlus, IconTarget, IconLayout, IconSparkles, IconCalendar, IconAlertTriangle, IconX, IconCheckCircle, IconChevronLeft, IconChevronRight } from '../components/ui/Icons';
+import { IconPlus, IconTarget, IconLayout, IconSparkles, IconCalendar, IconAlertTriangle, IconX, IconCheckCircle, IconChevronLeft, IconChevronRight, IconBook } from '../components/ui/Icons';
 import { useData } from '../context/DataContext';
 
 interface TodayViewProps {
@@ -107,16 +107,21 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
     };
   }, [items, todayStr]);
 
-  // LOGIQUE DES PRIORITÉS
+  // LOGIQUE DES PRIORITÉS (Work)
   const activePriorityItems = useMemo(() => {
     return items.filter(i => {
-        if (i.type === ItemType.MINDMAP_NODE) return false;
+        if (i.type === ItemType.MINDMAP_NODE || i.type === ItemType.LEARNING) return false;
         if (i.state === ItemState.DONE || i.state === ItemState.ABANDONED) return false;
         if (i.state === ItemState.IN_PROGRESS) return true;
         if (i.dueDate && new Date(i.dueDate).toDateString() === todayStr) return true;
         return false;
     }).slice(0, MAX_IN_PROGRESS);
   }, [items, todayStr]);
+
+  // LOGIQUE DES APPRENTISSAGES
+  const activeLearnings = useMemo(() => {
+      return items.filter(i => i.type === ItemType.LEARNING && i.state === ItemState.IN_PROGRESS).slice(0, 3);
+  }, [items]);
 
   const slots = Array(MAX_IN_PROGRESS).fill(null).map((_, index) => activePriorityItems[index] || null);
 
@@ -267,7 +272,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
             </div>
         </section>
 
-        <section className="mb-20">
+        <section className="mb-12">
             <div className="flex items-center gap-3 mb-8">
                 <IconTarget className="w-4 h-4 text-primary/40" />
                 <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Les 3 Priorités Actives</h3>
@@ -289,6 +294,32 @@ const TodayView: React.FC<TodayViewProps> = ({ onSelectProject, onNavigate }) =>
                         )}
                     </div>
                 ))}
+            </div>
+        </section>
+
+        {/* SECTION APPRENTISSAGE ACTIF (NEW) */}
+        <section className="mb-20">
+            <div className="flex items-center gap-3 mb-8">
+                <IconBook className="w-4 h-4 text-fuchsia-500" />
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Apprentissage Actif</h3>
+                <div className="h-[1px] flex-1 bg-white/5"></div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {activeLearnings.map(item => (
+                    <div key={item.id} className="bg-gradient-to-br from-fuchsia-500/5 to-purple-600/5 border border-fuchsia-500/20 rounded-2xl p-5 hover:border-fuchsia-500/40 transition-colors cursor-pointer" onClick={() => onNavigate('LEARNING')}>
+                        <h4 className="font-bold text-white mb-2">{item.title}</h4>
+                        <div className="flex items-center gap-2">
+                             <span className="w-2 h-2 rounded-full bg-fuchsia-500 animate-pulse"></span>
+                             <span className="text-[10px] font-black uppercase tracking-widest text-fuchsia-500">En cours</span>
+                        </div>
+                    </div>
+                ))}
+                {activeLearnings.length < 3 && (
+                     <div onClick={() => onNavigate('LEARNING')} className="border border-dashed border-white/10 rounded-2xl p-5 flex items-center justify-center cursor-pointer hover:bg-white/5 transition-colors group">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 group-hover:text-fuchsia-500 transition-colors">Ajouter un sujet</span>
+                    </div>
+                )}
             </div>
         </section>
 
