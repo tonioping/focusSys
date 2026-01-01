@@ -107,17 +107,19 @@ const MindMapView: React.FC = () => {
   const [activeMap, setActiveMap] = useState<MapContext | null>(null);
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  
+  // Dragging states optimisés
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [draggingPos, setDraggingPos] = useState<{x: number, y: number} | null>(null);
+  
   const [linkingSourceId, setLinkingSourceId] = useState<string | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [isExporting, setIsExporting] = useState(false);
-  const [isUIHidden, setIsUIHidden] = useState(false);
   const [showPricing, setShowPricing] = useState(false);
   
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const hideUITimeoutRef = useRef<number | null>(null);
 
   const isPro = plan === 'PRO';
 
@@ -125,7 +127,6 @@ const MindMapView: React.FC = () => {
       const counts: Record<string, number> = { 'INBOX': 0 };
       allItems.forEach(i => {
           if ([ItemType.MINDMAP_NODE, ItemType.IDEA, ItemType.TASK, ItemType.DECISION, ItemType.NOTE].includes(i.type)) {
-              // On compte uniquement les items positionnés
               if (i.position) {
                   const key = i.projectId || 'INBOX';
                   counts[key] = (counts[key] || 0) + 1;
@@ -144,13 +145,16 @@ const MindMapView: React.FC = () => {
           .filter(i => 
               mapTypes.includes(i.type) && 
               (isInbox ? !i.projectId : i.projectId === activeMap.id) &&
-              i.position // NOTE: Seuls les éléments avec une position explicite sont affichés
+              i.position 
           )
-          .map((item) => ({
-              ...item,
-              position: item.position! // On est sûr qu'il y a une position grâce au filtre
-          }));
-  }, [activeMap, allItems]);
+          .map((item) => {
+              // Si c'est l'élément en cours de déplacement, on utilise la position locale fluide
+              if (item.id === draggingId && draggingPos) {
+                  return { ...item, position: draggingPos };
+              }
+              return { ...item, position: item.position! };
+          });
+  }, [activeMap, allItems, draggingId, draggingPos]);
 
   const mapLinks = useMemo(() => {
       const itemIds = new Set(mapItems.map(i => i.id));
@@ -187,21 +191,9 @@ const MindMapView: React.FC = () => {
       });
   }, [mapItems, zoom]);
 
-  const showUI = useCallback(() => {
-    setIsUIHidden(false);
-    if (hideUITimeoutRef.current) clearTimeout(hideUITimeoutRef.current);
-  }, []);
-
-  const hideUIWithDelay = useCallback(() => {
-    if (hideUITimeoutRef.current) clearTimeout(hideUITimeoutRef.current);
-    hideUITimeoutRef.current = window.setTimeout(() => {
-        setIsUIHidden(true);
-    }, 2000);
-  }, []);
-
   const handleNodeDown = useCallback((e: React.PointerEvent, id: string) => {
       e.stopPropagation();
-      showUI();
+      
       if (linkingSourceId) {
           if (linkingSourceId !== id) {
               addLink(linkingSourceId, id);
@@ -210,33 +202,53 @@ const MindMapView: React.FC = () => {
           setLinkingSourceId(null);
           return;
       }
+      
       setSelectedId(id);
+      
+      // Calculer l'offset précis pour que le nœud ne saute pas sous la souris
       const target = e.currentTarget as HTMLElement;
       const rect = target.getBoundingClientRect();
+      // On conserve le décalage entre la souris et le coin haut-gauche du nœud
       setDragOffset({ x: (e.clientX - rect.left) / zoom, y: (e.clientY - rect.top) / zoom });
+      
+      const item = mapItems.find(i => i.id === id);
+      if (item) {
+          setDraggingPos(item.position);
+      }
       setDraggingId(id);
+      
       target.setPointerCapture(e.pointerId);
-      setIsUIHidden(true);
-  }, [linkingSourceId, addLink, zoom, notify, showUI]);
+  }, [linkingSourceId, addLink, zoom, notify, mapItems]);
 
   const handleNodeMove = useCallback((e: React.PointerEvent) => {
       if (!containerRef.current) return;
       const containerRect = containerRef.current.getBoundingClientRect();
       const scrollLeft = containerRef.current.scrollLeft;
       const scrollTop = containerRef.current.scrollTop;
+      
+      // Coordonnées absolues dans le canvas zoomé
       const absoluteX = ((e.clientX - containerRect.left + scrollLeft) / zoom);
       const absoluteY = ((e.clientY - containerRect.top + scrollTop) / zoom);
+      
       setMousePos({ x: absoluteX, y: absoluteY });
-      if (draggingId) {
-        updateItem(draggingId, { position: { x: absoluteX - dragOffset.x, y: absoluteY - dragOffset.y } });
-      }
-  }, [draggingId, zoom, dragOffset, updateItem]);
 
-  const handleNodeUp = () => {
+      // Mise à jour de l'état local uniquement pour la fluidité (ne touche pas la DB)
+      if (draggingId) {
+          setDraggingPos({ 
+              x: absoluteX - dragOffset.x, 
+              y: absoluteY - dragOffset.y 
+          });
+      }
+  }, [draggingId, zoom, dragOffset]);
+
+  const handleNodeUp = useCallback(() => {
+    // Si on déplaçait un nœud, on sauvegarde sa position finale en DB maintenant
+    if (draggingId && draggingPos) {
+        updateItem(draggingId, { position: draggingPos });
+    }
     setDraggingId(null);
-    showUI();
-    hideUIWithDelay();
-  };
+    setDraggingPos(null);
+  }, [draggingId, draggingPos, updateItem]);
 
   const getPath = (start: {x: number, y: number}, end: {x: number, y: number}) => {
       return `M ${start.x} ${start.y} C ${start.x + 100} ${start.y}, ${end.x - 100} ${end.y}, ${end.x} ${end.y}`;
@@ -304,10 +316,9 @@ const MindMapView: React.FC = () => {
     setIsImmersive(!!activeMap);
     if (activeMap) {
         setTimeout(handleRecenter, 100);
-        hideUIWithDelay();
     }
     return () => setIsImmersive(false);
-  }, [activeMap, handleRecenter, hideUIWithDelay, setIsImmersive]);
+  }, [activeMap, handleRecenter, setIsImmersive]);
 
   if (!activeMap) {
       return (
@@ -356,11 +367,13 @@ const MindMapView: React.FC = () => {
   }
 
   return (
-    <div className="h-full w-full bg-[#0B1120] relative flex flex-col overflow-hidden animate-fade-in" onPointerDown={() => { showUI(); hideUIWithDelay(); }}>
+    <div className="h-full w-full bg-[#0B1120] relative flex flex-col overflow-hidden animate-fade-in">
         <div className="absolute inset-0 opacity-10 pointer-events-none" 
             style={{ backgroundImage: `radial-gradient(circle at 2px 2px, #4f46e5 1px, transparent 0)`, backgroundSize: '40px 40px' }} 
         />
-        <div className={`absolute top-6 left-6 right-6 z-[200] flex items-center justify-between pointer-events-none transition-all duration-500 ${isUIHidden ? '-translate-y-24 opacity-0' : 'translate-y-0 opacity-100'}`}>
+        
+        {/* TOP BAR - ALWAYS VISIBLE */}
+        <div className="absolute top-6 left-6 right-6 z-[200] flex items-center justify-between pointer-events-none">
             <div className="flex items-center gap-4 pointer-events-auto">
                 <button onPointerDown={(e) => { e.stopPropagation(); setActiveMap(null); }} className="bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl p-2 px-4 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-widest text-white hover:bg-slate-800 transition-all">← Retour</button>
                 <div className="bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl px-6 py-2.5 shadow-2xl">
@@ -374,14 +387,18 @@ const MindMapView: React.FC = () => {
                 </button>
             </div>
         </div>
-        <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-1 bg-slate-900/80 backdrop-blur-xl border border-white/10 p-1.5 rounded-2xl shadow-2xl pointer-events-auto transition-all duration-500 ${isUIHidden ? 'translate-y-24 opacity-0' : 'translate-y-0 opacity-100'}`}>
+
+        {/* BOTTOM CONTROLS - ALWAYS VISIBLE */}
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-1 bg-slate-900/80 backdrop-blur-xl border border-white/10 p-1.5 rounded-2xl shadow-2xl pointer-events-auto">
             <button onPointerDown={(e) => { e.stopPropagation(); handleZoomOut(); }} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Arrière"><IconMinus className="w-5 h-5" /></button>
             <span className="w-16 text-center text-[10px] font-mono font-bold text-slate-400">{(zoom * 100).toFixed(0)}%</span>
             <button onPointerDown={(e) => { e.stopPropagation(); handleZoomIn(); }} className="p-2 text-slate-400 hover:text-white transition-colors" title="Zoom Avant"><IconPlus className="w-5 h-5" /></button>
             <div className="w-[1px] h-6 bg-white/10 mx-1" />
             <button onPointerDown={(e) => { e.stopPropagation(); handleRecenter(); }} className="p-2 text-primary hover:text-white transition-colors" title="Recentrer la vue"><IconTarget className="w-5 h-5" /></button>
         </div>
-        <div className={`absolute bottom-6 right-6 z-[200] flex flex-col gap-2 pointer-events-auto transition-all duration-500 ${isUIHidden ? 'translate-x-24 opacity-0' : 'translate-x-0 opacity-100'}`}>
+
+        {/* RIGHT TOOLBAR - ALWAYS VISIBLE */}
+        <div className="absolute bottom-6 right-6 z-[200] flex flex-col gap-2 pointer-events-auto">
             <div className="flex flex-col gap-1 p-2 bg-slate-900/80 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl">
                 {Object.entries(NODE_TYPES_CONFIG).map(([type, cfg]) => (
                     <button 
@@ -407,7 +424,8 @@ const MindMapView: React.FC = () => {
                 ))}
             </div>
         </div>
-        <div ref={containerRef} className="flex-1 overflow-auto relative custom-scrollbar bg-transparent scroll-smooth" onPointerMove={handleNodeMove} onPointerUp={handleNodeUp} onScroll={() => { if(!isUIHidden) hideUIWithDelay(); }}>
+
+        <div ref={containerRef} className="flex-1 overflow-auto relative custom-scrollbar bg-transparent scroll-smooth" onPointerMove={handleNodeMove} onPointerUp={handleNodeUp}>
             <div 
                 ref={canvasRef} className="relative origin-top-left" 
                 style={{ width: `${CANVAS_SIZE}px`, height: `${CANVAS_SIZE}px`, transform: `scale(${zoom})` }}
