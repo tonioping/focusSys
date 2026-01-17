@@ -10,7 +10,7 @@ import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 
 const CANVAS_SIZE = 4000;
-const MIN_ZOOM = 0.3;
+const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2.5;
 
 interface MapContext {
@@ -136,6 +136,7 @@ const MindMapView: React.FC = () => {
   
   const [isExporting, setIsExporting] = useState(false);
   const [showPricing, setShowPricing] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
   
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -197,7 +198,7 @@ const MindMapView: React.FC = () => {
       containerRef.current.scrollTo({
           left: (centerX * zoom) - containerRef.current.clientWidth / 2,
           top: (centerY * zoom) - containerRef.current.clientHeight / 2,
-          behavior: 'smooth'
+          behavior: 'auto'
       });
   }, [mapItems, zoom]);
 
@@ -232,8 +233,9 @@ const MindMapView: React.FC = () => {
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     
     // Si on clique sur le fond (pas sur un nœud), on prépare le déplacement de la vue
-    if (!draggingId && activePointers.current.size === 1) {
+    if (!draggingId && !linkingSourceId && activePointers.current.size === 1) {
         lastPanPos.current = { x: e.clientX, y: e.clientY };
+        setIsPanning(true);
     }
   };
 
@@ -247,7 +249,6 @@ const MindMapView: React.FC = () => {
           
           if (lastPinchDist.current !== null) {
               const delta = dist / lastPinchDist.current;
-              // On ajuste le zoom en fonction du ratio de distance
               setZoom(z => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z * delta)));
           }
           lastPinchDist.current = dist;
@@ -285,6 +286,7 @@ const MindMapView: React.FC = () => {
     }
     if (activePointers.current.size === 0) {
         lastPanPos.current = null;
+        setIsPanning(false);
     }
 
     if (draggingId && draggingPos) {
@@ -370,7 +372,7 @@ const MindMapView: React.FC = () => {
 
   return (
     <div 
-        className="h-full w-full bg-[#030712] relative flex flex-col overflow-hidden animate-fade-in touch-none" 
+        className={`h-full w-full bg-[#030712] relative flex flex-col overflow-hidden animate-fade-in touch-none ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`} 
         onPointerDown={handleGlobalPointerDown}
         onPointerMove={handleGlobalPointerMove}
         onPointerUp={handleGlobalPointerUp}
@@ -415,9 +417,9 @@ const MindMapView: React.FC = () => {
             </div>
         </div>
 
-        <div ref={containerRef} className="flex-1 overflow-hidden relative custom-scrollbar bg-transparent scroll-smooth touch-none">
+        <div ref={containerRef} className="flex-1 overflow-hidden relative bg-transparent touch-none select-none">
             <div 
-                ref={canvasRef} className="relative origin-top-left" 
+                ref={canvasRef} className="relative origin-top-left will-change-transform" 
                 style={{ width: `${CANVAS_SIZE}px`, height: `${CANVAS_SIZE}px`, transform: `scale(${zoom})` }}
                 onDoubleClick={async (e) => {
                     if (e.target !== e.currentTarget || linkingSourceId) return;
@@ -453,7 +455,12 @@ const MindMapView: React.FC = () => {
                 ))}
             </div>
         </div>
-        <style>{`@keyframes dash { to { stroke-dashoffset: -40; } } .animate-dash { animation: dash 3s linear infinite; stroke-dasharray: 10 10; }`}</style>
+        <style>{`
+            @keyframes dash { to { stroke-dashoffset: -40; } } 
+            .animate-dash { animation: dash 3s linear infinite; stroke-dasharray: 10 10; }
+            .custom-scrollbar::-webkit-scrollbar { display: none; }
+            .custom-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        `}</style>
     </div>
   );
 };
