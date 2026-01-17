@@ -11,7 +11,7 @@ import html2canvas from 'html2canvas';
 
 const CANVAS_SIZE = 4000;
 const MIN_ZOOM = 0.3;
-const MAX_ZOOM = 2.0;
+const MAX_ZOOM = 2.5;
 
 interface MapContext {
   id: string;
@@ -140,6 +140,11 @@ const MindMapView: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
+  // États pour le support tactile (Gestures)
+  const activePointers = useRef(new Map<number, { x: number, y: number }>());
+  const lastPinchDist = useRef<number | null>(null);
+  const lastPanPos = useRef<{ x: number, y: number } | null>(null);
+
   const isPro = plan === 'PRO';
 
   const mapItems = useMemo(() => {
@@ -199,7 +204,6 @@ const MindMapView: React.FC = () => {
   const handleNodeDown = useCallback((e: React.PointerEvent, id: string) => {
       e.stopPropagation();
       
-      // LOGIQUE DE LIAISON : Si une source est déjà active, le clic sur n'importe quel autre nœud crée le lien
       if (linkingSourceId) {
           if (linkingSourceId !== id) {
               addLink(linkingSourceId, id);
@@ -224,18 +228,68 @@ const MindMapView: React.FC = () => {
       setDraggingId(id);
   }, [linkingSourceId, addLink, zoom, notify, mapItems]);
 
-  const handleNodeMove = useCallback((e: React.PointerEvent) => {
-      if (!draggingId || !containerRef.current || linkingSourceId) return;
-      const containerRect = containerRef.current.getBoundingClientRect();
-      const scrollLeft = containerRef.current.scrollLeft;
-      const scrollTop = containerRef.current.scrollTop;
-      const absoluteX = ((e.clientX - containerRect.left + scrollLeft) / zoom);
-      const absoluteY = ((e.clientY - containerRect.top + scrollTop) / zoom);
-      setDraggingPos({ x: absoluteX - dragOffset.x, y: absoluteY - dragOffset.y });
+  const handleGlobalPointerDown = (e: React.PointerEvent) => {
+    activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    
+    // Si on clique sur le fond (pas sur un nœud), on prépare le déplacement de la vue
+    if (!draggingId && activePointers.current.size === 1) {
+        lastPanPos.current = { x: e.clientX, y: e.clientY };
+    }
+  };
+
+  const handleGlobalPointerMove = useCallback((e: React.PointerEvent) => {
+      activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // 1. GESTION DU ZOOM (2 doigts)
+      if (activePointers.current.size === 2) {
+          const pointers = Array.from(activePointers.current.values());
+          const dist = Math.hypot(pointers[0].x - pointers[1].x, pointers[0].y - pointers[1].y);
+          
+          if (lastPinchDist.current !== null) {
+              const delta = dist / lastPinchDist.current;
+              // On ajuste le zoom en fonction du ratio de distance
+              setZoom(z => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z * delta)));
+          }
+          lastPinchDist.current = dist;
+          return;
+      }
+
+      // 2. GESTION DU DRAG D'UN NŒUD (1 doigt sur un nœud)
+      if (draggingId && containerRef.current && !linkingSourceId) {
+          const containerRect = containerRef.current.getBoundingClientRect();
+          const scrollLeft = containerRef.current.scrollLeft;
+          const scrollTop = containerRef.current.scrollTop;
+          const absoluteX = ((e.clientX - containerRect.left + scrollLeft) / zoom);
+          const absoluteY = ((e.clientY - containerRect.top + scrollTop) / zoom);
+          setDraggingPos({ x: absoluteX - dragOffset.x, y: absoluteY - dragOffset.y });
+          return;
+      }
+
+      // 3. GESTION DU PANNING DE LA VUE (1 doigt sur le fond)
+      if (activePointers.current.size === 1 && !draggingId && lastPanPos.current && containerRef.current) {
+          const dx = e.clientX - lastPanPos.current.x;
+          const dy = e.clientY - lastPanPos.current.y;
+          
+          containerRef.current.scrollLeft -= dx;
+          containerRef.current.scrollTop -= dy;
+          
+          lastPanPos.current = { x: e.clientX, y: e.clientY };
+      }
   }, [draggingId, zoom, dragOffset, linkingSourceId]);
 
-  const handleNodeUp = useCallback(() => {
-    if (draggingId && draggingPos) updateItem(draggingId, { position: draggingPos });
+  const handleGlobalPointerUp = useCallback((e: React.PointerEvent) => {
+    activePointers.current.delete(e.pointerId);
+    
+    if (activePointers.current.size < 2) {
+        lastPinchDist.current = null;
+    }
+    if (activePointers.current.size === 0) {
+        lastPanPos.current = null;
+    }
+
+    if (draggingId && draggingPos) {
+        updateItem(draggingId, { position: draggingPos });
+    }
     setDraggingId(null);
     setDraggingPos(null);
   }, [draggingId, draggingPos, updateItem]);
@@ -315,22 +369,28 @@ const MindMapView: React.FC = () => {
   }
 
   return (
-    <div className="h-full w-full bg-[#030712] relative flex flex-col overflow-hidden animate-fade-in touch-none" onPointerUp={handleNodeUp} onPointerMove={handleNodeMove}>
+    <div 
+        className="h-full w-full bg-[#030712] relative flex flex-col overflow-hidden animate-fade-in touch-none" 
+        onPointerDown={handleGlobalPointerDown}
+        onPointerMove={handleGlobalPointerMove}
+        onPointerUp={handleGlobalPointerUp}
+        onPointerCancel={handleGlobalPointerUp}
+    >
         <div className="absolute inset-0 opacity-[0.05] pointer-events-none" style={{ backgroundImage: `radial-gradient(circle at 2px 2px, #6366f1 1px, transparent 0)`, backgroundSize: '40px 40px' }} />
         
         {/* BARRE HAUTE */}
         <div className="absolute top-6 left-6 right-6 z-[200] flex items-center justify-between pointer-events-none">
-            <button onPointerDown={() => setActiveMap(null)} className="pointer-events-auto bg-slate-900/90 backdrop-blur-2xl border border-white/10 rounded-2xl p-2 px-6 text-[10px] font-black uppercase tracking-widest text-white hover:bg-slate-800 transition-all">← Retour</button>
-            <button onPointerDown={handleExportPDF} disabled={isExporting} className="pointer-events-auto bg-white text-slate-950 px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all">Export PDF</button>
+            <button onPointerDown={(e) => { e.stopPropagation(); setActiveMap(null); }} className="pointer-events-auto bg-slate-900/90 backdrop-blur-2xl border border-white/10 rounded-2xl p-2 px-6 text-[10px] font-black uppercase tracking-widest text-white hover:bg-slate-800 transition-all">← Retour</button>
+            <button onPointerDown={(e) => { e.stopPropagation(); handleExportPDF(); }} disabled={isExporting} className="pointer-events-auto bg-white text-slate-950 px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all">Export PDF</button>
         </div>
 
         {/* CONTRÔLES ZOOM - ÉLÉVATION MOBILE POUR EVITER NAV BAR */}
         <div className="absolute bottom-32 md:bottom-8 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-2 bg-slate-900/90 backdrop-blur-2xl border border-white/10 p-2.5 rounded-2xl shadow-2xl pointer-events-auto">
-            <button onPointerDown={handleZoomOut} className="p-2.5 text-slate-400 hover:text-white transition-colors"><IconMinus className="w-6 h-6" /></button>
+            <button onPointerDown={(e) => { e.stopPropagation(); handleZoomOut(); }} className="p-2.5 text-slate-400 hover:text-white transition-colors"><IconMinus className="w-6 h-6" /></button>
             <span className="w-20 text-center text-[12px] font-mono font-black text-slate-400">{(zoom * 100).toFixed(0)}%</span>
-            <button onPointerDown={handleZoomIn} className="p-2.5 text-slate-400 hover:text-white transition-colors"><IconPlus className="w-6 h-6" /></button>
+            <button onPointerDown={(e) => { e.stopPropagation(); handleZoomIn(); }} className="p-2.5 text-slate-400 hover:text-white transition-colors"><IconPlus className="w-6 h-6" /></button>
             <div className="w-[1px] h-8 bg-white/10 mx-2" />
-            <button onPointerDown={handleRecenter} className="p-2.5 text-primary hover:text-white transition-colors"><IconTarget className="w-6 h-6" /></button>
+            <button onPointerDown={(e) => { e.stopPropagation(); handleRecenter(); }} className="p-2.5 text-primary hover:text-white transition-colors"><IconTarget className="w-6 h-6" /></button>
         </div>
 
         {/* TOOLBAR CREATION - ÉLÉVATION MOBILE */}
@@ -355,7 +415,7 @@ const MindMapView: React.FC = () => {
             </div>
         </div>
 
-        <div ref={containerRef} className="flex-1 overflow-auto relative custom-scrollbar bg-transparent scroll-smooth touch-none">
+        <div ref={containerRef} className="flex-1 overflow-hidden relative custom-scrollbar bg-transparent scroll-smooth touch-none">
             <div 
                 ref={canvasRef} className="relative origin-top-left" 
                 style={{ width: `${CANVAS_SIZE}px`, height: `${CANVAS_SIZE}px`, transform: `scale(${zoom})` }}
@@ -370,7 +430,7 @@ const MindMapView: React.FC = () => {
                         const start = getNodeCenter(link.sourceId); const end = getNodeCenter(link.targetId);
                         const pathData = `M ${start.x} ${start.y} C ${start.x + 100} ${start.y}, ${end.x - 100} ${end.y}, ${end.x} ${end.y}`;
                         return (
-                            <g key={link.id} className="group/link cursor-pointer pointer-events-auto" onClick={() => deleteLink(link.id)}>
+                            <g key={link.id} className="group/link cursor-pointer pointer-events-auto" onClick={(e) => { e.stopPropagation(); deleteLink(link.id); }}>
                                 <path d={pathData} stroke="transparent" strokeWidth="20" fill="none" />
                                 <path d={pathData} stroke="rgba(139, 92, 246, 0.4)" strokeWidth="2.5" fill="none" className="opacity-60 animate-dash group-hover/link:stroke-red-500 group-hover/link:opacity-100 transition-all duration-300" />
                             </g>
