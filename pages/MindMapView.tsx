@@ -141,7 +141,7 @@ const MindMapView: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  // États pour le support tactile (Gestures)
+  // États pour le support tactile & souris (Gestures)
   const activePointers = useRef(new Map<number, { x: number, y: number }>());
   const lastPinchDist = useRef<number | null>(null);
   const lastPanPos = useRef<{ x: number, y: number } | null>(null);
@@ -242,7 +242,7 @@ const MindMapView: React.FC = () => {
   const handleGlobalPointerMove = useCallback((e: React.PointerEvent) => {
       activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      // 1. GESTION DU ZOOM (2 doigts)
+      // 1. GESTION DU ZOOM TACTILE (2 doigts)
       if (activePointers.current.size === 2) {
           const pointers = Array.from(activePointers.current.values());
           const dist = Math.hypot(pointers[0].x - pointers[1].x, pointers[0].y - pointers[1].y);
@@ -255,7 +255,7 @@ const MindMapView: React.FC = () => {
           return;
       }
 
-      // 2. GESTION DU DRAG D'UN NŒUD (1 doigt sur un nœud)
+      // 2. GESTION DU DRAG D'UN NŒUD (1 doigt/souris sur un nœud)
       if (draggingId && containerRef.current && !linkingSourceId) {
           const containerRect = containerRef.current.getBoundingClientRect();
           const scrollLeft = containerRef.current.scrollLeft;
@@ -266,7 +266,7 @@ const MindMapView: React.FC = () => {
           return;
       }
 
-      // 3. GESTION DU PANNING DE LA VUE (1 doigt sur le fond)
+      // 3. GESTION DU PANNING DE LA VUE (1 doigt/souris sur le fond)
       if (activePointers.current.size === 1 && !draggingId && lastPanPos.current && containerRef.current) {
           const dx = e.clientX - lastPanPos.current.x;
           const dy = e.clientY - lastPanPos.current.y;
@@ -295,6 +295,26 @@ const MindMapView: React.FC = () => {
     setDraggingId(null);
     setDraggingPos(null);
   }, [draggingId, draggingPos, updateItem]);
+
+  // AJOUT : Gestion de la molette pour le zoom sur PC
+  const handleWheel = useCallback((e: WheelEvent) => {
+      if (!activeMap) return;
+      // On bloque le scroll par défaut pour le remplacer par le zoom
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? 0.9 : 1.1;
+      setZoom(z => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z * delta)));
+  }, [activeMap]);
+
+  useEffect(() => {
+      const container = containerRef.current;
+      if (container) {
+          // Utilisation de { passive: false } pour permettre e.preventDefault()
+          container.addEventListener('wheel', handleWheel, { passive: false });
+      }
+      return () => {
+          if (container) container.removeEventListener('wheel', handleWheel);
+      };
+  }, [handleWheel]);
 
   const getNodeCenter = (id: string) => {
       const item = mapItems.find(i => i.id === id);
