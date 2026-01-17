@@ -36,14 +36,22 @@ const NodeComponent = memo(({ item, isSelected, isLinkingMode, isLinkingSource, 
         setShowTypes(false);
     };
 
+    // Si on est en mode liaison et qu'on n'est PAS la source, on devient une cible géante
+    const handleNodeClick = (e: React.PointerEvent) => {
+        if (isLinkingMode) {
+            e.stopPropagation();
+            onDown(e, item.id);
+        }
+    };
+
     return (
         <div
-            onPointerDown={(e) => onDown(e, item.id)}
+            onPointerDown={(e) => isLinkingMode ? handleNodeClick(e) : onDown(e, item.id)}
             className={`absolute flex flex-col backdrop-blur-xl border rounded-2xl shadow-2xl transition-all duration-200 group will-change-transform ${
                 isLinkingSource 
                 ? 'ring-4 ring-fuchsia-500 scale-[1.05] z-[60] border-fuchsia-400 shadow-fuchsia-500/50'
                 : isLinkingMode
-                ? 'ring-2 ring-primary/40 scale-[1.02] z-50 cursor-crosshair border-primary/50'
+                ? 'ring-2 ring-fuchsia-500/40 scale-[1.02] z-50 cursor-pointer border-fuchsia-500/50 hover:bg-fuchsia-500/10'
                 : isSelected 
                 ? 'ring-2 ring-primary scale-[1.02] z-50 shadow-primary/30 border-primary cursor-grabbing' 
                 : `${config.border} z-20 hover:scale-[1.01] cursor-grab`
@@ -58,13 +66,13 @@ const NodeComponent = memo(({ item, isSelected, isLinkingMode, isLinkingSource, 
                 <div className="flex items-center gap-2 pointer-events-auto">
                     <div className="relative">
                         <button 
-                            onPointerDown={(e) => { e.stopPropagation(); setShowTypes(!showTypes); }}
+                            onPointerDown={(e) => { e.stopPropagation(); if(!isLinkingMode) setShowTypes(!showTypes); }}
                             className="w-7 h-7 flex items-center justify-center bg-black/20 rounded-lg hover:bg-black/40 transition-colors text-sm"
                         >
                             {config.icon}
                         </button>
                         
-                        {showTypes && (
+                        {showTypes && !isLinkingMode && (
                             <div className="absolute top-9 left-0 w-36 bg-slate-900 border border-white/10 rounded-xl shadow-2xl z-[100] overflow-hidden animate-slide-up">
                                 {Object.entries(NODE_TYPES_CONFIG).map(([type, cfg]) => (
                                     <button 
@@ -86,31 +94,47 @@ const NodeComponent = memo(({ item, isSelected, isLinkingMode, isLinkingSource, 
                 
                 <div className="flex items-center gap-1 pointer-events-auto">
                     <button 
-                        onPointerDown={(e) => { e.stopPropagation(); onLinkInitiate(item.id); }} 
+                        onPointerDown={(e) => { 
+                            e.stopPropagation(); 
+                            if (isLinkingMode && !isLinkingSource) {
+                                // Si on clique sur l'icône lien d'une cible potentielle, on valide le lien quand même
+                                onDown(e, item.id);
+                            } else {
+                                onLinkInitiate(item.id); 
+                            }
+                        }} 
                         className={`p-1.5 rounded-lg transition-all ${isLinkingSource ? 'bg-fuchsia-500 text-white animate-pulse' : 'text-white/40 hover:text-white hover:bg-white/10'}`}
-                        title="Lier à un autre nœud"
+                        title={isLinkingSource ? "Sélectionnez une cible" : "Lier à un autre nœud"}
                     >
                         <IconLink className="w-4 h-4" />
                     </button>
-                    <button 
-                        onPointerDown={(e) => { e.stopPropagation(); onDelete(item.id); }} 
-                        className="p-1.5 text-white/40 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors" 
-                        title="Supprimer"
-                    >
-                        <IconUndo className="w-4 h-4 rotate-45" />
-                    </button>
+                    {!isLinkingMode && (
+                        <button 
+                            onPointerDown={(e) => { e.stopPropagation(); onDelete(item.id); }} 
+                            className="p-1.5 text-white/40 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors" 
+                            title="Supprimer"
+                        >
+                            <IconUndo className="w-4 h-4 rotate-45" />
+                        </button>
+                    )}
                 </div>
             </div>
 
             <div className={`p-4 ${isLinkingMode ? 'pointer-events-none' : ''}`}>
-                <textarea 
-                    rows={item.type === ItemType.MINDMAP_NODE ? 3 : 2} 
-                    className={`w-full bg-transparent border-none text-[14px] font-bold focus:outline-none resize-none placeholder-white/20 text-white leading-relaxed`} 
-                    value={item.title} 
-                    placeholder="Tapez quelque chose..." 
-                    onChange={(e) => onUpdate(item.id, { title: e.target.value })} 
-                    onPointerDown={(e) => e.stopPropagation()} 
-                />
+                {isLinkingMode && !isLinkingSource ? (
+                    <div className="py-2 text-center">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-fuchsia-400 animate-pulse">Cliquer pour lier</span>
+                    </div>
+                ) : (
+                    <textarea 
+                        rows={item.type === ItemType.MINDMAP_NODE ? 3 : 2} 
+                        className={`w-full bg-transparent border-none text-[14px] font-bold focus:outline-none resize-none placeholder-white/20 text-white leading-relaxed`} 
+                        value={item.title} 
+                        placeholder="Tapez quelque chose..." 
+                        onChange={(e) => onUpdate(item.id, { title: e.target.value })} 
+                        onPointerDown={(e) => e.stopPropagation()} 
+                    />
+                )}
             </div>
         </div>
     );
@@ -122,12 +146,10 @@ const MindMapView: React.FC = () => {
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   
-  // Dragging states
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingPos, setDraggingPos] = useState<{x: number, y: number} | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   
-  // Selection/Linking state
   const [linkingSourceId, setLinkingSourceId] = useState<string | null>(null);
   
   const [isExporting, setIsExporting] = useState(false);
@@ -208,13 +230,16 @@ const MindMapView: React.FC = () => {
   const handleNodeDown = useCallback((e: React.PointerEvent, id: string) => {
       e.stopPropagation();
       
-      // LOGIQUE DE LIAISON : Si on a déjà une source, le clic sur n'importe quel autre nœud crée le lien
+      // LOGIQUE DE LIAISON : Si une source est active, n'importe quel clic sur une AUTRE carte valide le lien
       if (linkingSourceId) {
           if (linkingSourceId !== id) {
               addLink(linkingSourceId, id);
-              notify("Lien créé", "success");
+              notify("Lien créé avec succès", "success");
+              setLinkingSourceId(null);
+          } else {
+              // Si on reclique sur la source, on annule juste le mode
+              setLinkingSourceId(null);
           }
-          setLinkingSourceId(null);
           return;
       }
       
@@ -237,7 +262,7 @@ const MindMapView: React.FC = () => {
   }, [linkingSourceId, addLink, zoom, notify, mapItems]);
 
   const handleNodeMove = useCallback((e: React.PointerEvent) => {
-      if (!draggingId || !containerRef.current) return;
+      if (!draggingId || !containerRef.current || linkingSourceId) return;
 
       const containerRect = containerRef.current.getBoundingClientRect();
       const scrollLeft = containerRef.current.scrollLeft;
@@ -250,7 +275,7 @@ const MindMapView: React.FC = () => {
           x: absoluteX - dragOffset.x, 
           y: absoluteY - dragOffset.y 
       });
-  }, [draggingId, zoom, dragOffset]);
+  }, [draggingId, zoom, dragOffset, linkingSourceId]);
 
   const handleNodeUp = useCallback(() => {
     if (draggingId && draggingPos) {
@@ -397,7 +422,6 @@ const MindMapView: React.FC = () => {
             style={{ backgroundImage: `radial-gradient(circle at 2px 2px, #6366f1 1px, transparent 0)`, backgroundSize: '40px 40px' }} 
         />
         
-        {/* INTERFACE FIXE - TOUJOURS VISIBLE */}
         <div className="absolute top-8 left-8 right-8 z-[200] flex items-center justify-between pointer-events-none">
             <div className="flex items-center gap-4 pointer-events-auto">
                 <button onPointerDown={(e) => { e.stopPropagation(); setActiveMap(null); }} className="bg-slate-900/90 backdrop-blur-2xl border border-white/10 rounded-2xl p-2 px-6 shadow-2xl flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white hover:bg-slate-800 transition-all active:scale-95">← Retour</button>
@@ -418,7 +442,6 @@ const MindMapView: React.FC = () => {
             </div>
         </div>
 
-        {/* CONTRÔLES ZOOM - FIXES */}
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-2 bg-slate-900/90 backdrop-blur-2xl border border-white/10 p-2.5 rounded-2xl shadow-2xl pointer-events-auto">
             <button onPointerDown={(e) => { e.stopPropagation(); handleZoomOut(); }} className="p-2.5 text-slate-400 hover:text-white transition-colors" title="Zoom Arrière"><IconMinus className="w-6 h-6" /></button>
             <span className="w-20 text-center text-[12px] font-mono font-black text-slate-400">{(zoom * 100).toFixed(0)}%</span>
@@ -427,7 +450,6 @@ const MindMapView: React.FC = () => {
             <button onPointerDown={(e) => { e.stopPropagation(); handleRecenter(); }} className="p-2.5 text-primary hover:text-white transition-colors" title="Recentrer"><IconTarget className="w-6 h-6" /></button>
         </div>
 
-        {/* TOOLBAR CREATION - FIXE */}
         <div className="absolute bottom-8 right-8 z-[200] flex flex-col gap-3 pointer-events-auto">
             <div className="flex flex-col gap-2 p-2.5 bg-slate-900/90 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl">
                 {Object.entries(NODE_TYPES_CONFIG).map(([type, cfg]) => (
@@ -435,6 +457,7 @@ const MindMapView: React.FC = () => {
                         key={type}
                         onPointerDown={async (e) => {
                             e.stopPropagation();
+                            if (linkingSourceId) return; // Bloquer création en mode lien
                             const scrollX = containerRef.current?.scrollLeft || 0;
                             const scrollY = containerRef.current?.scrollTop || 0;
                             await addItem({
@@ -463,7 +486,7 @@ const MindMapView: React.FC = () => {
                 ref={canvasRef} className="relative origin-top-left" 
                 style={{ width: `${CANVAS_SIZE}px`, height: `${CANVAS_SIZE}px`, transform: `scale(${zoom})` }}
                 onDoubleClick={async (e) => {
-                    if (e.target !== e.currentTarget) return;
+                    if (e.target !== e.currentTarget || linkingSourceId) return;
                     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                     const x = (e.clientX - rect.left) / zoom;
                     const y = (e.clientY - rect.top) / zoom;
@@ -475,11 +498,10 @@ const MindMapView: React.FC = () => {
                     });
                 }}
             >
-                {/* SVG DES LIENS */}
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible">
                     <defs>
                         <linearGradient id="linkGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stopColor="rgba(99, 102, 241, 0.4)" />
+                            <stop offset="0%" stopColor="rgba(217, 70, 239, 0.4)" />
                             <stop offset="100%" stopColor="rgba(168, 85, 247, 0.4)" />
                         </linearGradient>
                     </defs>
@@ -496,7 +518,6 @@ const MindMapView: React.FC = () => {
                     })}
                 </svg>
 
-                {/* RENDU DES NŒUDS */}
                 {mapItems.map(item => (
                     <NodeComponent 
                         key={item.id} 
@@ -508,8 +529,11 @@ const MindMapView: React.FC = () => {
                         onUpdate={updateItem} 
                         onDelete={deleteItem} 
                         onLinkInitiate={(id: string) => { 
-                            setLinkingSourceId(id); 
-                            notify("Mode liaison : Cliquez sur le nœud cible", "info"); 
+                            if (linkingSourceId === id) setLinkingSourceId(null);
+                            else {
+                                setLinkingSourceId(id); 
+                                notify("Mode liaison : Cliquez n'importe où sur une autre carte", "info"); 
+                            }
                         }} 
                     />
                 ))}
