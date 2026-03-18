@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo } from 'react';
 import { db } from '../services/storage.ts';
 import { supabase } from '../services/supabaseClient.ts';
-import { Item, Project, ItemState, Link, PlanType, FREE_PROJECT_LIMIT, FREE_IDEA_LIMIT, FREE_PERSONAL_TASK_LIMIT, ItemType } from '../types.ts';
+import { Item, Project, ItemState, Link, PlanType, FREE_PROJECT_LIMIT, FREE_IDEA_LIMIT, FREE_PERSONAL_TASK_LIMIT, ItemType, ProjectType, ProjectStatus } from '../types.ts';
 import Toast, { ToastType } from '../components/Toast.tsx';
 
 interface ToastMessage {
@@ -38,6 +38,7 @@ interface DataContextType {
   deleteProject: (id: string) => Promise<void>;
   addLink: (sourceId: string, targetId: string) => Promise<void>;
   deleteLink: (id: string) => Promise<void>;
+  convertToProject: (itemId: string) => Promise<string | null>;
   activeTimers: Record<string, ActiveTimer>;
   startTimer: (itemId: string, currentSeconds: number) => void;
   stopTimer: (itemId: string, totalSeconds: number, pomodoros: number) => void;
@@ -225,11 +226,68 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
      try { await db.deleteLink(id); } catch(err: any) { refreshData(); }
   }, [refreshData]);
 
+  const convertToProject = useCallback(async (itemId: string) => {
+    const rootItem = items.find(i => i.id === itemId);
+    if (!rootItem) return null;
+
+    if (plan === 'FREE' && projects.length >= FREE_PROJECT_LIMIT) {
+        notify("Limite du plan Free atteinte (1 projet).", "error");
+        return null;
+    }
+
+    try {
+        // 1. Créer le projet
+        const newProject = await db.createProject({
+            name: rootItem.title || "Nouveau Projet",
+            objective: "Projet créé depuis une idée libre",
+            type: ProjectType.PERSONAL,
+            status: ProjectStatus.ACTIVE
+        });
+
+        // 2. Trouver tous les items connectés (BFS)
+        const connectedIds = new Set<string>();
+        const queue = [itemId];
+        connectedIds.add(itemId);
+
+        while (queue.length > 0) {
+            const currentId = queue.shift()!;
+            // Trouver les liens où currentId est source ou cible
+            const relatedLinks = links.filter(l => l.sourceId === currentId || l.targetId === currentId);
+            for (const link of relatedLinks) {
+                const otherId = link.sourceId === currentId ? link.targetId : link.sourceId;
+                if (!connectedIds.has(otherId)) {
+                    connectedIds.add(otherId);
+                    queue.push(otherId);
+                }
+            }
+        }
+
+        // 3. Mettre à jour tous les items connectés
+        const updatePromises = Array.from(connectedIds).map(id => 
+            db.updateItem(id, { projectId: newProject.id })
+        );
+        await Promise.all(updatePromises);
+
+        // 4. Rafraîchir l'état local
+        setProjects(prev => [newProject, ...prev]);
+        setItems(prev => prev.map(item => 
+            connectedIds.has(item.id) ? { ...item, projectId: newProject.id } : item
+        ));
+
+        notify(`Projet "${newProject.name}" créé avec ${connectedIds.size} éléments`, "success");
+        return newProject.id;
+    } catch (err: any) {
+        console.error(err);
+        notify("Erreur lors de la conversion en projet", "error");
+        return null;
+    }
+  }, [items, projects.length, plan, links, notify]);
+
   const contextValue = useMemo(() => ({
     items, projects, links, loading, isConnected, isImmersive, plan, setIsImmersive, setPlan, error, refreshData, notify,
     addItem, updateItem, deleteItem: async (id: string) => { setItems(prev => prev.filter(i => i.id !== id)); await db.deleteItem(id); },
-    addProject, updateProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer
-  }), [items, projects, links, loading, isConnected, isImmersive, plan, setIsImmersive, setPlan, error, refreshData, notify, addItem, updateItem, addProject, updateProject, deleteProject, addLink, deleteLink, activeTimers, startTimer, stopTimer]);
+    addProject, updateProject, deleteProject, addLink, deleteLink, convertToProject, activeTimers, startTimer, stopTimer
+  }), [items, projects, links, loading, isConnected, isImmersive, plan, setIsImmersive, setPlan, error, refreshData, notify, addItem, updateItem, addProject, updateProject, deleteProject, addLink, deleteLink, convertToProject, activeTimers, startTimer, stopTimer]);
 
   return (
     <DataContext.Provider value={contextValue}>

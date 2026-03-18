@@ -27,7 +27,7 @@ const NODE_TYPES_CONFIG: Record<string, any> = {
     [ItemType.DECISION]: { icon: '🤔', label: 'Décision', gradient: 'from-orange-600/20 to-orange-900/40', border: 'border-orange-500/30', text: 'text-orange-200', width: 200 }
 };
 
-const NodeComponent = memo(({ item, isSelected, isLinkingMode, isLinkingSource, onDown, onUpdate, onDelete, onLinkInitiate }: any) => {
+const NodeComponent = memo(({ item, isSelected, isLinkingMode, isLinkingSource, onDown, onUpdate, onDelete, onLinkInitiate, onConvertToProject, showConvert }: any) => {
     const [showTypes, setShowTypes] = useState(false);
     const config = NODE_TYPES_CONFIG[item.type] || NODE_TYPES_CONFIG[ItemType.MINDMAP_NODE];
 
@@ -85,6 +85,18 @@ const NodeComponent = memo(({ item, isSelected, isLinkingMode, isLinkingSource, 
                 </div>
                 
                 <div className="flex items-center gap-1 pointer-events-auto">
+                    {showConvert && (
+                        <button 
+                            onPointerDown={(e) => { e.stopPropagation(); onConvertToProject(item.id); }} 
+                            className="p-1.5 text-white/40 hover:text-amber-400 hover:bg-amber-500/10 rounded-lg transition-colors group/convert relative" 
+                            title="Convertir en projet"
+                        >
+                            <IconTarget className="w-4 h-4" />
+                            <div className="absolute bottom-full mb-2 right-0 px-2 py-1 bg-slate-900 text-[8px] font-black uppercase tracking-widest text-white opacity-0 group-hover/convert:opacity-100 transition-opacity whitespace-nowrap rounded-md border border-white/10 pointer-events-none">
+                                Créer un projet
+                            </div>
+                        </button>
+                    )}
                     <button 
                         onPointerDown={(e) => { e.stopPropagation(); onLinkInitiate(item.id); }} 
                         className={`p-1.5 rounded-lg transition-all ${isLinkingSource ? 'bg-fuchsia-500 text-white animate-pulse' : 'text-white/40 hover:text-white hover:bg-white/10'}`}
@@ -124,7 +136,7 @@ const NodeComponent = memo(({ item, isSelected, isLinkingMode, isLinkingSource, 
 });
 
 const MindMapView: React.FC = () => {
-  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, notify, setIsImmersive, plan } = useData();
+  const { items: allItems, links: allLinks, projects, addItem, updateItem, deleteItem, addLink, deleteLink, convertToProject, notify, setIsImmersive, plan } = useData();
   const [activeMap, setActiveMap] = useState<MapContext | null>(null);
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -142,11 +154,19 @@ const MindMapView: React.FC = () => {
   const canvasRef = useRef<HTMLDivElement>(null);
 
   // États pour le support tactile & souris (Gestures)
-  const activePointers = useRef(new Map<number, { x: number, y: number }>());
+  const activePointers = useRef<Map<number, { x: number, y: number }>>(new Map());
   const lastPinchDist = useRef<number | null>(null);
   const lastPanPos = useRef<{ x: number, y: number } | null>(null);
 
   const isPro = plan === 'PRO';
+
+  const handleConvertToProject = useCallback(async (id: string) => {
+    const projectId = await convertToProject(id);
+    if (projectId) {
+        const item = allItems.find(i => i.id === id);
+        setActiveMap({ id: projectId, name: item?.title || "Nouveau Projet", type: 'PROJECT' });
+    }
+  }, [convertToProject, allItems]);
 
   const mapItems = useMemo(() => {
       if (!activeMap) return [];
@@ -244,7 +264,7 @@ const MindMapView: React.FC = () => {
 
       // 1. GESTION DU ZOOM TACTILE (2 doigts)
       if (activePointers.current.size === 2) {
-          const pointers = Array.from(activePointers.current.values());
+          const pointers = Array.from(activePointers.current.values()) as { x: number, y: number }[];
           const dist = Math.hypot(pointers[0].x - pointers[1].x, pointers[0].y - pointers[1].y);
           
           if (lastPinchDist.current !== null) {
@@ -471,6 +491,8 @@ const MindMapView: React.FC = () => {
                             if (linkingSourceId === id) setLinkingSourceId(null);
                             else { setLinkingSourceId(id); notify("Sélectionnez la carte cible", "info"); }
                         }} 
+                        onConvertToProject={handleConvertToProject}
+                        showConvert={activeMap.type === 'INBOX'}
                     />
                 ))}
             </div>
