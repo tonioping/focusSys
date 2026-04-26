@@ -24,7 +24,7 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void, onNavigateHelp: () =
     const changeTheme = (newTheme: ThemeType) => {
         setTheme(newTheme);
         localStorage.setItem('theme', newTheme);
-        document.documentElement.classList.remove('dark', 'forest');
+        document.documentElement.classList.remove('dark', 'forest', 'ocean');
         if (newTheme !== 'light') {
             document.documentElement.classList.add(newTheme);
         }
@@ -106,10 +106,11 @@ const SettingsView: React.FC<{ onNavigateLegal: () => void, onNavigateHelp: () =
                     <div className="w-1.5 h-1.5 rounded-full bg-primary"></div> Personnalisation Visuelle
                 </h3>
                 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
                     <ThemeButton active={theme === 'light'} onClick={() => changeTheme('light')} label="Clair" icon={<IconSun className="w-6 h-6" />} className="bg-slate-50 border-slate-200 text-slate-600" />
                     <ThemeButton active={theme === 'dark'} onClick={() => changeTheme('dark')} label="Sombre" icon={<IconMoon className="w-6 h-6" />} className="bg-slate-900 border-white/5 text-white" />
                     <ThemeButton active={theme === 'forest'} onClick={() => changeTheme('forest')} label="Botanical" icon={<div className="w-6 h-6 rounded-full bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.8)]" />} className="bg-[#020C0A] border-emerald-500/20 text-emerald-100" />
+                    <ThemeButton active={theme === 'ocean'} onClick={() => changeTheme('ocean')} label="Océan" icon={<div className="w-6 h-6 rounded-full bg-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.8)]" />} className="bg-[#030F1E] border-cyan-500/20 text-cyan-100" />
                 </div>
             </div>
 

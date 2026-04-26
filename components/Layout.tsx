@@ -30,7 +30,7 @@ const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) =>
 
     // Synchronisation robuste du thème
     const saved = localStorage.getItem('theme') || 'dark';
-    document.documentElement.classList.remove('dark', 'forest');
+    document.documentElement.classList.remove('dark', 'forest', 'ocean');
     if (saved !== 'light') {
         document.documentElement.classList.add(saved);
     }

@@ -31,7 +31,7 @@ export enum ItemState {
 }
 
 export type PlanType = 'FREE' | 'PRO';
-export type ThemeType = 'light' | 'dark' | 'forest';
+export type ThemeType = 'light' | 'dark' | 'forest' | 'ocean';
 
 export interface Project {
   id: string;
